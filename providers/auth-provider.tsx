@@ -1,4 +1,5 @@
 import { trackerManager } from "@/lib/tracking/tracker-manager";
+import { persistUserCreatedAt } from "@/services/posthog/replay-eligibility-store";
 import { supabase } from "@/services/supabase/client";
 import { useOnboardingStore } from "@/stores/onboarding-store";
 import { devLog } from "@/utils/dev-log";
@@ -42,6 +43,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             if (session?.user?.id) {
                 trackerManager.identify(session.user.id, { email: session.user.email });
             }
+            if (session?.user?.created_at) {
+                persistUserCreatedAt(session.user.created_at);
+            }
         }).catch(() => {
             // Netzwerk-/Serverfehler: wie ausgeloggt behandeln statt hängen
         }).finally(() => {
@@ -51,6 +55,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
         const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
             setSession(session);
+            if (session?.user?.created_at) {
+                persistUserCreatedAt(session.user.created_at);
+            }
             if (event === 'SIGNED_IN' && session?.user?.id) {
                 trackerManager.identify(session.user.id, { email: session.user.email });
             }

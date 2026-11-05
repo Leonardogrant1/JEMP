@@ -1,6 +1,8 @@
 import i18n, { AppLanguage } from '@/i18n';
+import { isPaidEntitlement } from '@/lib/replay-eligibility';
 import { trackerManager } from '@/lib/tracking/tracker-manager';
 import { useAuth } from '@/providers/auth-provider';
+import { persistHasPaidEntitlement } from '@/services/posthog/replay-eligibility-store';
 import { scheduleTrialEndReminder } from '@/services/notifications';
 import { devError, devLog } from '@/utils/dev-log';
 import { wait } from '@/utils/wait';
@@ -33,6 +35,15 @@ export function RevenueCatProvider({ children }: RevenueCatProviderProps) {
     const userId = session?.user?.id;
     const hasLoggedInRef = useRef(false);
     const appsprintLinkedRef = useRef(false);
+
+    // Replay-Gating: Paid-Status fuer den naechsten App-Start persistieren.
+    // null heisst "unbekannt" (z. B. nach Logout) und darf einen zuvor
+    // persistierten Paid-Status nicht ueberschreiben.
+    useEffect(() => {
+        if (customerInfo == null) return;
+        const entitlement = customerInfo.entitlements.active[PREMIUM_IDENTIFIER];
+        persistHasPaidEntitlement(isPaidEntitlement(entitlement !== undefined, entitlement?.periodType));
+    }, [customerInfo]);
 
     // AppSprint-Install-ID als Subscriber-Attribut an RevenueCat hängen, damit
     // der AppSprint-Webhook Revenue-Events dem Install zuordnen kann. Die ID
