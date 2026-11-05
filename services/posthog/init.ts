@@ -1,5 +1,7 @@
 import PostHog from "posthog-react-native";
 
+import { isReplayEligible } from "./replay-eligibility-store";
+
 if (!process.env.EXPO_PUBLIC_POSTHOG_EU_API_KEY) {
     throw new Error("Missing EXPO_PUBLIC_POSTHOG_EU_API_KEY in environment variables");
 }
@@ -18,7 +20,9 @@ export function initPosthog(options?: { trackingAllowed?: boolean }) {
     // Initialize PostHog with tracking configuration
     posthogInstance = new PostHog(process.env.EXPO_PUBLIC_POSTHOG_EU_API_KEY!, {
         host: process.env.EXPO_PUBLIC_POSTHOG_URL,
-        enableSessionReplay: options?.trackingAllowed !== false,
+        // Aufnahme nur fuer Trial-/Neu-User (kein Bezahl-Abo, Account <= 30 Tage);
+        // Entscheidung gilt pro App-Start aus persistierten MMKV-Inputs.
+        enableSessionReplay: options?.trackingAllowed !== false && isReplayEligible(),
         sessionReplayConfig: {
             maskAllTextInputs: true,
             maskAllImages: true,

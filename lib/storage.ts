@@ -6,6 +6,8 @@ export const StorageKeys = {
     USER_DATA:   'user.data',
     VISIONS:     'visions',
     WIDGET_DATA: 'widget.data',
+    REPLAY_HAS_PAID:        'replay.hasPaidEntitlement',
+    REPLAY_USER_CREATED_AT: 'replay.userCreatedAt',
 } as const;
 
 export function getUserData() {
