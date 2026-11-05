@@ -1,4 +1,5 @@
 import { JempText } from '@/components/jemp-text';
+import { NoCapture } from '@/components/ui/no-capture';
 import { Colors, GradientMid } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import type { InjuryConflict, InjuryConstraint } from '@/lib/injury-constraints';
@@ -173,7 +174,7 @@ export default function InjuryPlanInfoScreen() {
                                                     {t('injuries.profile_empty')}
                                                 </JempText>
                                             ) : (
-                                                <View style={styles.constraintList}>
+                                                <NoCapture style={styles.constraintList}>
                                                     {activeConstraints.map((c) => (
                                                         <View key={c.id} style={[styles.constraintRow, { backgroundColor: theme.background }]}>
                                                             <JempText type="body-sm" color={theme.text} style={styles.constraintLabel}>
@@ -186,7 +187,7 @@ export default function InjuryPlanInfoScreen() {
                                                             </View>
                                                         </View>
                                                     ))}
-                                                </View>
+                                                </NoCapture>
                                             )}
                                         </View>
 

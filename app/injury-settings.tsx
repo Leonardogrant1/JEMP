@@ -1,4 +1,5 @@
 import { JempText } from '@/components/jemp-text';
+import { NoCapture } from '@/components/ui/no-capture';
 import { SelectableChip } from '@/components/ui/selectable-chip';
 import { Colors, GradientMid } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
@@ -220,7 +221,7 @@ export default function InjurySettingsScreen() {
                                         <ActivityIndicator color={theme.textMuted} />
                                     </View>
                                 ) : (
-                                    <View style={styles.body}>
+                                    <NoCapture style={styles.body}>
                                         {activeConstraints.length === 0 ? (
                                             <JempText type="body-sm" color={theme.textMuted}>
                                                 {t('injuries.profile_empty')}
@@ -312,7 +313,7 @@ export default function InjurySettingsScreen() {
                                                 )}
                                             </View>
                                         )}
-                                    </View>
+                                    </NoCapture>
                                 )}
                             </View>
                         </ScrollView>

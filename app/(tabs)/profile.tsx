@@ -1,3 +1,5 @@
+import BandageIcon from '@/assets/icons/bandage.svg';
+import { NoCapture } from '@/components/ui/no-capture';
 import BasketballIcon from '@/assets/icons/basketball.svg';
 import BugIcon from '@/assets/icons/bug.svg';
 import CreditCardIcon from '@/assets/icons/creditcard.svg';
@@ -195,14 +197,16 @@ export default function ProfileScreen() {
                             </LinearGradient>
                         </View>
 
-                        <JempText type="h1" style={styles.heroName}>
-                            {profile?.first_name} {profile?.last_name ?? ''}
-                        </JempText>
-                        {profile?.email && (
-                            <JempText type="body-sm" color={theme.textMuted}>
-                                {profile.email}
+                        <NoCapture style={{ alignItems: 'center' }}>
+                            <JempText type="h1" style={styles.heroName}>
+                                {profile?.first_name} {profile?.last_name ?? ''}
                             </JempText>
-                        )}
+                            {profile?.email && (
+                                <JempText type="body-sm" color={theme.textMuted}>
+                                    {profile.email}
+                                </JempText>
+                            )}
+                        </NoCapture>
                         {sportLabel && (
                             <LinearGradient
                                 colors={GRADIENT}
@@ -309,7 +313,7 @@ export default function ProfileScreen() {
                                 onPress={() => router.push('/achievements')}
                             />
                             <SettingsRow
-                                icon={<Ionicons name="bandage-outline" size={20} color={theme.textMuted} />}
+                                icon={<BandageIcon width={20} height={20} />}
                                 label={t('injuries.profile_row_label')}
                                 onPress={() => router.push('/injury-settings')}
                             />

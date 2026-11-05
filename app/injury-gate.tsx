@@ -1,4 +1,5 @@
 import { ConstraintChoiceList } from '@/components/injuries/ConstraintChoiceList';
+import { NoCapture } from '@/components/ui/no-capture';
 import { JempText } from '@/components/jemp-text';
 import { SelectableChip } from '@/components/ui/selectable-chip';
 import { Colors, GRADIENT, GradientMid } from '@/constants/theme';
@@ -290,13 +291,15 @@ function ExtractBody({ sourceNote, theme, submitting, onSubmit }: {
     if (!failed && result) {
         return (
             <View style={styles.body}>
-                <ConstraintChoiceList
-                    proposals={result.constraints}
-                    unmapped={result.unmapped}
-                    scheduling={result.scheduling}
-                    allTags={tags}
-                    onChange={(choices) => { choicesRef.current = choices; }}
-                />
+                <NoCapture>
+                    <ConstraintChoiceList
+                        proposals={result.constraints}
+                        unmapped={result.unmapped}
+                        scheduling={result.scheduling}
+                        allTags={tags}
+                        onChange={(choices) => { choicesRef.current = choices; }}
+                    />
+                </NoCapture>
                 <SubmitButton disabled={submitting} label={t('ui.continue')} onPress={() => onSubmit(choicesRef.current)} />
             </View>
         );
