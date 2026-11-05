@@ -52,11 +52,12 @@ Aufnahme nur, wenn der User „interessant" ist, entschieden **zur Init-Zeit** a
 
 `enableSessionReplay` wird damit `trackingAllowed && replayEligible`. Falls das SDK ein dokumentiertes Runtime-Start/Stop für Replay anbietet, darf der Builder das statt des Init-Time-Gatings verwenden; das Verhalten (wer wird aufgenommen) bleibt identisch.
 
-### Masking (entschieden)
+### Masking (REVIDIERT 05.11. nach On-Device-Test, User-Entscheid)
 
-- `sessionReplayConfig`-Defaults beibehalten: `maskAllTextInputs: true`, `maskAllImages: true`, `maskAllSandboxedViews: true`. Nichts global demaskieren.
-- Explizit prüfen und ggf. zusätzlich maskieren (gemäß PostHog-RN-Doku, z. B. `ph-no-capture`-Mechanismus): Verletzungs-Freitext und -Anzeigen (Injury-Intake, Injury-Settings), E-Mail/Name im Profil & Edit-Profile, Support-/Bug-Report-Eingaben. Verletzungsdaten sind Gesundheitsdaten — hier gilt: lieber übermaskiert.
-- `captureNetworkTelemetry` bleibt an (nur Metadaten), `captureLog` bleibt an; Builder prüft, dass keine Logs mit PII geloggt werden (sonst aus).
+- Ursprünglicher Plan (Defaults behalten) hat sich im Test als unbrauchbar erwiesen: `maskAllTextInputs` maskiert auf Mobile **alle Texte** (SDK-Doku: „all text and text input fields"), zusammen mit `maskAllImages` waren die Aufnahmen praktisch komplett schwarz — null Erkenntniswert.
+- **Neu (Option B):** `maskAllTextInputs: false`, `maskAllImages: false`, `maskAllSandboxedViews: true` — dafür ist JEDE PII-Stelle explizit per `NoCapture`-Wrapper maskiert (accessibilityLabel `ph-no-capture` + `importantForAccessibility="no"` + `collapsable={false}`): Login/E-Mail/OTP (magic-link), Name- und Alters-Step im Onboarding, Injury-Freitext (injuries-step) und alle Injury-Anzeigen (gate/settings/plan-info), Edit-Profile-Formular, Support-Ticket-Felder, Schedule-Notes, Cancel-Survey-Freitext, Profil-Name/E-Mail, Welcome-Gruß. **Regel ab jetzt: Jedes neue Input-Feld und jede neue PII-Anzeige braucht einen `NoCapture`-Wrap** — der globale Schutz ist weg.
+- QA-Pflicht pro Release: Testaufnahme auf beiden Plattformen, alle PII-Stellen gegenprüfen (iOS-Schwarzbild-Risiko bei `maskAllTextInputs: false` in Altversionen — in 4.85 im Test verifizieren).
+- `captureNetworkTelemetry` bleibt an (nur Metadaten), `captureLog: false` (rohe console-Logs mit Error-Objekten in Prod).
 
 ### Rollout-Checkliste (Teil der Implementierung)
 

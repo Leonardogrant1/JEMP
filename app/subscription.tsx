@@ -13,6 +13,7 @@ import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import Reanimated, { FadeIn, LinearTransition, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
+import { NoCapture } from '@/components/ui/no-capture';
 
 const SUB_MANAGEMENT_URL = Platform.select({
     ios: 'https://apps.apple.com/account/subscriptions',
@@ -223,6 +224,7 @@ export default function SubscriptionScreen() {
                                     <JempText type="body-sm" color={theme.textMuted} style={styles.bodyText}>
                                         {t('profile.cancel_text_subtitle')}
                                     </JempText>
+                                    <NoCapture>
                                     <JempInput
                                         variant="outlined"
                                         value={feedbackText}
@@ -233,6 +235,7 @@ export default function SubscriptionScreen() {
                                         style={styles.textInput}
                                         autoFocus
                                     />
+                                    </NoCapture>
                                     <TouchableOpacity
                                         style={[styles.primaryButton, !canSubmitText && styles.primaryButtonDisabled]}
                                         onPress={submitFeedbackText}

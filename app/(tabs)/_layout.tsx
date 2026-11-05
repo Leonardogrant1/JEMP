@@ -26,6 +26,7 @@ import { router, Tabs } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Alert, Modal, Pressable, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { NoCapture } from '@/components/ui/no-capture';
 
 export default function TabLayout() {
   const { session, signOut } = useAuth();
@@ -424,9 +425,11 @@ export default function TabLayout() {
         <View style={styles.congratsOverlay}>
           <View style={[styles.congratsCard, { backgroundColor: theme.surface }]}>
             <Logo width={64} height={64} />
-            <Text style={[styles.congratsTitle, { color: theme.text }]}>
-              {t('ui.welcome_dialog_title', { name: profile?.first_name ?? '' })}
-            </Text>
+            <NoCapture>
+              <Text style={[styles.congratsTitle, { color: theme.text }]}>
+                {t('ui.welcome_dialog_title', { name: profile?.first_name ?? '' })}
+              </Text>
+            </NoCapture>
             <Text style={[styles.congratsSubtitle, { color: theme.textMuted }]}>
               {t('ui.welcome_dialog_body')}
             </Text>

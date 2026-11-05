@@ -9,6 +9,7 @@ import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import Animated, { FadeInDown } from 'react-native-reanimated';
+import { NoCapture } from '@/components/ui/no-capture';
 
 /** Optionaler Abschluss der Trainings-Konfiguration: Verletzungen & Einschränkungen. */
 export function InjuriesStep() {
@@ -42,6 +43,7 @@ export function InjuriesStep() {
             </Animated.View>
 
             <Animated.View entering={FadeInDown.delay(360).duration(500).springify()}>
+                <NoCapture>
                 <JempInput
                     value={notes}
                     onChangeText={handleChange}
@@ -51,6 +53,7 @@ export function InjuriesStep() {
                     textAlignVertical="top"
                     style={styles.notesInput}
                 />
+                </NoCapture>
             </Animated.View>
 
             <Animated.View entering={FadeInDown.delay(480).duration(500).springify()} style={styles.examples}>

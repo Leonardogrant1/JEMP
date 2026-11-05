@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Keyboard, StyleSheet, Text, TextInput, TouchableWithoutFeedback, View } from 'react-native';
 import { useOnboardingControl } from '@/components/onboarding/onboarding-control-context';
+import { NoCapture } from '@/components/ui/no-capture';
 
 export function AgeStep() {
     const { setCanContinue } = useOnboardingControl();
@@ -18,6 +19,7 @@ export function AgeStep() {
             <View style={styles.container}>
                 <Text style={styles.title}>Wie alt bist du?</Text>
                 <Text style={styles.subtitle}>Dein Alter hilft uns, passende Visionen zu erstellen.</Text>
+                <NoCapture>
                 <TextInput
                     style={styles.input}
                     value={age}
@@ -29,6 +31,7 @@ export function AgeStep() {
                     autoFocus
                     textAlign="center"
                 />
+                </NoCapture>
             </View>
         </TouchableWithoutFeedback>
     );

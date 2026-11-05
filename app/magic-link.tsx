@@ -19,6 +19,7 @@ import {
     View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { NoCapture } from '@/components/ui/no-capture';
 
 const OTP_LENGTH = __DEV__ ? 6 : 8;
 
@@ -136,6 +137,7 @@ export default function MagicLinkScreen() {
                             {t('magic_link.email_subtitle')}
                         </JempText>
 
+                        <NoCapture>
                         <TextInput
                             style={[styles.input, {
                                 backgroundColor: theme.surface,
@@ -152,6 +154,7 @@ export default function MagicLinkScreen() {
                             onSubmitEditing={handleSend}
                             returnKeyType="send"
                         />
+                        </NoCapture>
 
                         {error && (
                             <JempText type="caption" color="#ef4444" style={styles.error}>
@@ -172,7 +175,7 @@ export default function MagicLinkScreen() {
                             {t('magic_link.otp_label')}
                         </JempText>
 
-                        <View style={styles.otpRow}>
+                        <NoCapture style={styles.otpRow}>
                             {otp.map((digit, i) => (
                                 <TextInput
                                     key={i}
@@ -193,7 +196,7 @@ export default function MagicLinkScreen() {
                                     editable={!verifying}
                                 />
                             ))}
-                        </View>
+                        </NoCapture>
 
                         {verifying && (
                             <ActivityIndicator color={theme.primary} style={{ marginTop: 16 }} />

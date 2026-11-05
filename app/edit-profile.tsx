@@ -29,6 +29,7 @@ import Reanimated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
+import { NoCapture } from '@/components/ui/no-capture';
 
 function isValidDate(day: number, month: number, year: number): boolean {
     if (year < 1900 || year > new Date().getFullYear()) return false;
@@ -175,6 +176,7 @@ export default function EditProfileScreen() {
                                     </TouchableOpacity>
                                 </View>
 
+                                <NoCapture>
                                 {/* Name */}
                                 <View style={styles.row}>
                                     <View style={styles.field}>
@@ -324,6 +326,7 @@ export default function EditProfileScreen() {
                                         />
                                     </View>
                                 </View>
+                                </NoCapture>
 
                                 {error && (
                                     <JempText type="caption" color="#ef4444">

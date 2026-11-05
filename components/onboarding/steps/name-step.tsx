@@ -9,6 +9,7 @@ import { Keyboard, StyleSheet, TextInput, View } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useTranslation } from 'react-i18next';
+import { NoCapture } from '@/components/ui/no-capture';
 
 export function NameStep() {
     const { t } = useTranslation();
@@ -86,7 +87,8 @@ export function NameStep() {
                     {t('onboarding.name_subtitle')}
                 </JempText>
             </Animated.View>
-            <Animated.View entering={FadeInDown.delay(360).duration(500).springify()} style={styles.inputGroup}>
+            <Animated.View entering={FadeInDown.delay(360).duration(500).springify()}>
+                <NoCapture style={styles.inputGroup}>
                 <JempInput
                     value={firstName}
                     onChangeText={handleFirstChange}
@@ -107,6 +109,7 @@ export function NameStep() {
                     onSubmitEditing={Keyboard.dismiss}
                     textAlign="center"
                 />
+                </NoCapture>
             </Animated.View>
         </KeyboardAwareScrollView>
     );

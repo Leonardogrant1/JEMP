@@ -6,6 +6,7 @@ import { usePlanWizardStore } from '@/stores/plan-wizard-store';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
+import { NoCapture } from '@/components/ui/no-capture';
 
 /** Optional finishing touch: injuries & limitations for the plan generation. */
 export function ScheduleDetailStep() {
@@ -21,6 +22,7 @@ export function ScheduleDetailStep() {
                 {t('plan.schedule_notes_subtitle')}
             </JempText>
 
+            <NoCapture>
             <JempInput
                 value={scheduleNotes}
                 onChangeText={setScheduleNotes}
@@ -30,6 +32,7 @@ export function ScheduleDetailStep() {
                 textAlignVertical="top"
                 style={styles.notesInput}
             />
+            </NoCapture>
 
             <View style={styles.examples}>
                 <JempText type="caption" color={theme.textSubtle} style={styles.examplesLabel}>

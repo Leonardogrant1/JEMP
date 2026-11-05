@@ -30,6 +30,7 @@ import Reanimated, {
     withTiming,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { NoCapture } from '@/components/ui/no-capture';
 
 type Status = 'idle' | 'loading' | 'success' | 'error';
 
@@ -272,6 +273,7 @@ export default function SupportTicketScreen() {
                                     </View>
                                 ) : (
                                     <>
+                                        <NoCapture>
                                         <View style={styles.field}>
                                             <JempText type="caption" color={theme.textMuted}>
                                                 {t('ui.support_field_title')}
@@ -301,6 +303,7 @@ export default function SupportTicketScreen() {
                                                 style={styles.inputMultiline}
                                             />
                                         </View>
+                                        </NoCapture>
 
                                         <View style={styles.field}>
                                             <JempText type="caption" color={theme.textMuted}>
