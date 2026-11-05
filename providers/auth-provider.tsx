@@ -31,11 +31,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const setOnboardingStore = useOnboardingStore((s) => s.set);
 
     useEffect(() => {
+        // getSession() hängt bei abgelaufenem Token + nicht erreichbarem Server
+        // unbegrenzt im auth-js-Retry-Loop (AuthRetryableFetchError) — ohne
+        // Timeout bleibt der Splash für immer stehen (Freeze-Incident 04.11.).
+        // Nach dem Timeout gilt "nicht eingeloggt"; sobald der Refresh doch
+        // noch durchkommt, liefert onAuthStateChange die Session nach.
+        const timeout = setTimeout(() => setLoading(false), 8000);
         supabase.auth.getSession().then(({ data: { session } }) => {
             setSession(session);
             if (session?.user?.id) {
                 trackerManager.identify(session.user.id, { email: session.user.email });
             }
+        }).catch(() => {
+            // Netzwerk-/Serverfehler: wie ausgeloggt behandeln statt hängen
+        }).finally(() => {
+            clearTimeout(timeout);
             setLoading(false);
         });
 

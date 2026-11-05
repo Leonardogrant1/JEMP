@@ -42,25 +42,32 @@ export function CurrentUserProvider({ children }: { children: React.ReactNode })
             setIsRefreshing(true);
         }
 
-        const { data } = await supabase
-            .from('user_profiles')
-            .select('*, sport:sports(id, slug, name_i18n, banner_storage_path, animation_storage_path, group_name)')
-            .eq('id', user.id)
-            .single();
+        try {
+            const { data } = await supabase
+                .from('user_profiles')
+                .select('*, sport:sports(id, slug, name_i18n, banner_storage_path, animation_storage_path, group_name)')
+                .eq('id', user.id)
+                .single();
 
-        const profile = data as UserProfile ?? null;
-        setProfile(profile);
+            const profile = data as UserProfile ?? null;
+            setProfile(profile);
 
-        // DB language is authoritative for authenticated users — sync locally too
-        if (profile?.preferred_language) {
-            const lang = profile.preferred_language as AppLanguage;
-            i18n.changeLanguage(lang);
-            saveLanguageLocally(lang);
+            // DB language is authoritative for authenticated users — sync locally too
+            if (profile?.preferred_language) {
+                const lang = profile.preferred_language as AppLanguage;
+                i18n.changeLanguage(lang);
+                saveLanguageLocally(lang);
+            }
+
+            hasLoadedOnce.current = true;
+        } catch {
+            // Server nicht erreichbar: profile bleibt wie es war — bloß nicht im
+            // Splash hängen bleiben (Freeze-Incident 04.11.); der nächste
+            // fetchProfile-Lauf (Auth-Event / refreshProfile) holt es nach.
+        } finally {
+            setIsLoading(false);
+            setIsRefreshing(false);
         }
-
-        setIsLoading(false);
-        setIsRefreshing(false);
-        hasLoadedOnce.current = true;
     }, [user, authLoading]);
 
     useEffect(() => {
