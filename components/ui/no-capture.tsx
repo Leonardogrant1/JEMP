@@ -14,6 +14,9 @@ export function NoCapture({ children, ...props }: ViewProps) {
             {...{ 'ph-no-capture': true }}
             accessibilityLabel="ph-no-capture"
             importantForAccessibility="no"
+            // Androids View-Flattening darf den Wrapper nicht wegoptimieren,
+            // sonst sieht das native Replay-SDK das Label nie (wie PostHogMaskView)
+            collapsable={false}
         >
             {children}
         </View>

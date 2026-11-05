@@ -309,7 +309,7 @@ function ExtractBody({ sourceNote, theme, submitting, onSubmit }: {
     // Note mehr vorhanden) — Gate ohne Sackgasse: "Keine Einschränkungen"
     // bestätigt mit 0 Constraints, alternativ manuelle Tag-Auswahl.
     return (
-        <View style={styles.body}>
+        <NoCapture style={styles.body}>
             <JempText type="body-sm" color={theme.textMuted}>
                 {t('injuries.extraction_failed_hint')}
             </JempText>
@@ -347,7 +347,7 @@ function ExtractBody({ sourceNote, theme, submitting, onSubmit }: {
                 </View>
             ))}
             <SubmitButton disabled={submitting} label={t('ui.continue')} onPress={() => onSubmit(Object.values(manualChoices))} />
-        </View>
+        </NoCapture>
     );
 }
 
@@ -383,7 +383,7 @@ function RecheckBody({ activeConstraints, theme, submitting, onSubmit }: {
     }
 
     return (
-        <View style={styles.body}>
+        <NoCapture style={styles.body}>
             {/* Ein-Tap-Pfad: "Ja" für alle bestätigt die unveränderten choices,
                 unabhängig von etwaigen Einzel-Anpassungen unten. */}
             <Pressable
@@ -419,7 +419,7 @@ function RecheckBody({ activeConstraints, theme, submitting, onSubmit }: {
             })}
 
             <SubmitButton disabled={submitting} label={t('ui.confirm')} onPress={() => onSubmit(currentChoices())} />
-        </View>
+        </NoCapture>
     );
 }
 
