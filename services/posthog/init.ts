@@ -27,7 +27,9 @@ export function initPosthog(options?: { trackingAllowed?: boolean }) {
             maskAllTextInputs: true,
             maskAllImages: true,
             maskAllSandboxedViews: true,
-            captureLog: true,
+            // false: App-Code loggt rohe console.error mit Error-Objekten
+            // (Supabase-/Support-Fehler) auch in Production — nicht mitschneiden.
+            captureLog: false,
             captureNetworkTelemetry: true,
             throttleDelayMs: 1000,
         },
