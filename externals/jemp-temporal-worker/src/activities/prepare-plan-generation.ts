@@ -98,13 +98,23 @@ export async function preparePlanGeneration(input: { userId: string }): Promise<
   const loadProfile = pointsToLoadProfile(loadScore)
   const dayEnvironments = (userProfile.day_environments as Array<{ day_of_week: number; environment_id: string }> | null) ?? []
 
+  // Untertoleranz pro Label (min): wie weit der Generator UNTER das Label gehen
+  // darf, wenn ein Modus kürzer ist. Das .max wird NICHT mehr als Budget benutzt
+  // (siehe nominalMinutes) — es bliebe sonst das obere Spannen-Ende.
   const durationMap: Record<string, { min: number; max: number }> = {
     '30min': { min: 30, max: 30 },
     '45min': { min: 30, max: 45 },
-    '60min': { min: 45, max: 75 },
+    '60min': { min: 45, max: 60 },
     '90min': { min: 60, max: 90 },
   }
-  const durationPref = durationMap[userProfile.preferred_session_duration ?? '60min'] ?? { min: 45, max: 75 }
+  const durationPref = durationMap[userProfile.preferred_session_duration ?? '60min'] ?? { min: 45, max: 60 }
+
+  // Session-Budget = der LABEL-Wert, auf den der Generator baut (nicht das
+  // Spannen-Max). Fix 08.11.: "60min" lieferte vorher durationPref.max = 75 →
+  // 75-Min-Trainingstage trotz 60-Min-Einstellung (wiederholte "zu lang"-
+  // Beschwerden). Jetzt baut "60min" auf 60; die Untertoleranz (min) bleibt.
+  const nominalMinutes: Record<string, number> = { '30min': 30, '45min': 45, '60min': 60, '90min': 90 }
+  const sessionBudgetMinutes = nominalMinutes[userProfile.preferred_session_duration ?? '60min'] ?? 60
 
   // ── Activation gate (spec §6.5): only wizard-written pillar levels switch
   // to the v2 path; translated legacy rankings (set_by_wizard=false) never do.
@@ -118,7 +128,7 @@ export async function preparePlanGeneration(input: { userId: string }): Promise<
       sport_group_name: (sportData as any)?.group_name ?? '',
       preferred_workout_days: userProfile.preferred_workout_days ?? [],
       min_session_duration: durationPref.min,
-      max_session_duration: durationPref.max,
+      max_session_duration: sessionBudgetMinutes,
       weekly_schedule: weeklySchedule,
       load_score: loadScore,
       load_profile: loadProfile,
