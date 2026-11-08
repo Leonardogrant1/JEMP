@@ -1,4 +1,4 @@
-app = "memolib-temporal-worker-prod"
+app = "jemp-temporal-worker-prod"
 primary_region = "fra"
 
 [deploy]
