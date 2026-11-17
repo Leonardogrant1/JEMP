@@ -693,7 +693,7 @@ const en = {
 
     // trial-offer-step
     'onboarding.trial_title': '7 days free.\nThen you decide.',
-    'onboarding.trial_subtitle': "Here's how your trial works — you pay nothing today.",
+    'onboarding.trial_subtitle': "Here's how your free trial on the yearly plan works — you pay nothing today.",
     'onboarding.trial_timeline_0_title': 'Today',
     'onboarding.trial_timeline_0_body': 'Full access: your personal plan, all sessions, tests and tracking.',
     'onboarding.trial_timeline_1_title': 'Day 5',
@@ -704,7 +704,7 @@ const en = {
     'onboarding.trial_include_1': 'Full progress tracking',
     'onboarding.trial_include_2': 'AI adaptation every week',
     'onboarding.trial_include_3': 'Cancel anytime',
-    'onboarding.trial_badge': 'No payment now. You will be reminded before the trial ends.',
+    'onboarding.trial_badge': "No payment now — we'll remind you before your trial ends. The 7-day trial applies to the yearly plan; the monthly plan starts right away without a trial.",
 
     // ── Tutorial ──────────────────────────────────────────────────────────────
     'tutorial.slide1.title': 'Your Plan',

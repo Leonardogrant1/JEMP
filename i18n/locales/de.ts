@@ -695,7 +695,7 @@ const de: Record<TranslationKeys, string> = {
 
     // trial-offer-step
     'onboarding.trial_title': '7 Tage kostenlos.\nDann entscheidest du.',
-    'onboarding.trial_subtitle': 'So läuft dein Test — heute zahlst du nichts.',
+    'onboarding.trial_subtitle': 'So läuft dein kostenloser Test im Jahresabo — heute zahlst du nichts.',
     'onboarding.trial_timeline_0_title': 'Heute',
     'onboarding.trial_timeline_0_body': 'Voller Zugriff: dein persönlicher Plan, alle Sessions, Tests und Tracking.',
     'onboarding.trial_timeline_1_title': 'Tag 5',
@@ -706,7 +706,7 @@ const de: Record<TranslationKeys, string> = {
     'onboarding.trial_include_1': 'Vollständiges Fortschritts-Tracking',
     'onboarding.trial_include_2': 'KI-Anpassung jede Woche',
     'onboarding.trial_include_3': 'Jederzeit kündbar',
-    'onboarding.trial_badge': 'Keine Zahlung jetzt. Du wirst vor Ende des Tests erinnert.',
+    'onboarding.trial_badge': 'Keine Zahlung jetzt — wir erinnern dich vor Trial-Ende. Der 7-Tage-Test gilt fürs Jahresabo; das Monats-Abo startet sofort ohne Testphase.',
 
     // ── Tutorial ──────────────────────────────────────────────────────────────
     'tutorial.slide1.title': 'Dein Plan',
