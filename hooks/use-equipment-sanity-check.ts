@@ -8,7 +8,7 @@ import { useTranslation } from 'react-i18next';
 // ist praktisch sicher ein Datenfehler (Onboarding-Bug: Environment-Wechsel
 // deselektierte alle Geräte des neuen Environments) und führt zu
 // Bodyweight-only-Plänen im Gym ("nicht intensiv genug"-Beschwerden).
-const LOADABLE_EQUIPMENT_SLUGS = new Set(['barbell', 'dumbbell', 'kettlebell', 'cable_machine', 'trap_bar']);
+const LOADABLE_EQUIPMENT_SLUGS = new Set(['barbell', 'dumbbell', 'kettlebell', 'cable_machine', 'trap_bar', 'machines']);
 
 // Einmal pro App-Laufzeit — kein Nag-Screen, aber solange die Daten kaputt
 // sind, kommt der Hinweis beim nächsten Start wieder

@@ -21,6 +21,7 @@ const EQUIPMENT_LABELS: Record<string, string> = {
     pull_up_bar: 'Klimmzugstange',
     dip_bar: 'Dip Station',
     cable_machine: 'Kabelzug',
+    machines: 'Maschinen',
     plyo_box: 'Plyo Box',
     medicine_ball: 'Medizinball',
     agility_cones: 'Hütchen',

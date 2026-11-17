@@ -283,7 +283,7 @@ export async function prepareGeneration(
   // Kann der User überhaupt in kg zuladen? Ohne wägbares Equipment sind
   // 'kg'-Vorgaben des LLM Unsinn (z.B. "Zusatzlast" beim Hip Thrust ohne
   // Hanteln) — Phase C koerct sie dann auf bodyweight
-  const LOADABLE_EQUIPMENT_SLUGS = new Set(['barbell', 'dumbbell', 'kettlebell', 'plate', 'trap_bar', 'weight_belt', 'sled', 'cable_machine', 'landmine', 'medicine_ball'])
+  const LOADABLE_EQUIPMENT_SLUGS = new Set(['barbell', 'dumbbell', 'kettlebell', 'plate', 'trap_bar', 'weight_belt', 'sled', 'cable_machine', 'landmine', 'medicine_ball', 'machines'])
   const equipmentSlugById = new Map<string, string>((allEquipmentDefs ?? []).map((r: any) => [r.id, r.slug]))
   const hasLoadableEquipment = equipment_ids.some((id) => LOADABLE_EQUIPMENT_SLUGS.has(equipmentSlugById.get(id) ?? ''))
 
