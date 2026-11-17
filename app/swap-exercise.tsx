@@ -8,6 +8,7 @@ import { useBottomSheetAnimation } from '@/hooks/use-bottom-sheet-animation';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { fetchSwapAlternatives, SwapAlternative, SwapAlternativesResponse } from '@/lib/fetch-swap-alternatives';
 import { plannedSetCount } from '@/lib/prescription';
+import { trackerManager } from '@/lib/tracking/tracker-manager';
 import { SwapScope, useSwapExercise } from '@/mutations/use-swap-exercise';
 import { useToastStore } from '@/stores/toast-store';
 import { Ionicons } from '@expo/vector-icons';
@@ -103,6 +104,11 @@ export default function SwapExerciseScreen() {
                 scheduledAt,
                 currentExerciseId: exerciseId,
                 alternative,
+                scope,
+            });
+            trackerManager.track('exercise_swapped', {
+                old_exercise_id: exerciseId,
+                new_exercise_id: alternative.exercise.id,
                 scope,
             });
             // Teilerfolg benennen (Review 20.10., C2): Occurrences mit bereits

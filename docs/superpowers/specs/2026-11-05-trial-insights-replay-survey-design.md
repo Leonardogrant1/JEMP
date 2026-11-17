@@ -91,7 +91,18 @@ Eine Single-Choice-Frage mit Open-Choice statt Branching (Basis-Sprache en, `de`
 6. Ich wollte erstmal nur reinschauen
 7. Sonstiges → Freitext (hasOpenChoice)
 
-**Status:** Survey „Erste Session – Blocker" (ID `01a1a9b9-fa30-0000-67c7-2dfdcea457af`, https://eu.posthog.com/project/162157/surveys/01a1a9b9-fa30-0000-67c7-2dfdcea457af) — **LIVE seit 05.11.** (Rating 1–5 + Branching: 1–3 → „Was passt nicht?", 4–5 → „Was hält dich vom Start ab?"). Thank-You-Message nur Deutsch (Appearance-Übersetzungen nicht unterstützt). Wartungsaufgabe solange Cohort statisch: alle paar Tage neu befüllen.
+**Status:** Survey „Erste Session – Blocker" (ID `01a1a9b9-fa30-0000-67c7-2dfdcea457af`, https://eu.posthog.com/project/162157/surveys/01a1a9b9-fa30-0000-67c7-2dfdcea457af) — **LIVE seit 05.11.** Thank-You-Message nur Deutsch (Appearance-Übersetzungen nicht unterstützt). Wartungsaufgabe solange Cohort statisch: alle paar Tage neu befüllen.
+
+### Umbau 06.11. — Aufteilung in zwei Surveys (User-Entscheid)
+
+Der User will Plan-Zufriedenheit von **allen** Usern (auch Bestandskunden/Zahlern) direkt beim Plan-Anschauen messen, nicht nur von nicht-aktivierten Trial-Usern nach 48 h. Daher:
+
+1. **Neu: „Plan-Zufriedenheit"** (ID `01a1b09f-5ac2-0000-4536-92d558ec5903`, https://eu.posthog.com/project/162157/surveys/01a1b09f-5ac2-0000-4536-92d558ec5903) — **LIVE seit 06.11.** Rating 1–5 „Wie gefällt dir dein Trainingsplan?"; bei 1–3 Folgefrage „Was passt dir nicht?" (Single-Choice + Other), bei 4–5 nur Danke. Kein Targeting (alle User). Trigger `session_details_opened`. Frequenz: **Recurring alle 30 Tage** (36 Iterationen).
+   - **Warum Recurring statt `always` + Wartezeit:** Die Live-App 3.1.1 hat `posthog-react-native` 4.42.1 — `seenSurveyWaitPeriodInDays` wird auf RN erst ab SDK 4.81.5 (App 3.1.2) enforced. `always` hätte auf Bestands-Installationen bei jedem Session-Öffnen gespammt. Recurring-Iterationen gaten server-seitig über iteration-scoped Person-Properties im internen Targeting-Flag und halten auf allen SDK-Versionen. Worst Case auf altem SDK: Anzeige nur einmal statt monatlich — heilt sich mit dem 3.1.2-Rollout.
+   - **Warum Trigger nicht `plan_generation_success`:** Das Event wird server-seitig im Temporal-Worker getrackt — server-Events können kein In-App-Popover triggern. `session_details_opened` ist das client-seitige Äquivalent für „schaut sich den Plan an"; frisch Generierende öffnen ihren Plan ohnehin direkt.
+2. **Umgebaut: „Erste Session – Blocker"** — Rating + „Was passt nicht?" entfernt (übernimmt Survey 1); übrig bleibt die eine Frage „Du hast noch nicht trainiert – was hält dich vom Start ab?" (Frage-ID `d07ea3f2` erhalten), ergänzt um die Option „Der Plan passt nicht zu mir (Übungen oder Equipment)" (vorher übers Branching abgedeckt). Targeting/Trigger unverändert (Cohort 311799, einmalig). Zum Umbauzeitpunkt 0 Anzeigen/Antworten — kein Datenverlust, aber auch: **Survey hat seit Launch noch keinem User angezeigt → QA mit Test-User weiterhin offen.**
+
+Volumen-Hinweis: Survey 1 trifft alle aktiven User ~monatlich — das Free-Tier-Limit (250 Antworten/Monat) wird damit deutlich schneller erreicht als mit dem Blocker-Survey allein.
 
 ### Caveats (akzeptiert)
 

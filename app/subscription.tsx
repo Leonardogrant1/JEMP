@@ -43,7 +43,19 @@ const PLAN_REASONS = [
     { key: 'profile.plan_reason_other', trackerVal: 'other' },
 ];
 
-type Step = 'details' | 'reasons' | 'plan_feedback' | 'free_text' | 'instructions';
+// Followup nach „Die Übungen passen nicht zu mir": jede Option genau eine
+// Ursache, Mehrfachauswahl — landet als sub_reason_details-Array auf dem Event
+const EXERCISE_DETAIL_OPTIONS = [
+    { key: 'profile.exercise_detail_too_much_mobility', trackerVal: 'too_much_mobility' },
+    { key: 'profile.exercise_detail_want_machines', trackerVal: 'want_more_machines' },
+    { key: 'profile.exercise_detail_not_challenging', trackerVal: 'not_challenging_enough' },
+    { key: 'profile.exercise_detail_too_hard', trackerVal: 'too_hard' },
+    { key: 'profile.exercise_detail_wrong_sport', trackerVal: 'doesnt_fit_sport' },
+    { key: 'profile.exercise_detail_wrong_equipment', trackerVal: 'doesnt_fit_equipment' },
+    { key: 'profile.exercise_detail_other', trackerVal: 'other' },
+];
+
+type Step = 'details' | 'reasons' | 'plan_feedback' | 'exercise_detail' | 'free_text' | 'instructions';
 
 export default function SubscriptionScreen() {
     const { t } = useTranslation();
@@ -54,6 +66,7 @@ export default function SubscriptionScreen() {
     const [step, setStep] = useState<Step>('details');
     const [reason, setReason] = useState<string | null>(null);
     const [subReason, setSubReason] = useState<string | null>(null);
+    const [exerciseDetails, setExerciseDetails] = useState<string[]>([]);
     const [feedbackText, setFeedbackText] = useState('');
 
     const translateY = useSharedValue(600);
@@ -101,12 +114,21 @@ export default function SubscriptionScreen() {
     function selectReason(val: string) {
         setReason(val);
         setSubReason(null);
-        setStep(val === 'dislike_plan' ? 'plan_feedback' : val === 'other' ? 'free_text' : 'instructions');
+        setStep(val === 'dislike_plan' ? 'plan_feedback' : val === 'other' || val === 'technical_issues' ? 'free_text' : 'instructions');
     }
 
     function selectPlanReason(val: string) {
         setSubReason(val);
-        setStep(val === 'other' ? 'free_text' : 'instructions');
+        setStep(val === 'wrong_exercises' ? 'exercise_detail' : val === 'other' ? 'free_text' : 'instructions');
+    }
+
+    function toggleExerciseDetail(val: string) {
+        setExerciseDetails((prev) => prev.includes(val) ? prev.filter((v) => v !== val) : [...prev, val]);
+    }
+
+    function submitExerciseDetails() {
+        // „Sonstiges" braucht den Freitext, sonst wüssten wir wieder nichts Genaues
+        setStep(exerciseDetails.includes('other') ? 'free_text' : 'instructions');
     }
 
     function submitFeedbackText() {
@@ -118,6 +140,7 @@ export default function SubscriptionScreen() {
         trackerManager.track('subscription_cancellation_survey', {
             reason,
             ...(subReason ? { sub_reason: subReason } : {}),
+            ...(exerciseDetails.length > 0 ? { sub_reason_details: exerciseDetails } : {}),
             ...(text.length > 0 ? { text } : {}),
         });
         openStore();
@@ -144,11 +167,15 @@ export default function SubscriptionScreen() {
         );
     }
 
+    // Bei „Technische Probleme" fragt der Freitext-Schritt gezielt nach dem Problem statt nach allgemeinem Feedback
+    const isTechFeedback = reason === 'technical_issues';
+
     const title = step === 'details' ? t('profile.subscription_modal_title')
         : step === 'reasons' ? t('profile.subscription_feedback_title')
             : step === 'plan_feedback' ? t('profile.plan_feedback_title')
-                : step === 'free_text' ? t('profile.cancel_text_title')
-                    : t('profile.subscription_cancel');
+                : step === 'exercise_detail' ? t('profile.exercise_detail_title')
+                    : step === 'free_text' ? t(isTechFeedback ? 'profile.cancel_tech_text_title' : 'profile.cancel_text_title')
+                        : t('profile.subscription_cancel');
 
     const canSubmitText = feedbackText.trim().length > 0;
 
@@ -219,17 +246,67 @@ export default function SubscriptionScreen() {
                                 </Reanimated.View>
                             )}
 
+                            {step === 'exercise_detail' && (
+                                <Reanimated.View entering={FadeIn.duration(200)} style={styles.stepBody}>
+                                    <JempText type="body-sm" color={theme.textMuted} style={styles.bodyText}>
+                                        {t('profile.exercise_detail_subtitle')}
+                                    </JempText>
+                                    <View style={styles.list}>
+                                        {EXERCISE_DETAIL_OPTIONS.map((opt, index) => {
+                                            const selected = exerciseDetails.includes(opt.trackerVal);
+                                            return (
+                                                <View key={opt.trackerVal}>
+                                                    {index > 0 && <View style={[styles.divider, { backgroundColor: theme.borderDivider }]} />}
+                                                    <Pressable
+                                                        style={({ pressed }) => [styles.row, pressed && { backgroundColor: theme.background }]}
+                                                        onPress={() => toggleExerciseDetail(opt.trackerVal)}
+                                                    >
+                                                        <JempText type="body-l" color={theme.text} style={styles.rowText}>
+                                                            {t(opt.key)}
+                                                        </JempText>
+                                                        <Ionicons
+                                                            name={selected ? 'checkbox' : 'square-outline'}
+                                                            size={20}
+                                                            color={selected ? Cyan[500] : theme.textSubtle}
+                                                        />
+                                                    </Pressable>
+                                                </View>
+                                            );
+                                        })}
+                                    </View>
+                                    <TouchableOpacity
+                                        style={[styles.primaryButton, exerciseDetails.length === 0 && styles.primaryButtonDisabled]}
+                                        onPress={submitExerciseDetails}
+                                        disabled={exerciseDetails.length === 0}
+                                        activeOpacity={0.8}
+                                    >
+                                        <LinearGradient
+                                            colors={[Cyan[500], Electric[500]]}
+                                            start={{ x: 0, y: 0 }}
+                                            end={{ x: 1, y: 0 }}
+                                            style={StyleSheet.absoluteFill}
+                                        />
+                                        <JempText type="body-l" color="#fff">{t('profile.exercise_detail_continue')}</JempText>
+                                    </TouchableOpacity>
+                                    <TouchableOpacity style={styles.skipButton} onPress={() => setStep('instructions')}>
+                                        <JempText type="body-sm" color={theme.textMuted}>
+                                            {t('profile.cancel_text_skip')}
+                                        </JempText>
+                                    </TouchableOpacity>
+                                </Reanimated.View>
+                            )}
+
                             {step === 'free_text' && (
                                 <Reanimated.View entering={FadeIn.duration(200)} style={styles.stepBody}>
                                     <JempText type="body-sm" color={theme.textMuted} style={styles.bodyText}>
-                                        {t('profile.cancel_text_subtitle')}
+                                        {t(isTechFeedback ? 'profile.cancel_tech_text_subtitle' : 'profile.cancel_text_subtitle')}
                                     </JempText>
                                     <NoCapture>
                                     <JempInput
                                         variant="outlined"
                                         value={feedbackText}
                                         onChangeText={setFeedbackText}
-                                        placeholder={t('profile.cancel_text_placeholder')}
+                                        placeholder={t(isTechFeedback ? 'profile.cancel_tech_text_placeholder' : 'profile.cancel_text_placeholder')}
                                         multiline
                                         maxLength={FEEDBACK_TEXT_MAX_LENGTH}
                                         style={styles.textInput}
