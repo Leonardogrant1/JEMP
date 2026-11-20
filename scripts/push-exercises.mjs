@@ -119,7 +119,11 @@ if (missingLookups.length) {
 }
 
 // ── 3. Medien-Diff ───────────────────────────────────────────────────────────
-const mediaRefs = [...new Set([...toInsert, ...toUpdate]
+// Nicht nur toInsert/toUpdate: Nach einem teilgescheiterten Medien-Upload sind
+// die Rows auf dem Ziel schon aktuell (toUpdate leer), die Dateien fehlen aber
+// noch — der Größenvergleich muss daher JEDE Overlap-Übung abdecken.
+const mediaRefs = [...new Set(local
+  .filter((e) => targetBySlug.has(e.slug) || toInsert.includes(e))
   .flatMap((e) => [e.thumbnail_storage_path, e.video_storage_path]).filter(Boolean))]
 const localObjs = new Map(psqlJson(
   `select name, (metadata->>'size')::bigint as size, metadata->>'mimetype' as mimetype from storage.objects where bucket_id = 'exercises'`,
