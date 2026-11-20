@@ -29,9 +29,24 @@ export function plannedSetCount(ex: { target_sets?: number | null; target_rounds
  *  EIN Prädikat für use-log-set, SetTable und TimerAutoStopper (Review I1/I2). */
 export function isDurationMode(
     measurementType: string | null | undefined,
-    ex: { target_rounds?: number | null; target_duration_seconds?: number | null; target_rest_seconds?: number | null },
+    ex: {
+        target_rounds?: number | null;
+        target_duration_seconds?: number | null;
+        target_rest_seconds?: number | null;
+        target_reps_min?: number | null;
+        target_reps_max?: number | null;
+        target_distance_meters?: number | null;
+    },
 ): boolean {
-    return measurementType === 'duration' || intervalPrescription(ex) !== null;
+    if (measurementType === 'duration' || intervalPrescription(ex) !== null) return true;
+    // reps_or_duration entscheidet die VERSCHREIBUNG: Der Generator vergibt seit
+    // dem Mobility-Umbau reine Dauer-Vorgaben (45s, keine Reps) — ohne diesen
+    // Zweig zeigt die UI "–" und das Log-Sheet verlangt Reps für eine Zeit-Übung.
+    // Distanz-Zeilen (Sprints) bleiben außen vor, die rendern eigenständig.
+    return measurementType === 'reps_or_duration'
+        && (ex.target_duration_seconds ?? 0) > 0
+        && !ex.target_reps_min && !ex.target_reps_max
+        && !ex.target_distance_meters;
 }
 
 export type DistancePrescription = { attempts: number; meters: number };

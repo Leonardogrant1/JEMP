@@ -29,6 +29,18 @@ describe('isDurationMode (Review I1/I2: ein Prädikat für alle drei Stellen)', 
         expect(isDurationMode('reps_or_duration', {})).toBe(false);
         expect(isDurationMode('reps', { target_rounds: null })).toBe(false);
     });
+    it('reps_or_duration mit reiner Dauer-Verschreibung läuft als Duration (Mobility-Fix 11/26)', () => {
+        const { isDurationMode } = require('@/lib/prescription');
+        // Der leo2-Fall: 45s vorgegeben, keine Reps → Timer statt "–"
+        expect(isDurationMode('reps_or_duration', { target_duration_seconds: 45 })).toBe(true);
+        // Reps verschrieben → bleibt Reps-Modus, Dauer daneben ändert nichts
+        expect(isDurationMode('reps_or_duration', { target_duration_seconds: 45, target_reps_min: 8 })).toBe(false);
+        expect(isDurationMode('reps_or_duration', { target_reps_min: 8, target_reps_max: 12 })).toBe(false);
+        // Sprint-Zeile (Distanz) rendert eigenständig → kein Duration-Modus
+        expect(isDurationMode('reps_or_duration', { target_duration_seconds: 45, target_distance_meters: 30 })).toBe(false);
+        // reines reps-Measurement ignoriert eine (fehlerhaft) gesetzte Dauer
+        expect(isDurationMode('reps', { target_duration_seconds: 45 })).toBe(false);
+    });
 });
 
 describe('distancePrescription (Spec §5.2 Sprint-Zeilen)', () => {
