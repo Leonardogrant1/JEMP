@@ -44,30 +44,32 @@ export function ActiveSessionTransitionProvider({ children }: { children: React.
         setCurrentSet(setNum);
     }, [store]);
 
+    // Einblenden + onMidpoint laufen in BEIDEN Callback-Fällen (done true/false):
+    // der Callback feuert pro Aufruf genau einmal, auch bei Abbruch (z.B. App-
+    // Background im 100ms-Fenster direkt nach "Satz eintragen"). Hing das am
+    // done-Flag, blieb die Sektion unsichtbar und der Zähler stehen, bis der
+    // Screen neu betreten wurde — Satz-Tabelle "weg", Workaround x → Re-Enter
+    // (Prod-Replays 11/26, 7 betroffene iOS-User).
     const slideOutExercise = useCallback((onMidpoint: () => void) => {
-        exSlideX.value = withTiming(-40, { duration: 100, easing: Easing.in(Easing.ease) }, (done) => {
+        exSlideX.value = withTiming(-40, { duration: 100, easing: Easing.in(Easing.ease) }, () => {
             'worklet';
-            if (done) {
-                exSlideX.value = 24;
-                exOpacity.value = 0;
-                exSlideX.value = withTiming(0, { duration: 220, easing: Easing.out(Easing.ease) });
-                exOpacity.value = withTiming(1, { duration: 220 });
-                runOnJS(onMidpoint)();
-            }
+            exSlideX.value = 24;
+            exOpacity.value = 0;
+            exSlideX.value = withTiming(0, { duration: 220, easing: Easing.out(Easing.ease) });
+            exOpacity.value = withTiming(1, { duration: 220 });
+            runOnJS(onMidpoint)();
         });
         exOpacity.value = withTiming(0, { duration: 100 });
     }, [exSlideX, exOpacity]);
 
     const slideOutSet = useCallback((onMidpoint: () => void) => {
-        setSlideX.value = withTiming(-24, { duration: 100, easing: Easing.in(Easing.ease) }, (done) => {
+        setSlideX.value = withTiming(-24, { duration: 100, easing: Easing.in(Easing.ease) }, () => {
             'worklet';
-            if (done) {
-                setSlideX.value = 14;
-                setOpacity.value = 0;
-                setSlideX.value = withTiming(0, { duration: 220, easing: Easing.out(Easing.ease) });
-                setOpacity.value = withTiming(1, { duration: 220 });
-                runOnJS(onMidpoint)();
-            }
+            setSlideX.value = 14;
+            setOpacity.value = 0;
+            setSlideX.value = withTiming(0, { duration: 220, easing: Easing.out(Easing.ease) });
+            setOpacity.value = withTiming(1, { duration: 220 });
+            runOnJS(onMidpoint)();
         });
         setOpacity.value = withTiming(0, { duration: 100 });
     }, [setSlideX, setOpacity]);
