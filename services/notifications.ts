@@ -41,8 +41,8 @@ async function restoreTrialReminder(): Promise<void> {
     const langRaw = storage.getString('trialReminderLanguage');
     const language = langRaw === 'de' ? 'de' : 'en';
     const content = language === 'de'
-        ? { title: '⏰ veezy', body: 'Dein kostenloser Testzeitraum endet morgen.' }
-        : { title: '⏰ veezy', body: 'Your free trial ends tomorrow.' };
+        ? { title: '⏰ JEMP', body: 'Dein kostenloser Testzeitraum endet morgen.' }
+        : { title: '⏰ JEMP', body: 'Your free trial ends tomorrow.' };
 
     await Notifications.scheduleNotificationAsync({
         identifier: 'trial-end-reminder',
@@ -96,7 +96,7 @@ export async function scheduleNotifications(settings: NotificationSettings): Pro
             scheduled.push(
                 Notifications.scheduleNotificationAsync({
                     content: {
-                        title: '✨ veezy',
+                        title: '✨ JEMP',
                         body,
                     },
                     trigger: {
@@ -136,8 +136,8 @@ export async function checkAndReschedule(settings: NotificationSettings): Promis
 const PAYWALL_ABANDON_ID = 'paywall-abandon-reminder';
 
 const PAYWALL_ABANDON_CONTENT: Record<'de' | 'en', { title: string; body: string }> = {
-    de: { title: '🔓 veezy', body: 'Veezy ist freigeschaltet! Schaue dich um.' },
-    en: { title: '🔓 veezy', body: 'Veezy is unlocked! Take a look around.' },
+    de: { title: '🔓 JEMP', body: 'JEMP ist freigeschaltet! Schaue dich um.' },
+    en: { title: '🔓 JEMP', body: 'JEMP is unlocked! Take a look around.' },
 };
 
 export async function schedulePaywallAbandonNotification(language: 'de' | 'en' = 'en'): Promise<void> {
@@ -171,8 +171,8 @@ export async function scheduleTrialEndReminder(
     storage.set('trialReminderLanguage', language);
 
     const content = language === 'de'
-        ? { title: '⏰ veezy', body: 'Dein kostenloser Testzeitraum endet morgen.' }
-        : { title: '⏰ veezy', body: 'Your free trial ends tomorrow.' };
+        ? { title: '⏰ JEMP', body: 'Dein kostenloser Testzeitraum endet morgen.' }
+        : { title: '⏰ JEMP', body: 'Your free trial ends tomorrow.' };
 
     await Notifications.scheduleNotificationAsync({
         identifier: 'trial-end-reminder',
