@@ -62,6 +62,27 @@ export function RevenueCatProvider({ children }: RevenueCatProviderProps) {
         }
     };
 
+    // Zustandsbasiert statt Vorher/Nachher-Flanke: die frische CustomerInfo ist
+    // die Quelle der Wahrheit ("Trial aktiv bis X"), der Reminder ist über den
+    // festen Notification-Identifier idempotent. KEIN trial_started-Tracking
+    // hier — das liefert die RevenueCat→PostHog-Server-Integration genau einmal;
+    // die alte In-Memory-Flanke feuerte per Stale-Closure bei jedem Foreground
+    // (3.321 Client- vs. 111 Server-Events in 30 Tagen).
+    const ensureTrialReminder = (info: CustomerInfo) => {
+        const entitlement = info.entitlements.active[PREMIUM_IDENTIFIER];
+        if (entitlement?.periodType !== 'TRIAL') return;
+
+        const trialEndISO = entitlement.expirationDate
+            ?? (entitlement.latestPurchaseDate
+                ? new Date(new Date(entitlement.latestPurchaseDate).getTime() + 3 * 24 * 60 * 60 * 1000).toISOString()
+                : null);
+
+        if (trialEndISO) {
+            const language = (i18n.language || 'en') as AppLanguage;
+            scheduleTrialEndReminder(trialEndISO, language).catch(() => { });
+        }
+    };
+
     // Configure RC once on mount
     useEffect(() => {
         const apiKey = Platform.OS === 'ios'
@@ -107,6 +128,7 @@ export function RevenueCatProvider({ children }: RevenueCatProviderProps) {
             trackerManager.identify(userId);
             const info = await Purchases.getCustomerInfo();
             setCustomerInfo(info);
+            ensureTrialReminder(info);
             loadOfferings();
         };
         init();
@@ -133,29 +155,10 @@ export function RevenueCatProvider({ children }: RevenueCatProviderProps) {
     };
 
     const refreshUserInfo = async () => {
-        // Snapshot vor dem Refresh
-        const wasOnTrial = customerInfo?.entitlements.active[PREMIUM_IDENTIFIER]?.periodType === 'TRIAL';
-
         await Purchases.invalidateCustomerInfoCache();
         const info = await Purchases.getCustomerInfo();
         setCustomerInfo(info);
-
-        // Neuer Trial erkannt (vorher kein Trial, jetzt Trial aktiv)
-        const isNowOnTrial = info.entitlements.active[PREMIUM_IDENTIFIER]?.periodType === 'TRIAL';
-        if (!wasOnTrial && isNowOnTrial) {
-            trackerManager.track('trial_started');
-
-            const entitlement = info.entitlements.active[PREMIUM_IDENTIFIER];
-            const trialEndISO = entitlement?.expirationDate
-                ?? (entitlement?.latestPurchaseDate
-                    ? new Date(new Date(entitlement.latestPurchaseDate).getTime() + 3 * 24 * 60 * 60 * 1000).toISOString()
-                    : null);
-
-            if (trialEndISO) {
-                const language = (i18n.language || 'en') as AppLanguage;
-                scheduleTrialEndReminder(trialEndISO, language).catch(() => { });
-            }
-        }
+        ensureTrialReminder(info);
     };
 
 
@@ -174,6 +177,9 @@ export function RevenueCatProvider({ children }: RevenueCatProviderProps) {
 
                 if (hasActiveEntitlement) {
                     setCustomerInfo(info);
+                    // Kauf-Pfad: Trial beginnt meist genau hier — Reminder direkt
+                    // setzen statt auf den nächsten Foreground-Refresh zu warten
+                    ensureTrialReminder(info);
                     return true;
                 }
             } catch (error) {
