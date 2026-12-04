@@ -22,14 +22,16 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 export default function HomeScreen() {
     const { profile } = useCurrentUser();
-    const { plan, sessions } = usePlan();
+    const { plan, calendarSessions } = usePlan();
     const colorScheme = useColorScheme();
     const theme = Colors[(colorScheme ?? 'dark') as 'light' | 'dark'];
 
-    const todaySessions = useMemo(() => getTodaySessions(sessions), [sessions]);
+    // calendarSessions: unplatzierte flexible Sessions (Mobility/Sprint) gehören
+    // nicht in Hero/»nächste Session« — sie stehen in der FlexibleWeekList.
+    const todaySessions = useMemo(() => getTodaySessions(calendarSessions), [calendarSessions]);
     const nextScheduledSession = useMemo(
-        () => (todaySessions.length > 0 ? null : getNextScheduledSession(sessions)),
-        [todaySessions, sessions],
+        () => (todaySessions.length > 0 ? null : getNextScheduledSession(calendarSessions)),
+        [todaySessions, calendarSessions],
     );
 
     const todayVariant = useMemo((): DayVariant => {
@@ -58,6 +60,7 @@ export default function HomeScreen() {
                         <SessionPager
                             sessions={todaySessions}
                             theme={theme}
+                            showCounter
                             renderCard={(s) => <TodaysSessionHero session={s} />}
                             renderActions={(s) => <TodaysSessionCta session={s} />}
                         />

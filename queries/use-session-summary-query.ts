@@ -7,7 +7,7 @@ async function fetchSessionSummary(id: string) {
     const { data } = await supabase
         .from('workout_sessions')
         .select(`
-            id, name, session_type, status, started_at, completed_at, estimated_duration_minutes,
+            id, user_id, workout_plan_session_id, name, session_type, status, started_at, completed_at, paused_seconds, estimated_duration_minutes,
             workout_session_blocks (
                 id, order_index,
                 block_type:block_types ( slug ),

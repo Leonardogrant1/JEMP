@@ -128,6 +128,12 @@ export default function SessionRescheduleScreen() {
     const isWindowBlocked = (day: Date) =>
         !!flexibleWindow && flexibleWindow.length > 0 && !flexibleWindow.includes(toDow(day));
 
+    // Unplatzierte flexible Session: scheduled_at ist nur die Generator-
+    // Empfehlung — der Empfehlungstag selbst muss wählbar sein, Bestätigen
+    // platziert sie (erster Reschedule setzt original_scheduled_at).
+    const isUnplacedFlexible =
+        !!flexibleWindow && flexibleWindow.length > 0 && currentSession?.original_scheduled_at === null;
+
     // Mehrere Sessions pro Tag sind erlaubt — belegte Tage werden nicht mehr
     // gesperrt, sondern zeigen Chips mit den dort geplanten Sessions
     // (inklusive der Session, die gerade verschoben wird, auf ihrem Tag)
@@ -167,7 +173,7 @@ export default function SessionRescheduleScreen() {
 
     const hasSelectableDays = weekDays.some((day) => {
         const dateStr = toDateStr(day);
-        return dateStr >= todayStr && dateStr !== currentSessionDateStr && !isWindowBlocked(day);
+        return dateStr >= todayStr && (isUnplacedFlexible || dateStr !== currentSessionDateStr) && !isWindowBlocked(day);
     });
 
     // Day name for the "all X sessions" scope label
@@ -214,7 +220,9 @@ export default function SessionRescheduleScreen() {
                                                 const isToday = dateStr === todayStr;
                                                 const isSelected = dateStr === pendingDate;
                                                 const windowBlocked = !isPast && !isCurrentDay && isWindowBlocked(day);
-                                                const isDisabled = isPast || isCurrentDay;
+                                                // Beim Platzieren einer flexiblen Session ist auch der
+                                                // Empfehlungstag ein gültiges Ziel
+                                                const isDisabled = isPast || (isCurrentDay && !isUnplacedFlexible);
                                                 const daySessions = sessionsByDate.get(dateStr) ?? [];
                                                 const dayVariant = getDayVariant(day, profile?.weekly_schedule, profile?.sport?.slug);
                                                 const dayName = t(DAY_KEYS[index] as any).toUpperCase();
@@ -234,7 +242,7 @@ export default function SessionRescheduleScreen() {
                                                                 // Tag der Session gedimmt, heute nur übers "Heute"-Label
                                                                 backgroundColor: isSelected ? `${GradientMid}18` : 'transparent',
                                                                 borderColor: isSelected ? GradientMid : theme.borderDivider,
-                                                                opacity: isPast || isCurrentDay || windowBlocked ? 0.35 : 1,
+                                                                opacity: isDisabled || windowBlocked ? 0.35 : 1,
                                                             },
                                                         ]}
                                                     >

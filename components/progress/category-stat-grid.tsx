@@ -88,7 +88,9 @@ export function CategoryStatGrid({ levels, trends, history, selected, onSelect, 
 
 
 const styles = StyleSheet.create({
-    grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+    // Spaltenabstand über space-between statt columnGap: 2×48.25% + festes
+    // gap überschreitet auf schmalen Geräten 100% → Grid bricht einspaltig.
+    grid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 12, justifyContent: 'space-between' },
     tile: {
         width: '48.25%',
         borderRadius: 16,

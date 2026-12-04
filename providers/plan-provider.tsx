@@ -1,4 +1,5 @@
 import type { Enums, Tables } from '@/database.types';
+import { computeStreak } from '@/lib/streak';
 import { useInvalidate } from '@/queries/use-invalidate';
 import { usePlanQuery } from '@/queries/use-plan-query';
 import { createContext, useCallback, useContext, useMemo } from 'react';
@@ -23,48 +24,15 @@ export type SessionStatus = Enums<'session_status'>;
 type PlanContextType = {
     plan: ActivePlan | null;
     sessions: WorkoutSession[];
+    /** Sessions ohne unplatzierte flexible Instanzen — für Kalender/Hero-Flächen. */
+    calendarSessions: WorkoutSession[];
+    /** Flexible Session (Mobility/Sprint), die der User noch nicht aktiv eingeplant hat. */
+    isUnplacedFlexible: (s: WorkoutSession) => boolean;
     planSessions: PlanSession[];
     isLoading: boolean;
     streak: number;
     refresh: () => Promise<void>;
 };
-
-function computeStreak(sessions: WorkoutSession[]): number {
-    const byDate = new Map<string, WorkoutSession[]>();
-    for (const s of sessions) {
-        const key = s.scheduled_at?.split('T')[0];
-        if (!key) continue;
-        if (!byDate.has(key)) byDate.set(key, []);
-        byDate.get(key)!.push(s);
-    }
-
-    const todayStr = new Date().toISOString().split('T')[0];
-    let streak = 0;
-    const d = new Date();
-    d.setUTCHours(0, 0, 0, 0);
-
-    for (let i = 0; i < 365; i++) {
-        const dateStr = d.toISOString().split('T')[0];
-        const day = byDate.get(dateStr);
-
-        if (!day || day.length === 0) {
-            d.setUTCDate(d.getUTCDate() - 1);
-            continue;
-        }
-
-        const hasCompleted = day.some(s => s.status === 'completed');
-
-        if (hasCompleted) {
-            streak++;
-        } else if (dateStr !== todayStr) {
-            break;
-        }
-
-        d.setUTCDate(d.getUTCDate() - 1);
-    }
-
-    return streak;
-}
 
 const PlanContext = createContext<PlanContextType | null>(null);
 
@@ -77,10 +45,30 @@ export function PlanProvider({ children }: { children: React.ReactNode }) {
     const planSessions = (data?.planSessions ?? []) as PlanSession[];
     const streak = useMemo(() => computeStreak(sessions), [sessions]);
 
+    // Unplatzierte flexible Sessions (Mobility/Sprint): scheduled_at ist nur die
+    // Generator-Empfehlung (week-layout: »day_of_week bleibt die Empfehlung«).
+    // Bis der User sie aktiv einplant (erster Reschedule setzt
+    // original_scheduled_at) oder abschließt, leben sie ausschließlich in der
+    // FlexibleWeekList — Kalender, Wochenpunkte und Today-Hero nutzen
+    // calendarSessions ohne sie.
+    const flexibleTemplateIds = useMemo(() => new Set(
+        planSessions.filter((ps) => (ps.flexible_window?.length ?? 0) > 0).map((ps) => ps.id)
+    ), [planSessions]);
+    const isUnplacedFlexible = useCallback((s: WorkoutSession) =>
+        s.status === 'scheduled'
+        && s.original_scheduled_at === null
+        && s.workout_plan_session_id !== null
+        && flexibleTemplateIds.has(s.workout_plan_session_id),
+    [flexibleTemplateIds]);
+    const calendarSessions = useMemo(
+        () => sessions.filter((s) => !isUnplacedFlexible(s)),
+        [sessions, isUnplacedFlexible],
+    );
+
     const refresh = useCallback(async () => { await invalidatePlan(); }, [invalidatePlan]);
 
     return (
-        <PlanContext.Provider value={{ plan, sessions, planSessions, isLoading, streak, refresh }}>
+        <PlanContext.Provider value={{ plan, sessions, calendarSessions, isUnplacedFlexible, planSessions, isLoading, streak, refresh }}>
             {children}
         </PlanContext.Provider>
     );

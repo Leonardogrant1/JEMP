@@ -43,7 +43,7 @@ export default function PlanScreen() {
     const colorScheme = useColorScheme();
     const theme = Colors[(colorScheme ?? 'dark') as 'light' | 'dark'];
 
-    const { plan, sessions, planSessions, isLoading, streak, refresh } = usePlan();
+    const { plan, sessions, calendarSessions, planSessions, isLoading, streak, refresh } = usePlan();
     const { profile } = useCurrentUser();
     const { openWithPlacement } = useSuperwallFunctions();
 
@@ -91,10 +91,15 @@ export default function PlanScreen() {
         d => d.getDate() === today.getDate() && d.getMonth() === today.getMonth()
     ), [weekDays, today]);
 
-    // Map day_of_week (1=Mo…7=So) → plan template session
+    // Map day_of_week (1=Mo…7=So) → plan template session. Flexible Templates
+    // (Mobility/Sprint) bleiben draußen: ihr day_of_week ist nur die Generator-
+    // Empfehlung, der User platziert sie selbst über die FlexibleWeekList.
     const planSessionByDow = useMemo(() => {
         const map = new Map<number, PlanSession>();
-        for (const ps of planSessions) map.set(ps.day_of_week, ps);
+        for (const ps of planSessions) {
+            if ((ps.flexible_window?.length ?? 0) > 0) continue;
+            map.set(ps.day_of_week, ps);
+        }
         return map;
     }, [planSessions]);
 
@@ -102,30 +107,30 @@ export default function PlanScreen() {
     // Days in current week that have at least one session (real or plan-template preview)
     const weekSessionDays = useMemo(() => {
         const set = new Set(
-            sessions
+            calendarSessions
                 .map(s => toDateStr(new Date(s.scheduled_at!)))
                 .filter(dateStr => weekDays.some(wd => toDateStr(wd) === dateStr))
         );
         // Add plan-template previews for days without a real session
         for (const day of weekDays) {
             if (!set.has(toDateStr(day))) {
-                const preview = getPreviewSession(day, sessions, planSessionByDow);
+                const preview = getPreviewSession(day, calendarSessions, planSessionByDow);
                 if (preview) set.add(toDateStr(day));
             }
         }
         return set;
-    }, [sessions, weekDays, planSessionByDow]);
+    }, [calendarSessions, weekDays, planSessionByDow]);
 
     // Sessions for the tapped day
     const selectedDayStr = toDateStr(selectedDay);
-    const selectedDaySessions = useMemo(() => sessions.filter(
+    const selectedDaySessions = useMemo(() => calendarSessions.filter(
         s => toDateStr(new Date(s.scheduled_at!)) === selectedDayStr
-    ), [sessions, selectedDayStr]);
+    ), [calendarSessions, selectedDayStr]);
 
     // Plan-template preview for tapped day (only when no real session scheduled for that exact day)
     const selectedDayPreview = useMemo(() => {
-        return getPreviewSession(selectedDay, sessions, planSessionByDow);
-    }, [selectedDay, sessions, planSessionByDow]);
+        return getPreviewSession(selectedDay, calendarSessions, planSessionByDow);
+    }, [selectedDay, calendarSessions, planSessionByDow]);
 
     // Day variant from weekly_schedule
     const selectedDayVariant = useMemo((): DayVariant => {

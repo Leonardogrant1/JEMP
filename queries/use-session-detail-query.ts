@@ -1,3 +1,4 @@
+import { resolveSessionDosing } from '@/lib/resolve-session-dosing';
 import { supabase } from '@/services/supabase/client';
 import { useQuery } from '@tanstack/react-query';
 import { queryKeys } from './query-keys';
@@ -7,6 +8,10 @@ export { SESSION_DETAIL_SELECT };
 
 
 async function fetchSessionDetail(id: string) {
+    // Vor dem Lesen: Dosierung auf den aktuellen Log-Stand heben (no-op für
+    // gestartete/abgeschlossene Sessions und ohne Netz).
+    await resolveSessionDosing(id);
+
     const { data } = await supabase
         .from('workout_sessions')
         .select(SESSION_DETAIL_SELECT)

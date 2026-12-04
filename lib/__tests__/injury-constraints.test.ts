@@ -12,6 +12,10 @@ jest.mock('@/services/supabase/client', () => ({
     },
 }));
 
+// i18n zieht AsyncStorage (natives Modul) — unter Jest nicht vorhanden; die
+// Tests hier brauchen nur die Sprache.
+jest.mock('@/i18n', () => ({ __esModule: true, default: { language: 'de' } }));
+
 import {
     confirmInjuryConstraints,
     needsInjuryGate,

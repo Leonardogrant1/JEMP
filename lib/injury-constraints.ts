@@ -52,7 +52,9 @@ export type ConfirmedChoice = {
     acute: boolean;
 };
 
-const EXTRACTION_TIMEOUT_MS = 15_000;
+// Muss ÜBER dem Server-Timeout (injury-extraction/index.ts, 25s) liegen,
+// sonst bricht der Client ab, bevor der Server seinen 502 schicken kann.
+const EXTRACTION_TIMEOUT_MS = 30_000;
 const RECHECK_AFTER_MS = 7 * 24 * 60 * 60 * 1000; // Spec §5: "älter als 7 Tage"
 
 export async function fetchContraindicationTags(): Promise<{ id: string; slug: string }[]> {
@@ -91,7 +93,7 @@ export async function fetchActiveConstraints(): Promise<InjuryConstraint[]> {
 let extractionMemo: { key: string; result: ExtractionResult } | null = null;
 
 // POST /api/injury-extraction — Muster aus lib/fetch-swap-alternatives.ts:15-31
-// (Session-Token, EXPO_PUBLIC_BACKEND_URL, Bearer-Header), + 15s-Client-Timeout.
+// (Session-Token, EXPO_PUBLIC_BACKEND_URL, Bearer-Header), + 30s-Client-Timeout.
 export async function requestExtraction(note: string): Promise<ExtractionResult> {
     // language: UI-Sprache für die angezeigten Freitext-Felder der
     // Extraktion (reason/unmapped/scheduling) — Server-Fallback ist 'en'.

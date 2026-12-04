@@ -22,6 +22,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { AudioPlayer, createAudioPlayer, setAudioModeAsync } from 'expo-audio';
 import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useActiveSessionStore } from '@/stores/active-session-store';
+import { useBlockIntroStore } from '@/stores/block-intro-store';
 import { router, Tabs } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -241,6 +243,34 @@ export default function TabLayout() {
                 }}
               >
                 <Text style={styles.debugButtonText}>🔁 Reset All</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.debugButton}
+                onPress={() => {
+                  setDevOpen(false);
+                  router.push('/session-streak?before=2&streak=3' as any);
+                }}
+              >
+                <Text style={styles.debugButtonText}>🔥 Streak Screen</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.debugButton}
+                onPress={() => useBlockIntroStore.getState().reset()}
+              >
+                <Text style={styles.debugButtonText}>📘 Reset Block-Einführungen</Text>
+              </TouchableOpacity>
+
+              {/* Start und abgehakte Sätze liegen bis zum Beenden nur auf dem Gerät */}
+              <TouchableOpacity
+                style={styles.debugButton}
+                onPress={() => {
+                  useActiveSessionStore.getState().clear();
+                  Alert.alert('Session-Stand gelöscht', 'Start und abgehakte Sätze auf diesem Gerät sind verworfen.');
+                }}
+              >
+                <Text style={styles.debugButtonText}>🧹 Reset laufende Session (Gerät)</Text>
               </TouchableOpacity>
 
               <TouchableOpacity

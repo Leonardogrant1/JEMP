@@ -9,17 +9,19 @@ import Reanimated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 /**
- * Aktions-Menü einer Übungszeile (⋮-Button): aktuell nur "Übung austauschen",
- * bewusst als Liste gebaut, damit spätere Aktionen (Details, Notiz, …) nur
- * eine Zeile kosten. Optik/Verhalten = session-manage-Sheet (Slide 600→0 +
+ * Aktions-Menü einer Übungszeile (⋮-Button): "Übung ansehen" und "Übung
+ * austauschen" — jede Aktion erscheint nur, wenn der Aufrufer sie übergibt.
+ * Bewusst als Liste gebaut, damit weitere Aktionen nur eine Zeile kosten. Optik/Verhalten = session-manage-Sheet (Slide 600→0 +
  * Backdrop-Fade, ActionRow-Rezept, Backdrop-Tap schließt — kein Abbrechen-
  * Link). RN-Modal statt Route, weil das Menü flüchtig ist; Eintritts-
  * Animation darum über onShow (nicht useEffect — react-hooks/immutability).
  */
-export function ExerciseActionsMenu({ visible, onClose, onSwap, swapDimmed }: {
+export function ExerciseActionsMenu({ visible, onClose, onView, onSwap, swapDimmed }: {
     visible: boolean;
     onClose: () => void;
-    onSwap: () => void;
+    /** Öffnet die Übungs-Detailseite — für alle, die den Tipp aufs Thumbnail nicht finden */
+    onView?: () => void;
+    onSwap?: () => void;
     /** Bereits Sätze geloggt: Aktion gedimmt anzeigen — der Tap bleibt
      *  erlaubt, das Swap-Sheet erklärt die Sperre per Toast. */
     swapDimmed?: boolean;
@@ -59,13 +61,24 @@ export function ExerciseActionsMenu({ visible, onClose, onSwap, swapDimmed }: {
                             <View style={[styles.content, { paddingBottom: insets.bottom + 8 }]}>
                                 <View style={[styles.handle, { backgroundColor: theme.borderDivider }]} />
                                 <View style={styles.actionList}>
-                                    <Pressable
-                                        style={({ pressed }) => [styles.row, pressed && { backgroundColor: theme.background }, swapDimmed && styles.rowDimmed]}
-                                        onPress={handleSwap}
-                                    >
-                                        <Ionicons name="swap-horizontal" size={22} color={theme.text} />
-                                        <JempText type="body-l" color={theme.text}>{t('swap.action')}</JempText>
-                                    </Pressable>
+                                    {onView && (
+                                        <Pressable
+                                            style={({ pressed }) => [styles.row, pressed && { backgroundColor: theme.background }]}
+                                            onPress={() => closeThen(onView)}
+                                        >
+                                            <Ionicons name="play-circle-outline" size={22} color={theme.text} />
+                                            <JempText type="body-l" color={theme.text}>{t('ui.view_exercise' as any)}</JempText>
+                                        </Pressable>
+                                    )}
+                                    {onSwap && (
+                                        <Pressable
+                                            style={({ pressed }) => [styles.row, pressed && { backgroundColor: theme.background }, swapDimmed && styles.rowDimmed]}
+                                            onPress={handleSwap}
+                                        >
+                                            <Ionicons name="swap-horizontal" size={22} color={theme.text} />
+                                            <JempText type="body-l" color={theme.text}>{t('swap.action')}</JempText>
+                                        </Pressable>
+                                    )}
                                 </View>
                             </View>
                         </Reanimated.View>

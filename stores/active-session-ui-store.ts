@@ -20,6 +20,8 @@ export type FlatExercise = {
         video_storage_path: string | null;
         laterality: string;
         measurement_type: string;
+        /** dynamic | static | loaded — nur bei Mobility-Übungen gesetzt */
+        mobility_type?: string | null;
         category: { slug: string } | null;
         equipment: { slug: string; name_i18n: Record<string, string> | null }[];
     };
@@ -32,6 +34,8 @@ export type FlatExercise = {
     target_rounds: number | null;
     target_load_type: string | null;
     target_load_value: number | null;
+    /** Was die Last-Auflösung gesetzt hat; source 'hint' = keine Zahl, nur Hinweis. */
+    resolved_load?: unknown;
     is_amrap: boolean;
 };
 
