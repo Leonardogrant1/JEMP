@@ -68,7 +68,7 @@ const localApiUrl = (localStatus.API_URL ?? localStatus.api_url ?? 'http://127.0
 const jsonLit = (v) => `'${JSON.stringify(v).replace(/'/g, "''")}'::jsonb`
 
 // ── 1. Stände vergleichen ────────────────────────────────────────────────────
-const local = psqlJson(`select e.*, c.slug as category_slug from exercises e left join categories c on c.id = e.category_id`)
+const local = psqlJson(`select e.*, c.slug as category_slug, m.slug as one_rm_metric_slug from exercises e left join categories c on c.id = e.category_id left join metrics m on m.id = e.one_rm_metric_id`)
 const target = await targetQuery(`select slug, updated_at from exercises`)
 const targetBySlug = new Map(target.map((e) => [e.slug, e]))
 
@@ -78,7 +78,10 @@ const targetCols = new Set((await targetQuery(
 const localColType = Object.fromEntries(psqlJson(
   `select column_name, udt_name from information_schema.columns where table_schema='public' and table_name='exercises'`,
 ).map((r) => [r.column_name, r.udt_name]))
-const dataCols = Object.keys(localColType).filter((c) => targetCols.has(c) && !['id', 'category_id', 'created_at'].includes(c))
+// FK-Spalten gehen nicht als UUID rüber — die IDs unterscheiden sich je
+// Umgebung. Kategorie und 1RM-Metrik werden im Ziel über den Slug aufgelöst.
+const dataCols = Object.keys(localColType).filter((c) => targetCols.has(c) && !['id', 'category_id', 'one_rm_metric_id', 'created_at'].includes(c))
+const pushMetric = 'one_rm_metric_id' in localColType && targetCols.has('one_rm_metric_id')
 
 const toInsert = local.filter((e) => !targetBySlug.has(e.slug))
 const toUpdate = local.filter((e) => {
@@ -162,8 +165,9 @@ const recordDef = (cols) => cols.map((c) => `"${c}" ${localColType[c] ?? 'text'}
 const [{ udt_name: sportGroupType }] = await targetQuery(
   `select udt_name from information_schema.columns where table_schema='public' and table_name='exercise_sport_groups' and column_name='sport_group'`)
 
-const updateRows = toUpdate.map((e) => ({ ...pick(e, dataCols), category_slug: e.category_slug }))
-const insertRows = toInsert.map((e) => ({ ...pick(e, dataCols), category_slug: e.category_slug }))
+const refSlugs = (e) => ({ category_slug: e.category_slug, one_rm_metric_slug: e.one_rm_metric_slug ?? null })
+const updateRows = toUpdate.map((e) => ({ ...pick(e, dataCols), ...refSlugs(e) }))
+const insertRows = toInsert.map((e) => ({ ...pick(e, dataCols), ...refSlugs(e) }))
 
 if (affectedSlugs.size > 0) {
   await targetQuery(`
@@ -171,15 +175,18 @@ begin;
 set local lock_timeout = '5s';
 
 update exercises e set ${dataCols.filter((c) => c !== 'slug').map((c) => `"${c}" = p."${c}"`).join(', ')},
-  category_id = coalesce(c.id, e.category_id)
-from jsonb_to_recordset(${jsonLit(updateRows)}) as p(${recordDef(dataCols)}, "category_slug" text)
+  category_id = coalesce(c.id, e.category_id)${pushMetric ? `,
+  one_rm_metric_id = m.id` : ''}
+from jsonb_to_recordset(${jsonLit(updateRows)}) as p(${recordDef(dataCols)}, "category_slug" text, "one_rm_metric_slug" text)
 left join categories c on c.slug = p.category_slug
+left join metrics m on m.slug = p.one_rm_metric_slug
 where p.slug = e.slug;
 
-insert into exercises (category_id, ${dataCols.map((c) => `"${c}"`).join(', ')})
-select c.id, ${dataCols.map((c) => `p."${c}"`).join(', ')}
-from jsonb_to_recordset(${jsonLit(insertRows)}) as p(${recordDef(dataCols)}, "category_slug" text)
+insert into exercises (category_id, ${pushMetric ? 'one_rm_metric_id, ' : ''}${dataCols.map((c) => `"${c}"`).join(', ')})
+select c.id, ${pushMetric ? 'm.id, ' : ''}${dataCols.map((c) => `p."${c}"`).join(', ')}
+from jsonb_to_recordset(${jsonLit(insertRows)}) as p(${recordDef(dataCols)}, "category_slug" text, "one_rm_metric_slug" text)
 join categories c on c.slug = p.category_slug
+left join metrics m on m.slug = p.one_rm_metric_slug
 where not exists (select 1 from exercises e where e.slug = p.slug);
 
 ${LINK_DEFS.map(([table, refTable, refCol]) => `
