@@ -71,3 +71,20 @@ describe('makeSportGate (QA 10.10. — v2-Portierung des is_sport_specific-Gates
     expect(makeSportGate(map, undefined)({ id: 'ex-1', is_sport_specific: false })).toBe(true)
   })
 })
+
+describe('makeExerciseFilter — Höchstlevel im Rahmen ignorieren (02.12.)', () => {
+  // User-Level 50; die Übung ist als Hauptübung ab Level 30 zu leicht.
+  const tooEasy = { id: 'wall_drill', min_level: 1, max_level: 30, categories: { id: 'cat1' } }
+  it('Standard: über dem Höchstlevel fällt die Übung raus', () => {
+    expect(makeExerciseFilter(maps(), null)(tooEasy)).toBe(false)
+  })
+  it('ignoreMaxLevel: dieselbe Übung bleibt (Warm-up, Cooldown, Mobility-Einstieg)', () => {
+    expect(makeExerciseFilter(maps(), null, { ignoreMaxLevel: true })(tooEasy)).toBe(true)
+  })
+  it('Mindestlevel, Equipment und Umgebung gelten auch mit ignoreMaxLevel', () => {
+    const relaxed = makeExerciseFilter(maps({ userEquip: new Set() }), 'env_gym', { ignoreMaxLevel: true })
+    expect(relaxed({ id: 'x', min_level: 60, max_level: 100, categories: { id: 'cat1' } })).toBe(false) // zu schwer
+    expect(relaxed({ ...row('sled'), max_level: 30 })).toBe(false)     // Equipment fehlt
+    expect(relaxed({ ...row('sprint30'), max_level: 30 })).toBe(false) // falsche Umgebung
+  })
+})

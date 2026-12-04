@@ -106,14 +106,19 @@ test('Region-Joker: full_body-Drills passen zu jeder Region, Fremd-Region bleibt
 test('Warmup-Familie: CNS-Drill tauscht nur gegen CNS-Drill, Mobility bleibt draußen', () => {
   // sprints-Kategorie ohne sprint_type + Int <= 4 = CNS-Mikro-Dosis-Drill
   const cur = withCat(mkEx({ slug: 'a_skip_drill', strength_pattern: null, category_slug: 'sprints', sprint_type: null, intensity_score: 4, body_region: 'full_body' }))
-  const cns = withCat(mkEx({ slug: 'high_knees', strength_pattern: null, category_slug: 'sprints', sprint_type: null, intensity_score: 4, body_region: 'full_body' }))
+  // Bestandsplan-A-Skip: tauscht gegen stationäre CNS-Drills, nicht gegen
+  // andere Bahn-Drills (27.11.: Lauf-ABC gehört in die Speed-Session).
+  // High Knees gehen auf der Stelle und zählen seit 02.12. als stationär.
+  const cns = withCat(mkEx({ slug: 'wall_drill_march', strength_pattern: null, category_slug: 'sprints', sprint_type: null, intensity_score: 3, body_region: 'full_body' }))
+  const inPlace = withCat(mkEx({ slug: 'high_knees', strength_pattern: null, category_slug: 'sprints', sprint_type: null, intensity_score: 4, body_region: 'full_body' }))
+  const lane = withCat(mkEx({ slug: 'b_skip_drill', strength_pattern: null, category_slug: 'sprints', sprint_type: null, intensity_score: 4, body_region: 'full_body' }))
   const mob = withCat(mkEx({ slug: 'ankle_cars', strength_pattern: null, category_slug: 'mobility', body_region: 'ankle', legacy_block_slugs: ['warmup'] }))
   const r = buildSwapPool({
-    exercises: [cur, cns, mob], maps: mkMaps(), sportGate: gate, dayEnvId: null,
+    exercises: [cur, cns, inPlace, lane, mob], maps: mkMaps(), sportGate: gate, dayEnvId: null,
     blockTypeSlug: 'warmup', currentExercise: cur,
     assignedPattern: null, patternEmphasis: null,
   })
-  assert.deepEqual(r.alternatives.map(a => a.slug), ['high_knees'])
+  assert.deepEqual(r.alternatives.map(a => a.slug), ['high_knees', 'wall_drill_march'])
 })
 test('Warmup-Familie: Mobility-Drill bekommt keine CNS-Drills angeboten', () => {
   const cur = withCat(mkEx({ slug: 'shoulder_cars', strength_pattern: null, category_slug: 'mobility', body_region: 'shoulder', legacy_block_slugs: ['warmup'] }))

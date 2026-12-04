@@ -2,6 +2,7 @@
 // Pure — picks by ascending intensity then slug; formats are the prescription.
 
 import type { PlacedDay } from '../week-layout'
+import { effectiveRegion } from '../taxonomy'
 import { legacyBlockAllows, rotatedPoolWindow, type V2Exercise } from './pool'
 import type { PlannedSessionLike } from './build-speed-session'
 import type { ConditioningFormat } from './conditioning-format'
@@ -40,6 +41,42 @@ function durationExercise(ex: V2Exercise, order: number, seconds: number, rest: 
   }
 }
 
+/** Bis hierhin gilt eine Mobility-Session als Kurzversion (10–15 min). */
+export const MOBILITY_SHORT_MAX_MINUTES = 15
+
+// Umfang je Version (02.12.). Voll, ca. 25–30 min: 3–5 min Einstieg, 15–20 min
+// Hauptteil, 5–8 min Dehnen. Kurz, ca. 10–15 min: für volle Tage und als
+// zweite Session der Woche.
+const MOBILITY_SHAPE = {
+  full: { openerSeconds: 90, joints: 3, main: 4, mainSets: 3, mainRest: 45, closers: 3 },
+  short: { openerSeconds: 60, joints: 1, main: 2, mainSets: 2, mainRest: 30, closers: 2 },
+} as const
+
+// Körperbereiche, grob genug für „Einstieg und Dehnung passen zum Hauptteil".
+const MOBILITY_AREA: Record<string, string> = {
+  hip: 'hip', groin: 'hip', glute: 'hip', hamstring: 'hip', quad: 'hip',
+  ankle: 'ankle', calf: 'ankle',
+  thoracic: 'spine', lower_back: 'spine', core: 'spine',
+  shoulder: 'shoulder', upper_back: 'shoulder', chest: 'shoulder', tricep: 'shoulder',
+  neck: 'neck', forearm: 'wrist',
+}
+const UPPER_MOBILITY_AREAS = new Set(['spine', 'shoulder', 'neck', 'wrist'])
+const LOWER_MOBILITY_AREAS = new Set(['hip', 'ankle'])
+const mobilityArea = (e: V2Exercise): string | null => MOBILITY_AREA[effectiveRegion(e) ?? ''] ?? null
+
+/** Loaded Mobility läuft leicht: die Position zählt, nicht die Last. */
+const LOADED_MOBILITY_RPE = 4
+
+/** Art der Übung; ohne mobility_type (ältere Caller) aus exercise_type abgeleitet. */
+function mobilityKind(e: V2Exercise): 'dynamic' | 'static' | 'loaded' | null {
+  if (e.mobility_type === 'dynamic' || e.mobility_type === 'static' || e.mobility_type === 'loaded') return e.mobility_type
+  if (e.exercise_type === 'dynamic') return 'dynamic'
+  if (e.exercise_type === 'restorative' || e.exercise_type === 'breathing') return 'static'
+  return null
+}
+const isBreathing = (e: V2Exercise) => e.exercise_type === 'breathing'
+const isFoamRoll = (e: V2Exercise) => e.slug.endsWith('_foam_roll')
+
 export function buildMobilitySession(input: {
   day: PlacedDay
   exercises: V2Exercise[]
@@ -47,50 +84,99 @@ export function buildMobilitySession(input: {
   /** Rotations-Offset (QA 11.10.): sort().slice() wählte für jeden User in
    *  jedem Plan dieselben 5 leichtesten Übungen. */
   planCount?: number
+  /** Loaded-Übungen mit Gewichts-Equipment (isWeightLoaded): sie bekommen
+   *  eine Last-Vorgabe, damit die App Gewicht + Wdh. abfragt. Band-Übungen
+   *  und alles andere bleiben bodyweight. */
+  weightedSlugs?: Set<string>
+  /** Übungen über ihrem Höchstlevel (als Hauptübung zu leicht): nur für
+   *  Einstieg und Dehnungen, nie für den Hauptteil. */
+  frameExercises?: V2Exercise[]
 }): { session: PlannedSessionLike; notes: string[] } | null {
   const { day, exercises, orderIndex } = input
   const pool = exercises.filter((e) => e.category_slug === 'mobility').sort(byIntensityThenSlug)
   if (pool.length < 3) return null
+  const framePool = [...pool, ...(input.frameExercises ?? []).filter((e) => e.category_slug === 'mobility')]
+    .sort(byIntensityThenSlug)
 
-  // Struktur statt Liste (QA 11.10.): Opener (Atmung, 90 s) → Gelenke (CARs/
-  // dynamisch leicht, 45 s) → Hauptteil (aktive/loaded Mobility Int ≥3,
-  // 2 Sätze — Jefferson Curl & Co. waren durch die Intensitäts-Sortierung
-  // unerreichbar) → Abschluss (restorative, 60 s). Picks rotieren mit
-  // planCount, regionen-balanciert. Der Pool ist bereits level-/equipment-
-  // gefiltert — wer die Loaded-Varianten sehen darf, bekommt sie.
+  // Aufbau (02.12.): Einstieg (Atmung + Gelenke, dynamisch) → Hauptteil
+  // (Loaded Mobility, mehrere Sätze) → statisches Dehnen. Loaded braucht
+  // warmes Gewebe und steht darum nie am Anfang; Einstieg und Dehnungen
+  // richten sich nach den Bereichen des Hauptteils. Picks rotieren mit
+  // planCount. Der Pool ist bereits level-/equipment-gefiltert — wer keine
+  // Loaded-Varianten sehen darf, bekommt aktive Übungen ohne Last.
+  const shape = MOBILITY_SHAPE[day.minutes <= MOBILITY_SHORT_MAX_MINUTES ? 'short' : 'full']
   const offset = input.planCount ?? 0
   const used = new Set<string>()
   const take = (cands: V2Exercise[], n: number): V2Exercise[] => {
+    if (n <= 0) return []
     const picks = rotatedPoolWindow(cands.filter((e) => !used.has(e.slug)), offset, n)
     for (const p of picks) used.add(p.slug)
     return picks
   }
-  const dyn = (e: V2Exercise) => e.exercise_type === 'dynamic'
-  // Umfang (QA 11.10.): 2 Hauptübungen ließen bei 20 min ~10 min ungenutzt —
-  // 3 (bzw. 4 ab 30 min) à 2 Sätze füllen das Budget, ohne zum Krafttag zu werden.
-  const mainCount = day.minutes >= 30 ? 4 : 3
-  const opener = take(pool.filter((e) => e.exercise_type === 'breathing'), 1)
-  const joints = take(pool.filter((e) => dyn(e) && (e.intensity_score ?? 5) <= 2), day.minutes >= 30 ? 3 : 2)
-  const actives = take(pool.filter((e) => dyn(e) && (e.intensity_score ?? 5) >= 3), mainCount)
-  const closer = take(pool.filter((e) => e.exercise_type === 'restorative'), 1)
+  /** Erst Kandidaten, die die Bedingung erfüllen; der Rest füllt nur auf. */
+  const takePreferring = (cands: V2Exercise[], prefer: (e: V2Exercise) => boolean, n: number): V2Exercise[] => {
+    const first = take(cands.filter(prefer), n)
+    return [...first, ...take(cands.filter((e) => !prefer(e)), n - first.length)]
+  }
+  const intensity = (e: V2Exercise) => e.intensity_score ?? 5
+  const kind = mobilityKind
 
-  // Aktive Übungen: reps-gemessen → 2×6–8, sonst 2×45 s Hold.
-  const activeExercise = (e: V2Exercise, i: number) =>
-    e.measurement_type === 'reps'
-      ? {
+  const opener = take(framePool.filter(isBreathing), 1)
+  // Hauptteil: erst die Hälfte für den Oberkörper und die Hälfte für den
+  // Unterkörper sichern, dann auffüllen, falls eine Seite zu wenig hergibt. Ohne das füllten Quad, Hüfte, Adduktoren und Hamstrings als
+  // vier „verschiedene" Regionen die ganze Session mit Beinen (02.12.).
+  const mainCands = pool.filter((e) => kind(e) === 'loaded' || (kind(e) === 'dynamic' && intensity(e) >= 3))
+  const isLoaded = (e: V2Exercise) => kind(e) === 'loaded'
+  const isUpper = (e: V2Exercise) => UPPER_MOBILITY_AREAS.has(mobilityArea(e) ?? '')
+  const isLower = (e: V2Exercise) => LOWER_MOBILITY_AREAS.has(mobilityArea(e) ?? '')
+  const half = Math.floor(shape.main / 2)
+  const upperPick = takePreferring(mainCands.filter(isUpper), isLoaded, half)
+  const lowerPick = takePreferring(mainCands.filter(isLower), isLoaded, half)
+  const main = [
+    ...upperPick, ...lowerPick,
+    ...takePreferring(mainCands, isLoaded, shape.main - upperPick.length - lowerPick.length),
+  ].sort((a, b) => intensity(a) - intensity(b) || a.slug.localeCompare(b.slug))
+  const mainAreas = new Set(main.map(mobilityArea).filter((a): a is string => a !== null))
+  const fitsMain = (e: V2Exercise) => mainAreas.size === 0 || mainAreas.has(mobilityArea(e) ?? '')
+  // Hat der Hauptteil Ober- UND Unterkörper, bekommt jede Seite zuerst eine
+  // Übung (03.12.: drei Schulter-/BWS-Übungen im Einstieg vor Cossack Squat
+  // und Good Morning) — dann erst auffüllen.
+  const mainSides = [isLower, isUpper].filter((side) => main.some(side))
+  const takeForMain = (cands: V2Exercise[], n: number): V2Exercise[] => {
+    const perSide = mainSides.length > 1 && n >= mainSides.length
+      ? mainSides.flatMap((side) => takePreferring(cands.filter(side), fitsMain, 1))
+      : []
+    return [...perSide, ...takePreferring(cands, fitsMain, n - perSide.length)]
+  }
+  const joints = takeForMain(framePool.filter((e) => kind(e) === 'dynamic' && intensity(e) <= 2), shape.joints)
+  const statics = framePool.filter((e) => kind(e) === 'static' && !isBreathing(e))
+  const stretches = takeForMain(statics.filter((e) => !isFoamRoll(e)), shape.closers)
+  // Foam Roll nur, wenn Dehnungen fehlen — und dann höchstens eine.
+  const closers = stretches.length < shape.closers
+    ? [...stretches, ...takePreferring(statics.filter(isFoamRoll), fitsMain, 1)]
+    : stretches
+
+  // Hauptteil: Wiederholungen, außer die Übung ist ein reiner Hold.
+  const mainExercise = (e: V2Exercise, i: number) =>
+    e.measurement_type === 'duration'
+      ? { ...durationExercise(e, i, 45, shape.mainRest), target_sets: shape.mainSets }
+      : {
         exercise_slug: e.slug, order_index: i, notes: '',
-        target_sets: 2, target_reps_min: 6, target_reps_max: 8,
+        target_sets: shape.mainSets, target_reps_min: 6, target_reps_max: 8,
         target_duration_seconds: -1, target_distance_meters: -1,
-        target_rest_seconds: 30, target_load_type: 'bodyweight' as const, target_load_value: -1,
+        target_rest_seconds: shape.mainRest,
+        // RPE ist die interne Last-Vorgabe; die App fragt dabei kg ab.
+        ...(kind(e) === 'loaded' && input.weightedSlugs?.has(e.slug)
+          ? { target_load_type: 'rpe' as const, target_load_value: LOADED_MOBILITY_RPE }
+          : { target_load_type: 'bodyweight' as const, target_load_value: -1 }),
       }
-      : { ...durationExercise(e, i, 45, 30), target_sets: 2 }
 
-  const structured = opener.length + joints.length + actives.length + closer.length >= 4
+  const structured = opener.length + joints.length + main.length + closers.length >= 4
     ? [
-      ...opener.map((e, i) => durationExercise(e, i, 90, 15)),
+      ...opener.map((e, i) => durationExercise(e, i, shape.openerSeconds, 15)),
       ...joints.map((e, i) => durationExercise(e, i, 45, 15)),
-      ...actives.map((e, i) => activeExercise(e, i)),
-      ...closer.map((e, i) => durationExercise(e, i, 60, 0)),
+      ...main.map((e, i) => mainExercise(e, i)),
+      ...closers.map((e, i) => durationExercise(e, i, 60, 0)),
     ].map((e, i) => ({ ...e, order_index: i }))
     // Fallback (untypisierter/dünner Pool): bisheriges Verhalten.
     : pool

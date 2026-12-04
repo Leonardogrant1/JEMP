@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { exerciseMatchesBlock, buildBlockPools, filterHeavyBlockPools, strengthPatternPools, rotatedPoolWindow, rotateSlugs, patternSlugWindow, pickPlanePin, isCnsMicroDoseExercise, type V2Exercise } from '../pool'
+import { heavyCandidates, reservedHeavySlugs, withoutReserved, needsCnsMicroDose, exerciseMatchesBlock, buildBlockPools, filterHeavyBlockPools, strengthPatternPools, rotatedPoolWindow, rotateSlugs, patternSlugWindow, pickPlanePin, isCnsMicroDoseExercise, type V2Exercise } from '../pool'
 import { ex, block } from './fixtures'
 
 describe('exerciseMatchesBlock', () => {
@@ -52,8 +52,18 @@ describe('buildBlockPools', () => {
 })
 
 describe('warmup CNS micro-dose pool (QA-Befund 08.10.)', () => {
-    it('lässt Sprint-Technik-Drills (Kategorie sprints, kein sprint_type) ins Warmup', () => {
-        expect(exerciseMatchesBlock(ex({ slug: 'high_knees', category_slug: 'sprints', intensity_score: 1, sprint_type: null }), block('warmup'))).toBe(true);
+    it('lässt stationäre Sprint-Technik-Drills (Kategorie sprints, kein sprint_type) ins Warmup', () => {
+        expect(exerciseMatchesBlock(ex({ slug: 'wall_drill_march', category_slug: 'sprints', intensity_score: 1, sprint_type: null }), block('warmup'))).toBe(true);
+    });
+    it('hält Bahn-Drills aus dem Workout-Warmup (27.11.: A-Skips im Gym)', () => {
+        for (const slug of ['a_skip_drill', 'b_skip_drill']) {
+            expect(exerciseMatchesBlock(ex({ slug, category_slug: 'sprints', intensity_score: 4, sprint_type: null }), block('warmup'))).toBe(false);
+        }
+    });
+    it('High Knees und Butt Kicks gehen auf der Stelle und bleiben im Warmup (02.12.)', () => {
+        for (const slug of ['high_knees', 'butt_kicks']) {
+            expect(exerciseMatchesBlock(ex({ slug, category_slug: 'sprints', intensity_score: 4, sprint_type: null }), block('warmup'))).toBe(true);
+        }
     });
     it('hält echte Sprints und intensive Drills draußen', () => {
         expect(exerciseMatchesBlock(ex({ slug: 'sprint_10m', category_slug: 'sprints', sprint_type: 'acceleration', intensity_score: 1 }), block('warmup'))).toBe(false);
@@ -109,6 +119,22 @@ describe('optional block (User-Plan: Arme raus aus Accessory)', () => {
         const cope = ex({ slug: 'copenhagen_hip_adduction', body_region: 'groin' });
         expect(exerciseMatchesBlock(cope, block('accessory'))).toBe(true);
         expect(exerciseMatchesBlock(cope, block('optional'))).toBe(false);
+    });
+    it('Griffkraft (forearm) matcht accessory UND optional, sonst keinen Block', () => {
+        const barCatch = ex({ slug: 'vertical_bar_catch', body_region: 'forearm', measurement_type: 'duration', laterality: 'alternating' });
+        const matching = ['warmup', 'cooldown', 'mobility', 'core', 'plyo', 'accessory', 'optional', 'lower_strength', 'upper_strength', 'push', 'pull', 'lower_body']
+            .filter((bt) => exerciseMatchesBlock(barCatch, block(bt)));
+        expect(matching).toEqual(['accessory', 'optional']);
+    });
+    it('für die eigene Sportgruppe bevorzugt: in jedem Füller-Fenster vertreten', () => {
+        const pool = [
+            ex({ slug: 'vertical_bar_catch', body_region: 'hip', preferred: true }),
+            ...['a', 'b', 'c', 'd', 'e', 'f'].map((slug) => ex({ slug, body_region: 'hip' })),
+        ];
+        const windows = (exercises: V2Exercise[]) => exercises.map((_, offset) => rotatedPoolWindow(exercises, offset).map((e) => e.slug));
+        expect(windows(pool).every((w) => w.includes('vertical_bar_catch'))).toBe(true);
+        // ohne Präferenz rotiert sie wie jede andere Übung
+        expect(windows(pool.map((e) => ({ ...e, preferred: false }))).every((w) => w.includes('vertical_bar_catch'))).toBe(false);
     });
 });
 
@@ -503,8 +529,10 @@ describe('pickPlanePin + patternSlugWindow planePin (Spec 2026-10-11 §4.2)', ()
 })
 
 describe('isCnsMicroDoseExercise (Dosierungs-Härtung 11.10.: leg_swing ist kein CNS-Reiz)', () => {
-  it('Lauf-ABC-Drills bis Int 4 sind Kandidaten (a_skip, high_knees)', () => {
-    expect(isCnsMicroDoseExercise(ex({ slug: 'a_skip_drill', category_slug: 'sprints', intensity_score: 4, sprint_type: null }))).toBe(true)
+  it('stationäre Sprint-Drills bis Int 4 sind Kandidaten, Bahn-Drills nicht (27.11.)', () => {
+    expect(isCnsMicroDoseExercise(ex({ slug: 'wall_drill_march', category_slug: 'sprints', intensity_score: 3, sprint_type: null }))).toBe(true)
+    expect(isCnsMicroDoseExercise(ex({ slug: 'banded_hip_flexor_march', category_slug: 'sprints', intensity_score: 4, sprint_type: null }))).toBe(true)
+    expect(isCnsMicroDoseExercise(ex({ slug: 'a_skip_drill', category_slug: 'sprints', intensity_score: 4, sprint_type: null }))).toBe(false)
     expect(isCnsMicroDoseExercise(ex({ slug: 'high_knees', category_slug: 'sprints', intensity_score: 4, sprint_type: null }))).toBe(true)
   })
   it('leichte NICHT-explosive Plyo (leg swings) ist KEIN Kandidat', () => {
@@ -519,8 +547,8 @@ describe('isCnsMicroDoseExercise (Dosierungs-Härtung 11.10.: leg_swing ist kein
     expect(isCnsMicroDoseExercise(ex({ slug: 'sprint_10m', category_slug: 'sprints', intensity_score: 4, sprint_type: 'acceleration' }))).toBe(false)
   })
   it('Warmup-Pool nimmt Drills jetzt bis Int 4 (vorher verhungerte der Drill-Pool bei ≤3)', () => {
-    expect(exerciseMatchesBlock(ex({ slug: 'high_knees', category_slug: 'sprints', intensity_score: 4, sprint_type: null }), block('warmup'))).toBe(true)
-    expect(exerciseMatchesBlock(ex({ slug: 'b_skip_drill', category_slug: 'sprints', intensity_score: 5, sprint_type: null }), block('warmup'))).toBe(false)
+    expect(exerciseMatchesBlock(ex({ slug: 'banded_hip_flexor_march', category_slug: 'sprints', intensity_score: 4, sprint_type: null }), block('warmup'))).toBe(true)
+    expect(exerciseMatchesBlock(ex({ slug: 'wall_drill_sprint', category_slug: 'sprints', intensity_score: 5, sprint_type: null }), block('warmup'))).toBe(false)
     // leichte nicht-explosive Plyo bleibt als Prep im Pool (nur kein CNS-Kandidat)
     expect(exerciseMatchesBlock(ex({ slug: 'leg_swing_front_to_back', category_slug: 'lower_body_plyometrics', intensity_score: 2, is_explosive: false }), block('warmup'))).toBe(true)
   })
@@ -658,5 +686,91 @@ describe('isCnsMicroDoseExercise: warmup-getaggte COD-Drills (QA 15.10.)', () =>
   })
   it('ohne expliziten Tag kein Warmup — untagged cod zählt nicht', () => {
     expect(isCnsMicroDoseExercise(ex({ slug: 't_drill', category_slug: 'cod', intensity_score: 4 }))).toBe(false)
+  })
+})
+
+describe('Höchstlevel gilt nur in den Hauptblöcken (02.12.)', () => {
+  // above_max_level: die Übung ist für diesen User als Hauptübung zu leicht.
+  const hops = ex({ slug: 'side_to_side_hops', category_slug: 'lower_body_plyometrics', intensity_score: 4, is_explosive: true, plyo_slot: 'reactive', above_max_level: true })
+  const drill = ex({ slug: 'wall_drill_march', category_slug: 'sprints', intensity_score: 3, above_max_level: true })
+  const easySquat = ex({ slug: 'bodyweight_squat', category_slug: 'strength', strength_pattern: 'knee_dominant', above_max_level: true })
+  const easyCore = ex({ slug: 'dead_bug', category_slug: 'strength', core_type: 'anti_extension', above_max_level: true })
+  const stretch = ex({ slug: 'childs_pose', category_slug: 'mobility', legacy_block_slugs: ['cooldown'], above_max_level: true })
+
+  it('fortgeschrittener User bekommt die Übung im Warm-up und Cooldown', () => {
+    expect(exerciseMatchesBlock(hops, block('warmup'))).toBe(true)
+    expect(exerciseMatchesBlock(drill, block('warmup'))).toBe(true)
+    expect(exerciseMatchesBlock(stretch, block('cooldown'))).toBe(true)
+  })
+  it('aber nicht im Hauptblock', () => {
+    expect(exerciseMatchesBlock(hops, block('plyo', 'lower'))).toBe(false)
+    expect(exerciseMatchesBlock(easyCore, block('core'))).toBe(false)
+    expect(exerciseMatchesBlock(easySquat, { ...block('lower_strength'), patterns: [{ pattern: 'knee_dominant', emphasis: 'normal' }] })).toBe(false)
+  })
+  it('buildBlockPools: im Warm-up-Pool ja, im Plyo-Pool nein', () => {
+    const jump = ex({ slug: 'box_jump', category_slug: 'jumps', intensity_score: 6, is_explosive: true, plyo_slot: 'explosive' })
+    const pools = buildBlockPools([hops, jump], [block('warmup'), block('plyo', 'lower')])
+    expect(pools.get('warmup')!.map((e) => e.slug)).toContain('side_to_side_hops')
+    expect(pools.get('plyo')!.map((e) => e.slug)).toEqual(['box_jump'])
+  })
+})
+
+describe('needsCnsMicroDose: Aktivierung nur, wo sie etwas vorbereitet (02.12.)', () => {
+  it('Pflicht bei Plyo oder Unterkörper-Kraft', () => {
+    expect(needsCnsMicroDose([block('warmup'), block('plyo', 'upper'), block('upper_strength')])).toBe(true)
+    expect(needsCnsMicroDose([block('warmup'), block('lower_strength'), block('cooldown')])).toBe(true)
+  })
+  it('entfällt am reinen Oberkörper-Tag', () => {
+    expect(needsCnsMicroDose([block('warmup'), block('upper_strength'), block('accessory'), block('cooldown')])).toBe(false)
+  })
+})
+
+describe('Schwerer Slot: nur die schwersten Übungen (02.12.: Goblet Squat 3×3–5 am Freitag)', () => {
+  const kd = (slug: string, intensity: number, over: Partial<V2Exercise> = {}): V2Exercise =>
+    ex({ slug, strength_pattern: 'knee_dominant', movement_type: 'sagittal', intensity_score: intensity, ...over })
+  const pool = [kd('back_squat', 8), kd('front_squat', 8), kd('bulgarian_split_squat', 7), kd('dumbbell_thruster', 6), kd('goblet_squat', 5)]
+
+  it('zur Wahl steht nur die oberste Intensitätsstufe', () => {
+    expect(heavyCandidates(pool).map((e) => e.slug).sort()).toEqual(['back_squat', 'front_squat'])
+    expect(patternSlugWindow(pool, 'heavy', 0).sort()).toEqual(['back_squat', 'front_squat'])
+  })
+  it('steht oben nur eine Übung, kommt die nächste Stufe dazu — mindestens zwei zur Wahl', () => {
+    const oneTop = pool.filter((e) => e.slug !== 'front_squat')
+    expect(heavyCandidates(oneTop).map((e) => e.slug).sort()).toEqual(['back_squat', 'bulgarian_split_squat'])
+  })
+  it('dünner Pool (unter 3 starke Übungen) bleibt unverändert — Datenloch', () => {
+    const thin = [kd('goblet_squat', 5), kd('banded_squat', 4)]
+    expect(heavyCandidates(thin)).toHaveLength(2)
+  })
+  it('light_only bleibt aus dem schweren Slot', () => {
+    const withInjury = pool.map((e) => e.slug === 'back_squat' ? { ...e, light_only: true } : e)
+    expect(heavyCandidates(withInjury).map((e) => e.slug)).not.toContain('back_squat')
+  })
+})
+
+describe('Schwerer Slot hat Vorrang: seine Übungen sind für ihn reserviert', () => {
+  const kd = (slug: string, intensity: number): V2Exercise =>
+    ex({ slug, strength_pattern: 'knee_dominant', movement_type: 'sagittal', intensity_score: intensity })
+  const knee = [kd('back_squat', 8), kd('front_squat', 8), kd('bulgarian_split_squat', 7), kd('goblet_squat', 5), kd('reverse_lunge', 5)]
+  const hinge = [ex({ slug: 'romanian_deadlift', strength_pattern: 'hinge', intensity_score: 8 })]
+
+  it('reserviert die Kandidaten des schweren Slots je Muster — über die ganze Woche', () => {
+    const reserved = reservedHeavySlugs([
+      [{ pattern: 'knee_dominant', emphasis: 'normal', pool: knee }, { pattern: 'hinge', emphasis: 'normal', pool: hinge }], // Mittwoch
+      [{ pattern: 'knee_dominant', emphasis: 'heavy', pool: knee }],                                                    // Freitag
+    ])
+    expect([...reserved.get('knee_dominant')!].sort()).toEqual(['back_squat', 'front_squat'])
+    expect(reserved.has('hinge')).toBe(false) // kein schwerer Hinge-Slot in der Woche
+  })
+  it('der normale Slot bekommt die reservierten Übungen nicht angeboten', () => {
+    const rest = withoutReserved(knee, new Set(['back_squat', 'front_squat']))
+    expect(rest.map((e) => e.slug)).toEqual(['bulgarian_split_squat', 'goblet_squat', 'reverse_lunge'])
+  })
+  it('Sicherheitsnetz: bliebe dem normalen Slot nichts, behält er den vollen Pool', () => {
+    const only = [kd('back_squat', 8), kd('front_squat', 8)]
+    expect(withoutReserved(only, new Set(['back_squat', 'front_squat']))).toEqual(only)
+  })
+  it('ohne Reservierung bleibt der Pool, wie er ist', () => {
+    expect(withoutReserved(knee, undefined)).toEqual(knee)
   })
 })

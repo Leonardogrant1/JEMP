@@ -78,6 +78,9 @@ export type PrepareResult = {
    *  auf false/null, identisch zum bisherigen Verhalten). */
   injuryAdjusted?: boolean
   injuryConflicts?: Array<{ pillar: string; reason: 'pool_emptied' | 'pool_reduced' }>
+  /** Trainingsziel des Plans (Spec 2026-12-01): v2-only, aus
+   *  user_profiles.training_focus — savePlan schreibt es auf workout_plans. */
+  hypertrophyFocus?: boolean
 }
 
 // ─── Mode determination ───────────────────────────────────────

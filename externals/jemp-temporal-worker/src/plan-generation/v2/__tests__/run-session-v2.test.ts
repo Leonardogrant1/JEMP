@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { findV2Violations, buildV2SessionSchema, attachBlockEmphasis, withMeasurementMarkers, zeroWarmupCooldownRest, fixInvalidLoads, stripForbiddenExercises, capLightOnlyIntensity, LIGHT_ONLY_RPE_CAP } from '../run-session-v2'
+import { ensureWarmupCns, finishWarmupActivation, findV2Violations, buildV2SessionSchema, attachBlockEmphasis, withMeasurementMarkers, zeroWarmupCooldownRest, fixInvalidLoads, stripForbiddenExercises, capLightOnlyIntensity, LIGHT_ONLY_RPE_CAP } from '../run-session-v2'
 
 const session = (blocks: Array<{ block_type: string; slugs: string[] }>): any => ({
   name: 'W', mode_slug: 'full', estimated_duration_minutes: 60, day_of_week: 1,
@@ -161,10 +161,8 @@ describe('Dosierungs-Härtung (QA 11.10.): Validator statt Prompt-Hoffnung', () 
     expect(findV2Violations(wrap([dosed({ target_reps_min: 0, target_reps_max: 0, target_distance_meters: 20 })]), p as any, ['push'])).toEqual([])
   })
 
-  it('kg mit Last 0 → Verletzung (Deadlift-@0-Fall); rpe/bodyweight mit 0 ok', () => {
-    const v = findV2Violations(wrap([dosed({ target_load_value: 0 })]), p as any, ['push'])
-    expect(v.join(' ')).toMatch(/bench_press/)
-    expect(v.join(' ')).toMatch(/Last|kg/)
+  it('eine Last von 0 ist kein Verstoß mehr — die Last setzt der Code (03.12.)', () => {
+    expect(findV2Violations(wrap([dosed({ target_load_value: 0 })]), p as any, ['push'])).toEqual([])
     expect(findV2Violations(wrap([dosed({ target_load_type: 'rpe', target_load_value: 0 })]), p as any, ['push'])).toEqual([])
     expect(findV2Violations(wrap([dosed({ target_load_type: 'bodyweight', target_load_value: 0 })]), p as any, ['push'])).toEqual([])
   })
@@ -504,5 +502,114 @@ describe('capLightOnlyIntensity (Finding 3, Review 01.11.: light_only bekommt ei
     expect(e.target_load_type).toBe('bodyweight')
     expect(e.target_load_value).toBe(-1)
     expect(e.is_amrap).toBe(false)
+  })
+})
+
+describe('ensureWarmupCns (02.12.: einsetzen statt neu fragen)', () => {
+  const wu = (slugs: string[]) => [{ block_type: 'warmup', exercises: slugs.map((s, i) => ({
+    exercise_slug: s, order_index: i, target_sets: 1, target_reps_min: 8, target_reps_max: 10,
+    target_duration_seconds: -1, target_rest_seconds: 0, target_load_type: 'bodyweight', target_load_value: -1 })) }]
+  const slugs = (b: any[]) => b[0].exercises.map((e: any) => e.exercise_slug)
+
+  it('fehlt die Aktivierung, hängt der Code eine ans Ende des Warm-ups', () => {
+    const blocks = wu(['hip_cars', 'shoulder_cars'])
+    expect(ensureWarmupCns(blocks, ['carioca', 'high_knees'], 0)).toBe('carioca')
+    expect(slugs(blocks)).toEqual(['hip_cars', 'shoulder_cars', 'carioca'])
+    expect(blocks[0].exercises[2].order_index).toBe(2)
+    expect(blocks[0].exercises[2].target_load_type).toBe('bodyweight')
+  })
+  it('steht schon eine andere Aktivierung drin, wird sie ersetzt statt eine zweite angehängt', () => {
+    // COD-Fokus ohne Speed-Tag: Pflicht ist ein COD-Drill, das LLM wählte High Knees
+    const blocks = wu(['hip_cars', 'high_knees', 'shoulder_cars'])
+    expect(ensureWarmupCns(blocks, ['carioca'], 0, ['carioca', 'high_knees', 'butt_kicks'])).toBe('carioca')
+    expect(slugs(blocks)).toEqual(['hip_cars', 'carioca', 'shoulder_cars'])
+  })
+  it('rotiert mit dem Offset — nicht jeden Tag dieselbe', () => {
+    const picks = [0, 1, 2].map((offset) => ensureWarmupCns(wu(['hip_cars']), ['butt_kicks', 'carioca', 'high_knees'], offset))
+    expect(picks).toEqual(['butt_kicks', 'carioca', 'high_knees'])
+  })
+  it('ist schon eine drin, passiert nichts', () => {
+    const blocks = wu(['hip_cars', 'high_knees'])
+    expect(ensureWarmupCns(blocks, ['carioca', 'high_knees'], 0)).toBeNull()
+    expect(slugs(blocks)).toEqual(['hip_cars', 'high_knees'])
+  })
+  it('ohne Kandidaten (Oberkörper-Tag, Speed-Vortag) oder ohne Warm-up passiert nichts', () => {
+    const blocks = wu(['hip_cars'])
+    expect(ensureWarmupCns(blocks, [], 0)).toBeNull()
+    expect(ensureWarmupCns([{ block_type: 'cooldown', exercises: [] }], ['carioca'], 0)).toBeNull()
+    expect(slugs(blocks)).toEqual(['hip_cars'])
+  })
+})
+
+describe('Einheiten-Prüfung entfällt in regel-dosierten Blöcken (02.12.)', () => {
+  // Sätze, Wdh. und Sekunden überschreibt dort die Regel-Dosierung — ein
+  // zweiter LLM-Versuch wegen „Wdh. statt Sekunden" korrigiert nichts.
+  const row = (over: Record<string, unknown> = {}) => ({
+    exercise_slug: 'hip_cars', order_index: 0, notes: '', target_sets: 1,
+    target_reps_min: 8, target_reps_max: 10, target_duration_seconds: 0,
+    target_distance_meters: 0, target_rest_seconds: 0,
+    target_load_type: 'bodyweight', target_load_value: 0, ...over,
+  })
+  const session = (block_type: string, exercises: any[]): any => ({ blocks: [{ block_type, exercises }] })
+  const pools = (bt: string) => new Map([[bt, { slugs: new Set(['hip_cars', 'side_to_side_hops', 'hill_sprint', 'biceps_curl']) }]])
+  const mm = { hip_cars: 'duration', side_to_side_hops: 'reps', hill_sprint: 'distance', biceps_curl: 'reps' }
+  const ruleDosedBlocks = new Set(['warmup', 'plyo', 'lower_strength', 'upper_strength', 'core', 'accessory', 'optional', 'cooldown'])
+
+  it('Warm-up: Wdh. statt Sekunden, Sekunden statt Wdh. und fehlende Dosis sind kein Verstoß mehr', () => {
+    const s = session('warmup', [
+      row(),
+      row({ exercise_slug: 'side_to_side_hops', target_reps_min: 0, target_reps_max: 0, target_duration_seconds: 20 }),
+      row({ exercise_slug: 'side_to_side_hops', target_reps_min: 0, target_reps_max: 0 }),
+    ])
+    expect(findV2Violations(s, pools('warmup') as any, ['warmup'], [], { measurementBySlug: mm, ruleDosedBlocks })).toEqual([])
+  })
+  it('ohne die Angabe (Alt-Payload ohne Dosierungs-Kontext) wird weiter geprüft', () => {
+    expect(findV2Violations(session('warmup', [row()]), pools('warmup') as any, ['warmup'], [], { measurementBySlug: mm })).toHaveLength(1)
+  })
+  it('Optional ist regel-dosiert (03.12.) — falsche Einheit ist kein Verstoß mehr', () => {
+    const s = session('optional', [row({ exercise_slug: 'biceps_curl', target_reps_min: 0, target_reps_max: 0, target_duration_seconds: 30 })])
+    expect(findV2Violations(s, pools('optional') as any, ['optional'], [], { measurementBySlug: mm, ruleDosedBlocks })).toEqual([])
+  })
+  it('Distanz-Übungen dosiert keine Regel — fehlende Meter bleiben ein Verstoß', () => {
+    const s = session('warmup', [row({ exercise_slug: 'hill_sprint' })])
+    expect(findV2Violations(s, pools('warmup') as any, ['warmup'], [], { measurementBySlug: mm, ruleDosedBlocks }).join(' ')).toMatch(/hill_sprint/)
+  })
+  it('Meter an einer Nicht-Distanz-Übung überspringt die Regel-Dosierung — dort wird weiter geprüft', () => {
+    const s = session('warmup', [row({ target_distance_meters: 20 })])
+    expect(findV2Violations(s, pools('warmup') as any, ['warmup'], [], { measurementBySlug: mm, ruleDosedBlocks }).join(' ')).toMatch(/hip_cars/)
+  })
+})
+
+describe('finishWarmupActivation (03.12.: High Knees UND Butt Kicks, Neck Circles nach der Aktivierung)', () => {
+  const wu = (slugs: string[]) => [{ block_type: 'warmup', exercises: slugs.map((s, i) => ({ exercise_slug: s, order_index: i })) }]
+  const slugs = (b: any[]) => b[0].exercises.map((e: any) => e.exercise_slug)
+  const ALL = ['high_knees', 'butt_kicks', 'carioca']
+
+  it('von zwei Aktivierungen bleibt eine — am Ende des Warm-ups', () => {
+    const blocks = wu(['ankle_cars', 'hip_cars', 'deep_lunge_rotation', 'high_knees', 'butt_kicks'])
+    expect(finishWarmupActivation(blocks, ALL, ALL, 3)).toEqual(['butt_kicks'])
+    expect(slugs(blocks)).toEqual(['ankle_cars', 'hip_cars', 'deep_lunge_rotation', 'high_knees'])
+  })
+  it('die Aktivierung rückt hinter die Mobilisation', () => {
+    const blocks = wu(['cossack_squat', 'high_knees', 'neck_circles'])
+    expect(finishWarmupActivation(blocks, ALL, ALL, 3)).toEqual([])
+    expect(slugs(blocks)).toEqual(['cossack_squat', 'neck_circles', 'high_knees'])
+    expect(blocks[0].exercises.map((e) => e.order_index)).toEqual([0, 1, 2])
+  })
+  it('behalten wird die heute geforderte Aktivierung', () => {
+    const blocks = wu(['hip_cars', 'shoulder_cars', 'high_knees', 'carioca', 'neck_circles'])
+    finishWarmupActivation(blocks, ALL, ['carioca'], 3)
+    expect(slugs(blocks)).toEqual(['hip_cars', 'shoulder_cars', 'neck_circles', 'carioca'])
+  })
+  it('das Warm-up fällt nicht unter den Mindestumfang', () => {
+    const blocks = wu(['hip_cars', 'high_knees', 'butt_kicks'])
+    expect(finishWarmupActivation(blocks, ALL, ALL, 3)).toEqual([])
+    expect(slugs(blocks)).toEqual(['hip_cars', 'high_knees', 'butt_kicks'])
+  })
+  it('ohne Aktivierung oder ohne Warm-up passiert nichts', () => {
+    const blocks = wu(['hip_cars', 'shoulder_cars'])
+    expect(finishWarmupActivation(blocks, ALL, ALL, 3)).toEqual([])
+    expect(slugs(blocks)).toEqual(['hip_cars', 'shoulder_cars'])
+    expect(finishWarmupActivation([{ block_type: 'cooldown', exercises: [] }], ALL, ALL, 3)).toEqual([])
   })
 })

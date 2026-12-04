@@ -125,6 +125,13 @@ export async function extractInjuryConstraints(
         { role: 'user', content: trimmed },
       ],
       response_format: buildResponseFormat(validSlugs),
+      // gpt-5-mini ist ein Reasoning-Modell; ohne diesen Parameter greift der
+      // API-Default und die Reasoning-Tokens (komplett VOR dem ersten
+      // Output-Token) dominierten die Latenz: p90 10,4s / max 11,9s gegen den
+      // 12s-Timeout → 24% Ausfälle über 14 Tage (PostHog, 25.11.2026).
+      // 'low' reicht hier: Freitext auf 16 Enum-Slugs mappen, mit 15 Few-Shots
+      // im Prompt. Gegengetestet an 54 Notizen mit user-bestätigten Tags.
+      reasoning_effort: 'low',
     },
     { signal },
   )

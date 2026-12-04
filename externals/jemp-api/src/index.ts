@@ -8,6 +8,7 @@ import { injuryExtractionHandler } from './injury-extraction';
 import { versionCheckHandler } from './routes/version-check-route';
 import storeInfoRouter from './store-info-route';
 import { swapAlternativesHandler } from './swap-route';
+import { resolveSessionDosingHandler } from './dosing-route';
 
 dotenv.config();
 
@@ -116,6 +117,9 @@ app.post('/api/plan-generation/start', async (req, res) => {
 
 // GET /api/swap-alternatives/:blockExerciseId (Spec 2026-10-19 §2).
 app.get('/api/swap-alternatives/:blockExerciseId', swapAlternativesHandler);
+
+// POST /api/sessions/:sessionId/resolve-dosing (Spec 2026-12-01).
+app.post('/api/sessions/:sessionId/resolve-dosing', resolveSessionDosingHandler);
 
 // POST /api/injury-extraction (Task 1, Plan B Intake 2026-11-01).
 app.post('/api/injury-extraction', injuryExtractionHandler);

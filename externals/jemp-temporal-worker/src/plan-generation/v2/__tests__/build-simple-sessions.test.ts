@@ -214,15 +214,15 @@ describe('buildMobilitySession — Struktur-Umbau (QA 11.10.: sort().slice() wä
     mob('childs_pose', 'restorative', 1), mob('supine_twist', 'restorative', 1),
   ]
 
-  it('baut Opener (Atmung, 90s) → Gelenke → aktiven Hauptteil (Int ≥3, 2 Sätze) → Abschluss (restorative)', () => {
+  it('baut Opener (Atmung, 90s) → Gelenke → aktiven Hauptteil (Int ≥3, 3 Sätze) → Abschluss (restorative)', () => {
     const r = buildMobilitySession({ day: day({ session_type: 'mobility', minutes: 20 }), exercises: typedPool, orderIndex: 0, planCount: 0 })!
     const exs = r.session.blocks[0].exercises as any[]
     const bySlug = (s: string) => typedPool.find((p) => p.slug === s)!
     expect(bySlug(exs[0].exercise_slug).exercise_type).toBe('breathing')
     expect(exs[0].target_duration_seconds).toBe(90)
     const actives = exs.filter((e) => (bySlug(e.exercise_slug).intensity_score ?? 0) >= 3)
-    expect(actives.length).toBe(3) // 20 min -> 3 Hauptuebungen (QA 11.10.: 2 liess ~10 min ungenutzt)
-    for (const a of actives) expect(a.target_sets).toBe(2)
+    expect(actives.length).toBe(4) // volle Version (02.12.): 4 Hauptübungen à 3 Sätze
+    for (const a of actives) expect(a.target_sets).toBe(3)
     expect(bySlug(exs[exs.length - 1].exercise_slug).exercise_type).toBe('restorative')
   })
 
@@ -252,27 +252,217 @@ describe('buildMobilitySession — Struktur-Umbau (QA 11.10.: sort().slice() wä
   })
 })
 
-describe('buildMobilitySession — Umfang nach Dauer (QA 11.10.)', () => {
-  const mob = (slug: string, exercise_type: string, intensity: number, measurement = 'duration') =>
-    ex({ slug, category_slug: 'mobility', exercise_type, intensity_score: intensity, measurement_type: measurement })
-  const bigPool = [
-    mob('box_breathing', 'breathing', 1),
-    mob('ankle_cars', 'dynamic', 1), mob('hip_cars', 'dynamic', 2), mob('shoulder_cars', 'dynamic', 2), mob('wrist_circles', 'dynamic', 1),
-    mob('jefferson_curl', 'dynamic', 5, 'reps'), mob('loaded_cossack_squat', 'dynamic', 5, 'reps'),
-    mob('deep_squat_hold', 'dynamic', 3), mob('loaded_deep_lunge_rotation', 'dynamic', 5, 'reps'), mob('sots_press', 'dynamic', 4, 'reps'),
-    mob('childs_pose', 'restorative', 1),
+describe('buildMobilitySession — volle und kurze Version (02.12.)', () => {
+  const mob = (slug: string, mobility_type: string, intensity: number, over: Partial<any> = {}) =>
+    ex({ slug, category_slug: 'mobility', mobility_type, intensity_score: intensity, measurement_type: 'reps_or_duration', ...over })
+  const pool = [
+    mob('box_breathing', 'static', 1, { exercise_type: 'breathing', measurement_type: 'duration' }),
+    mob('ankle_cars', 'dynamic', 1, { body_region: 'ankle' }),
+    mob('hip_cars', 'dynamic', 2, { body_region: 'hip' }),
+    mob('shoulder_cars', 'dynamic', 2, { body_region: 'shoulder' }),
+    mob('wrist_mobility_circles', 'dynamic', 1, { body_region: 'forearm' }),
+    mob('neck_circles', 'dynamic', 1, { body_region: 'neck' }),
+    mob('cossack_squat', 'dynamic', 4, { body_region: 'groin' }),
+    mob('deep_lunge_rotation', 'dynamic', 4, { body_region: 'hip' }),
+    mob('jefferson_curl', 'loaded', 5, { body_region: 'thoracic' }),
+    mob('loaded_cossack_squat', 'loaded', 5, { body_region: 'groin' }),
+    mob('loaded_atg_split_squat', 'loaded', 5, { body_region: 'quad' }),
+    mob('loaded_deep_squat_hold', 'loaded', 4, { body_region: 'hip', measurement_type: 'duration' }),
+    mob('hip_90_90_stretch', 'static', 2, { body_region: 'hip', measurement_type: 'duration' }),
+    mob('hip_flexor_lunge_stretch', 'static', 2, { body_region: 'hip', measurement_type: 'duration' }),
+    mob('kneeling_adductor_stretch', 'static', 2, { body_region: 'groin', measurement_type: 'duration' }),
+    mob('upper_trap_stretch', 'static', 1, { body_region: 'neck', measurement_type: 'duration' }),
+    mob('overhead_triceps_stretch', 'static', 1, { body_region: 'tricep', measurement_type: 'duration' }),
+    mob('glute_foam_roll', 'static', 2, { body_region: 'glute', measurement_type: 'duration' }),
+    mob('quad_foam_roll', 'static', 2, { body_region: 'quad', measurement_type: 'duration' }),
   ]
-  const actives = new Set(['jefferson_curl', 'loaded_cossack_squat', 'deep_squat_hold', 'loaded_deep_lunge_rotation', 'sots_press'])
-  const run = (minutes: number) => (buildMobilitySession({ day: day({ session_type: 'mobility', minutes }), exercises: bigPool, orderIndex: 0, planCount: 0 })!
-    .session.blocks[0].exercises as any[])
-  it('>=30 min: 4 Hauptuebungen und 3 Gelenk-Drills', () => {
-    const exs = run(30)
-    expect(exs.filter((e) => actives.has(e.exercise_slug))).toHaveLength(4)
-    expect(exs).toHaveLength(9) // 1 + 3 + 4 + 1
+  const typeOf = (slug: string) => pool.find((p) => p.slug === slug)!
+  const run = (minutes: number, exercises = pool, planCount = 0) =>
+    buildMobilitySession({ day: day({ session_type: 'mobility', minutes }), exercises, orderIndex: 0, planCount })!
+      .session.blocks[0].exercises as any[]
+  const parts = (exs: any[]) => ({
+    opener: exs.filter((e) => typeOf(e.exercise_slug).exercise_type === 'breathing'),
+    joints: exs.filter((e) => typeOf(e.exercise_slug).mobility_type === 'dynamic' && typeOf(e.exercise_slug).intensity_score <= 2),
+    main: exs.filter((e) => typeOf(e.exercise_slug).mobility_type === 'loaded' || typeOf(e.exercise_slug).intensity_score >= 3),
+    closers: exs.filter((e) => typeOf(e.exercise_slug).mobility_type === 'static' && typeOf(e.exercise_slug).exercise_type !== 'breathing'),
   })
-  it('20 min: 3 Hauptuebungen, 2 Gelenk-Drills', () => {
-    const exs = run(20)
-    expect(exs.filter((e) => actives.has(e.exercise_slug))).toHaveLength(3)
-    expect(exs).toHaveLength(7) // 1 + 2 + 3 + 1
+
+  it('volle Version (30 min): 1 Atmung, 3 Gelenke, 4 Hauptübungen à 3 Sätze, 3 Dehnungen', () => {
+    const p = parts(run(30))
+    expect([p.opener.length, p.joints.length, p.main.length, p.closers.length]).toEqual([1, 3, 4, 3])
+    for (const m of p.main) expect(m.target_sets).toBe(3)
+  })
+
+  it('Kurzversion (bis 15 min): 1 Atmung, 1 Gelenk, 2 Hauptübungen à 2 Sätze, 2 Dehnungen', () => {
+    const p = parts(run(12))
+    expect([p.opener.length, p.joints.length, p.main.length, p.closers.length]).toEqual([1, 1, 2, 2])
+    for (const m of p.main) expect(m.target_sets).toBe(2)
+  })
+
+  it('Reihenfolge: Einstieg → Hauptteil → Dehnungen, Loaded nie am Anfang', () => {
+    const exs = run(30)
+    const role = (slug: string) => {
+      const t = typeOf(slug)
+      if (t.exercise_type === 'breathing') return 0
+      if (t.mobility_type === 'dynamic' && t.intensity_score <= 2) return 1
+      if (t.mobility_type === 'static') return 3
+      return 2
+    }
+    const roles = exs.map((e) => role(e.exercise_slug))
+    expect(roles).toEqual([...roles].sort((a, b) => a - b))
+    expect(typeOf(exs[0].exercise_slug).mobility_type).not.toBe('loaded')
+  })
+
+  it('Hauptteil bevorzugt Loaded und steigt in der Intensität an', () => {
+    const main = parts(run(30)).main.map((e) => e.exercise_slug)
+    expect(main.every((s) => typeOf(s).mobility_type === 'loaded')).toBe(true)
+    const intensities = main.map((s) => typeOf(s).intensity_score)
+    expect(intensities).toEqual([...intensities].sort((a, b) => a - b))
+  })
+
+  describe('Verteilung Ober-/Unterkörper im Hauptteil', () => {
+    // Viele Bein-Regionen, wenig Oberkörper — so sieht der echte Katalog aus.
+    const legHeavy = [
+      ...pool,
+      mob('loaded_good_morning', 'loaded', 5, { body_region: 'hamstring' }),
+      mob('loaded_deep_lunge_rotation', 'loaded', 5, { body_region: 'hip' }),
+      mob('resisted_hip_cars', 'loaded', 5, { body_region: 'hip' }),
+      mob('scap_push_up', 'dynamic', 3, { body_region: 'chest' }),
+    ]
+    const UPPER = new Set(['thoracic', 'shoulder', 'upper_back', 'chest'])
+    const upperCount = (exs: any[], src: any[]) => exs
+      .filter((e) => UPPER.has(src.find((p) => p.slug === e.exercise_slug)!.body_region))
+      .filter((e) => { const t = src.find((p) => p.slug === e.exercise_slug)!; return t.mobility_type === 'loaded' || t.intensity_score >= 3 }).length
+    const mainOf = (exs: any[], src: any[]) => exs.filter((e) => {
+      const t = src.find((p) => p.slug === e.exercise_slug)!
+      return t.mobility_type === 'loaded' || (t.mobility_type === 'dynamic' && t.intensity_score >= 3)
+    })
+
+    it('volle Version: zwei Oberkörper- und zwei Unterkörper-Übungen, in jedem Plan', () => {
+      for (let planCount = 0; planCount < 8; planCount++) {
+        const main = mainOf(run(30, legHeavy, planCount), legHeavy)
+        expect(main).toHaveLength(4)
+        expect(upperCount(main, legHeavy)).toBe(2)
+      }
+    })
+    it('Kurzversion: eine Oberkörper- und eine Unterkörper-Übung', () => {
+      for (let planCount = 0; planCount < 8; planCount++) {
+        const main = mainOf(run(12, legHeavy, planCount), legHeavy)
+        expect(main).toHaveLength(2)
+        expect(upperCount(main, legHeavy)).toBe(1)
+      }
+    })
+    it('ohne Loaded für den Oberkörper kommt eine aktive Oberkörper-Übung ohne Last', () => {
+      const noUpperLoaded = legHeavy.filter((p) => p.slug !== 'jefferson_curl')
+      const main = mainOf(run(30, noUpperLoaded), noUpperLoaded).map((e) => e.exercise_slug)
+      expect(main).toContain('scap_push_up')
+      expect(main[0]).toBe('scap_push_up') // niedrigste Intensität zuerst
+    })
+    it('gibt der Pool gar keine Oberkörper-Übung her, bleibt es bei vier Übungen', () => {
+      const legsOnly = legHeavy.filter((p) => !UPPER.has(p.body_region) || p.intensity_score <= 2 || p.mobility_type === 'static')
+      expect(mainOf(run(30, legsOnly), legsOnly)).toHaveLength(4)
+    })
+  })
+
+  it('ohne Loaded im Pool füllen aktive dynamische Übungen den Hauptteil', () => {
+    const noLoaded = pool.filter((p) => p.mobility_type !== 'loaded')
+    const main = parts(run(12, noLoaded)).main.map((e) => e.exercise_slug)
+    expect(main.sort()).toEqual(['cossack_squat', 'deep_lunge_rotation'])
+  })
+
+  it('Einstieg und Dehnungen passen zu den Bereichen des Hauptteils', () => {
+    // Hauptteil hier nur Hüfte/Beine → kein Handgelenk- oder Nackenkreisen davor,
+    // keine Trizeps- oder Nackendehnung danach.
+    const hipOnly = pool.filter((p) => p.slug !== 'jefferson_curl')
+    const p = parts(run(12, hipOnly))
+    expect(['hip_cars', 'ankle_cars']).toContain(p.joints[0].exercise_slug)
+    for (const c of p.closers) expect(['upper_trap_stretch', 'overhead_triceps_stretch']).not.toContain(c.exercise_slug)
+  })
+
+  it('am Schluss stehen Dehnungen — eine Foam Roll nur als Lückenfüller, höchstens eine', () => {
+    const closers = parts(run(30)).closers.map((e) => e.exercise_slug)
+    expect(closers.filter((s) => s.endsWith('_foam_roll'))).toHaveLength(0)
+    const fewStretches = pool.filter((p) => p.mobility_type !== 'static' || p.exercise_type === 'breathing'
+      || p.slug.endsWith('_foam_roll') || p.slug === 'hip_90_90_stretch')
+    const thin = parts(run(30, fewStretches)).closers.map((e) => e.exercise_slug)
+    expect(thin.filter((s) => s.endsWith('_foam_roll'))).toHaveLength(1)
+    expect(thin).toContain('hip_90_90_stretch')
+  })
+
+  it('Loaded mit Gewichts-Equipment bekommt eine Last-Vorgabe (App fragt kg ab), Band und Rest bleiben bodyweight', () => {
+    const withBand = [...pool.filter((p) => p.slug !== 'loaded_deep_squat_hold'), mob('resisted_hip_cars', 'loaded', 5, { body_region: 'hip' })]
+    const weighted = new Set(['jefferson_curl', 'loaded_cossack_squat', 'loaded_atg_split_squat'])
+    const exs = buildMobilitySession({
+      day: day({ session_type: 'mobility', minutes: 30 }), exercises: withBand, orderIndex: 0, planCount: 0, weightedSlugs: weighted,
+    })!.session.blocks[0].exercises as any[]
+    const bySlug = Object.fromEntries(exs.map((e) => [e.exercise_slug, e]))
+    for (const slug of weighted) {
+      expect(bySlug[slug].target_load_type).toBe('rpe')
+      expect(bySlug[slug].target_load_value).toBeGreaterThan(0)
+    }
+    expect(bySlug['resisted_hip_cars'].target_load_type).toBe('bodyweight')
+    for (const e of exs.filter((x) => !weighted.has(x.exercise_slug))) expect(e.target_load_type).toBe('bodyweight')
+  })
+
+  it('ohne weightedSlugs (ältere Caller) bleibt alles bodyweight', () => {
+    for (const e of run(30)) expect(e.target_load_type).toBe('bodyweight')
+  })
+
+  it('Höchstlevel: zu leichte Übungen dürfen in Einstieg und Dehnungen, nicht in den Hauptteil', () => {
+    const easyJoint = mob('easy_ankle_circles', 'dynamic', 1, { body_region: 'hip' })
+    const easyStretch = mob('easy_hip_stretch', 'static', 1, { body_region: 'hip', measurement_type: 'duration' })
+    const easyLoaded = mob('easy_loaded_squat_hold', 'loaded', 3, { body_region: 'hip' })
+    // Pool so klein, dass die Rahmen-Übungen gebraucht werden
+    const small = pool.filter((p) => !['ankle_cars', 'hip_cars', 'shoulder_cars', 'wrist_mobility_circles', 'neck_circles',
+      'hip_90_90_stretch', 'hip_flexor_lunge_stretch', 'kneeling_adductor_stretch', 'upper_trap_stretch', 'overhead_triceps_stretch'].includes(p.slug))
+    const exs = (buildMobilitySession({
+      day: day({ session_type: 'mobility', minutes: 30 }), exercises: small, orderIndex: 0, planCount: 0,
+      frameExercises: [easyJoint, easyStretch, easyLoaded],
+    })!.session.blocks[0].exercises as any[]).map((e) => e.exercise_slug)
+    expect(exs).toContain('easy_ankle_circles')
+    expect(exs).toContain('easy_hip_stretch')
+    expect(exs).not.toContain('easy_loaded_squat_hold')
+  })
+
+  it('Hauptteil: Wiederholungen außer bei reinen Dauer-Übungen; Dehnungen 60 s', () => {
+    const p = parts(run(30))
+    for (const m of p.main) {
+      if (typeOf(m.exercise_slug).measurement_type === 'duration') expect(m.target_duration_seconds).toBeGreaterThan(0)
+      else expect(m.target_reps_max).toBeGreaterThan(0)
+    }
+    for (const c of p.closers) expect(c.target_duration_seconds).toBe(60)
+  })
+
+  it('Einstieg und Dehnungen decken Ober- UND Unterkörper ab, wenn der Hauptteil beides hat (03.12.)', () => {
+    // Befund: Shoulder CARs, Spinal Rotation, Wall Slide vor Cossack Squat und Good Morning — keine Hüfte im Einstieg.
+    const both = [
+      mob('box_breathing', 'static', 1, { exercise_type: 'breathing', measurement_type: 'duration' }),
+      mob('shoulder_cars', 'dynamic', 2, { body_region: 'shoulder' }),
+      mob('wall_slide', 'dynamic', 2, { body_region: 'shoulder' }),
+      mob('standing_spinal_rotation', 'dynamic', 2, { body_region: 'thoracic' }),
+      mob('thoracic_rotation', 'dynamic', 2, { body_region: 'thoracic' }),
+      mob('hip_cars', 'dynamic', 2, { body_region: 'hip' }),
+      mob('dumbbell_pullover_stretch', 'loaded', 4, { body_region: 'shoulder' }),
+      mob('overhead_squat_loaded', 'loaded', 5, { body_region: 'thoracic' }),
+      mob('loaded_cossack_squat', 'loaded', 5, { body_region: 'groin' }),
+      mob('loaded_good_morning', 'loaded', 5, { body_region: 'hamstring' }),
+      mob('doorway_chest_stretch', 'static', 2, { body_region: 'chest', measurement_type: 'duration' }),
+      mob('cobra_stretch', 'static', 2, { body_region: 'lower_back', measurement_type: 'duration' }),
+      mob('childs_pose', 'static', 2, { body_region: 'lower_back', measurement_type: 'duration' }),
+      mob('thread_the_needle', 'static', 2, { body_region: 'thoracic', measurement_type: 'duration' }),
+      mob('hip_90_90_stretch', 'static', 2, { body_region: 'hip', measurement_type: 'duration' }),
+    ]
+    const LOWER = new Set(['hip', 'groin', 'hamstring', 'glute', 'quad', 'ankle', 'calf'])
+    const region = (slug: string) => both.find((b) => b.slug === slug)!.body_region as string
+    for (let planCount = 0; planCount < 8; planCount++) {
+      const exs = run(30, both, planCount).map((e) => e.exercise_slug)
+      const joints = exs.filter((s) => both.find((b) => b.slug === s)!.mobility_type === 'dynamic')
+      const closers = exs.filter((s) => { const b = both.find((x) => x.slug === s)!; return b.mobility_type === 'static' && b.exercise_type !== 'breathing' })
+      for (const group of [joints, closers]) {
+        expect(group).toHaveLength(3)
+        expect(group.some((s) => LOWER.has(region(s)))).toBe(true)
+        expect(group.some((s) => !LOWER.has(region(s)))).toBe(true)
+      }
+    }
   })
 })

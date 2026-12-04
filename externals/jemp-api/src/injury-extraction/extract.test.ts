@@ -121,6 +121,19 @@ test('passes the given AbortSignal through to the OpenAI call (Review Fix 2)', a
   assert.equal((optionsSeen[0] as { signal?: AbortSignal }).signal, controller.signal)
 })
 
+// Ohne reasoning_effort greift der API-Default und die Reasoning-Tokens
+// drückten p90 auf 10,4s gegen den Server-Timeout → 24% Ausfälle. Der
+// Parameter ist damit ein Verfügbarkeits-Constraint, kein Tuning-Detail.
+test('sends reasoning_effort=low (Latenz-Fix 25.11.2026)', async () => {
+  const modelResponse = JSON.stringify({ constraints: [], unmapped: [], scheduling: [], noise: [] })
+  const { client, paramsSeen } = mockOpenAI(modelResponse)
+
+  await extractInjuryConstraints('Knie-Schmerzen', VALID_SLUGS, client)
+
+  assert.equal(paramsSeen.length, 1)
+  assert.equal((paramsSeen[0] as { reasoning_effort?: string }).reasoning_effort, 'low')
+})
+
 test('system prompt demands English output by default and German when language=de', async () => {
   const modelResponse = JSON.stringify({ constraints: [], unmapped: [], scheduling: [], noise: [] })
 

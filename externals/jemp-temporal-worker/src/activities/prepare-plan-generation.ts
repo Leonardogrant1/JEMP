@@ -159,6 +159,7 @@ export async function preparePlanGeneration(input: { userId: string }): Promise<
         day_minutes: parseDayDurations((userProfile as any).preferred_day_durations),
         injury_constraints: activeInjuryConstraints((injuryConstraintRows ?? []) as unknown as InjuryConstraintRow[]),
         injury_extraction_status: (userProfile as any).injury_extraction_status ?? 'pending',
+        training_focus: (userProfile as any).training_focus === 'hypertrophy' ? 'hypertrophy' : 'strength',
       },
       supabase,
       openai,

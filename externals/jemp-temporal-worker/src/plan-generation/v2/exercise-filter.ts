@@ -19,7 +19,13 @@ type FilterableRow = { id: string; min_level: number; max_level: number; categor
  *  Mit null entspricht er dem bisherigen Any-Match über alle User-Umgebungen;
  *  mit Tages-Umgebung zählen nur dort erlaubte Übungen und dort verfügbares
  *  Equipment (equipment_environments). */
-export function makeExerciseFilter(maps: ExerciseFilterMaps, dayEnvId: string | null) {
+export function makeExerciseFilter(
+  maps: ExerciseFilterMaps, dayEnvId: string | null,
+  /** ignoreMaxLevel (02.12.): das Höchstlevel heißt „als Hauptübung zu
+   *  leicht" — im Warm-up, Cooldown und Mobility-Einstieg ist leicht richtig.
+   *  Mindestlevel, Equipment und Umgebung gelten weiter. */
+  opts: { ignoreMaxLevel?: boolean } = {},
+) {
   const equipUsable = (id: string): boolean => {
     if (!maps.userEquip.has(id)) return false
     if (dayEnvId === null) return true
@@ -43,7 +49,8 @@ export function makeExerciseFilter(maps: ExerciseFilterMaps, dayEnvId: string | 
     if (maps.hasLevelData && categoryId) {
       const level = maps.levelByCategoryId.get(categoryId)
       if (level === undefined) return false
-      if (level < row.min_level || level > row.max_level) return false
+      if (level < row.min_level) return false
+      if (!opts.ignoreMaxLevel && level > row.max_level) return false
     }
     return true
   }

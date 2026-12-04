@@ -120,6 +120,10 @@ function symmetricDistance(a: number, b: number): number {
   return Math.min(f, 7 - f)
 }
 
+/** Volle Mobility-Session (02.12.): 25–30 min — Einstieg, Loaded-Hauptteil,
+ *  Dehnen. Die Kurzversion (10–15 min) entsteht über day.minutes im Builder. */
+export const MOBILITY_FULL_MINUTES = 30
+
 export function placeWeek(input: WeekLayoutInput, allocation: DayAllocation): WeekPlacement {
   const notes: string[] = []
   const gameDays = input.weekly_schedule.sessions
@@ -273,7 +277,7 @@ export function placeWeek(input: WeekLayoutInput, allocation: DayAllocation): We
     suppress_micro_dose: speedDays.some((s) => circularDayDistance(s, d) === 1),
   })
   if (mobilityDay !== null) days.push({
-    day_of_week: mobilityDay, session_type: 'mobility', minutes: 20, dose: 'normal',
+    day_of_week: mobilityDay, session_type: 'mobility', minutes: MOBILITY_FULL_MINUTES, dose: 'normal',
     carries_sprint_block: false, carries_conditioning_finisher: false, heavy_lower: false, suppress_micro_dose: false,
     flexible_window: ALL_DAYS,
   })

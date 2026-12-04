@@ -15,6 +15,15 @@ export type V2Exercise = {
   dominant_region: string | null
   strength_pattern: string | null
   plyo_type: string | null
+  /** Dosierungs-Tags (Spec 2026-12-01) — optional, weil ältere Fixtures/Caller
+   *  sie nicht setzen. plyo_slot null (aus der DB) = kein Sprung/Wurf. */
+  plyo_slot?: string | null
+  /** vertical | horizontal | lateral | rotational — nur bei Sprüngen/Würfen. */
+  plyo_direction?: string | null
+  isometric_type?: string | null
+  /** exercises.family (03.12.): Varianten derselben Hauptübung, z. B. deadlift. */
+  family?: string | null
+  dosing_override?: { max_sets?: number; max_reps?: number } | null
   core_type: string | null
   sprint_type: string | null
   covered_patterns: string[] | null
@@ -26,6 +35,9 @@ export type V2Exercise = {
   /** dynamic | restorative | breathing (Mobility-Struktur, QA 11.10.) —
    *  optional, weil ältere Fixtures/Caller das Feld nicht setzen. */
   exercise_type?: string | null
+  /** dynamic | static | loaded — nur bei Mobility-Übungen gesetzt (02.12.).
+   *  Optional, weil ältere Fixtures/Caller das Feld nicht setzen. */
+  mobility_type?: string | null
   /** Legacy block_type-Zuordnung (warmup/cooldown/…) — steuert, ob eine
    *  Mobility-Übung ins Warmup oder Cooldown darf. null = kein Tag, Fallback. */
   legacy_block_slugs: string[] | null
@@ -46,6 +58,9 @@ export type V2Exercise = {
    *  Heavy-Zweig, buildBlockPools für emphasis==='heavy'-Blöcke). Undefined/false
    *  = kein Constraint. */
   light_only?: boolean
+  /** Über dem Höchstlevel der Übung (02.12.): als Hauptübung zu leicht, im
+   *  Rahmen (Warm-up, Cooldown, Mobility-Einstieg/-Dehnung) aber erlaubt. */
+  above_max_level?: boolean
 }
 
 /** Rahmen-Übungen der Sprint-Session (Traben, Steigerungsläufe) — leben als
@@ -53,6 +68,15 @@ export type V2Exercise = {
  *  auch wenn Kategorie/Tag/Intensität formal passen (QA 09.10.: easy_jog im
  *  Gym-Warmup). */
 export const SPEED_FRAMING_SLUGS = new Set(['easy_jog', 'build_up_run'])
+/** Lauf-ABC-Drills, die 15–20 m freie Bahn brauchen: nur in der Speed-Session
+ *  (eigener Warmup-Pool in build-speed-session.ts), nie im Workout-Warmup.
+ *  Bis 27.11. standen sie als CNS-Mikro-Dosis in 523 von 551 Plänen im
+ *  Gym-Warmup — bis hin zu A-Skips vor "Oberkörper — Zug". Stationäre Drills
+ *  derselben Kategorie (wall_drill_march, banded_hip_flexor_march) bleiben
+ *  Kandidaten. High Knees und Butt Kicks gehen auf der Stelle und sind seit
+ *  02.12. wieder erlaubt — ohne sie blieb fortgeschrittenen Usern im Gym nur
+ *  Carioca. Neue Bahn-Drills hier eintragen. */
+export const RUNNING_LANE_DRILL_SLUGS = new Set(['a_skip_drill', 'b_skip_drill'])
 
 /** Kraftblock-Slugs inkl. Legacy (Review 20.10., geteilte Quelle): genutzt von
  *  fixInvalidLoads (Worker) UND derivePrescription/buildSwapPool (jemp-api,
@@ -66,6 +90,27 @@ export const STRENGTH_BLOCK_TYPES = new Set(['lower_strength', 'upper_strength',
  *  flagAmrapExercises (Worker) UND derivePrescription (jemp-api, gebundelt). */
 export const AMRAP_BLOCK_TYPES = new Set([...STRENGTH_BLOCK_TYPES, 'core'])
 
+/** Equipment, an dem sich eine Last einstellen lässt. Alles andere (Ab Wheel,
+ *  Klimmzugstange, Box, Bank …) ist Hilfsgerät: eine Übung, die NUR solches
+ *  oder gar kein Equipment hat, ist eine Körpergewichtsübung — die App fragt
+ *  dort nicht nach Gewicht. Neues Last-Equipment hier eintragen. */
+export const LOAD_EQUIPMENT_SLUGS = new Set([
+  'barbell', 'cable_machine', 'dumbbell', 'kettlebell', 'landmine', 'machines',
+  'medicine_ball', 'plate', 'resistance_band', 'sled', 'trap_bar', 'weight_belt',
+])
+
+/** Equipment mit echtem Gewicht. Loaded Mobility damit wird in der App mit
+ *  kg geloggt; ein Band lässt sich nicht in kg angeben. */
+export const WEIGHT_EQUIPMENT_SLUGS = new Set(['barbell', 'dumbbell', 'kettlebell', 'plate'])
+
+export function isWeightLoaded(equipmentSlugs: string[]): boolean {
+  return equipmentSlugs.some((s) => WEIGHT_EQUIPMENT_SLUGS.has(s))
+}
+
+export function isLoadable(equipmentSlugs: string[]): boolean {
+  return equipmentSlugs.some((s) => LOAD_EQUIPMENT_SLUGS.has(s))
+}
+
 /** Alle strength_pattern-Enum-Werte (Review 20.10.): einmalige Quelle statt
  *  handgepflegter Listen — Achtung, NICHT verwechseln mit dem Coarse-
  *  ALL_PATTERNS (squat/hinge/push/pull) in generate-plan.ts. */
@@ -77,7 +122,9 @@ export const STRENGTH_PATTERNS = ['push_vertical', 'push_horizontal', 'pull_vert
  *  gepinnt — Cross-Repo-Drift bricht dann einen Test statt still die UI. */
 export const SWAPPABLE_BLOCK_TYPES = ['warmup', 'cooldown', 'core', 'plyo', 'accessory', 'optional', 'lower_strength', 'upper_strength', 'push', 'pull', 'lower_body'] as const
 
-const ACCESSORY_REGIONS = new Set(['groin', 'hip', 'calf', 'ankle'])
+// 'forearm' (03.12.): Griffkraft ist funktionell (Kampfsport) UND Kür — darum
+// in beiden Füller-Blöcken.
+const ACCESSORY_REGIONS = new Set(['groin', 'hip', 'calf', 'ankle', 'forearm'])
 // Optional-Block (Kür): isolierte Small-Muscle-Arbeit — bewusst getrennt vom
 // funktionellen Accessory, damit Show-Muskeln nie Prophylaxe verdrängen.
 // 'shoulder' (QA 09.10.): pattern-lose Schulter-Übungen sind Isolationen
@@ -89,6 +136,9 @@ const PLYO_CATEGORIES = new Set(['jumps', 'lower_body_plyometrics'])
  *  bleibt das bisherige Verhalten (beide erlaubt). Exportiert, damit die
  *  Prebuilt-Builder (Speed/Conditioning) denselben Filter nutzen. */
 export function legacyBlockAllows(ex: V2Exercise, slug: string): boolean {
+  // Loaded Mobility gehört nur in die Mobility-Session — unabhängig vom Tag,
+  // denn ohne Tag gälte sie unten als überall erlaubt.
+  if (ex.mobility_type === 'loaded' && (slug === 'warmup' || slug === 'cooldown')) return false
   if (!ex.legacy_block_slugs || ex.legacy_block_slugs.length === 0) return true
   return ex.legacy_block_slugs.includes(slug)
 }
@@ -104,6 +154,9 @@ function coarsePattern(ex: V2Exercise): string | null {
  *  Isolations-Leck (QA 09.10.) abgedichtet. Von den Block-Typ-Cases UND den
  *  Pattern-Pools (strengthPatternPools) geteilt. */
 export function matchesStrengthPattern(ex: V2Exercise, pattern: string): boolean {
+  // Loaded Mobility gehört nur in die Mobility-Session — auch wenn sie
+  // (versehentlich) ein Kraftmuster trägt.
+  if (ex.mobility_type === 'loaded') return false
   if (ex.strength_pattern !== null) return ex.strength_pattern === pattern
   if (ex.category_slug !== 'strength') return false
   const wanted = pattern === 'knee_dominant' ? 'squat' : pattern === 'hinge' ? 'hinge'
@@ -176,6 +229,54 @@ export function pickPlanePin(pool: V2Exercise[], plane: string, offset: number):
   return nonSagittal[0] ?? null
 }
 
+/** Kandidaten für den schweren Slot eines Musters.
+ *  Verletzungs-Constraint (Task 5, Review Focus 1): light_only-Übungen raus,
+ *  BEVOR die strong-Logik inkl. <3-Fallback greift — sonst holt der Fallback
+ *  auf den vollen Pool eine light_only-Übung zurück in den Heavy-Slot.
+ *  Heavy-Slot-Filter (QA 11.10.): nur sagittal und Int ≥ 5; unter 3 solchen
+ *  Übungen bleibt der Pool, wie er ist (Datenloch).
+ *  Oberste Stufe (02.12.): davon nur die höchste Intensität, solange dort
+ *  mindestens zwei Übungen stehen — sonst rückt die nächste Stufe nach. Mit
+ *  Int ≥ 5 allein war ein Goblet Squat als 3×3–5 wählbar. */
+export function heavyCandidates(pool: V2Exercise[]): V2Exercise[] {
+  const allowed = pool.filter((e) => !e.light_only && !isOvercomingIsometric(e))
+  const intensity = (e: V2Exercise) => e.intensity_score ?? 5
+  const strong = allowed.filter((e) => e.movement_type === 'sagittal' && intensity(e) >= 5)
+  if (strong.length < 3) return allowed
+  const levels = [...new Set(strong.map(intensity))].sort((a, b) => b - a)
+  for (const level of levels) {
+    const tier = strong.filter((e) => intensity(e) >= level)
+    if (tier.length >= 2) return tier
+  }
+  return strong
+}
+
+/** Der schwere Slot hat Vorrang (02.12.): je Muster die Kandidaten aller
+ *  schweren Slots der Woche. Normale Slots an anderen Tagen bekommen sie nicht
+ *  angeboten — sonst verbraucht ein Mittwoch den Front Squat, den der schwere
+ *  Freitag braucht. `days`: je Trainingstag die geforderten Muster mit Pool. */
+export function reservedHeavySlugs(
+  days: Array<Array<{ pattern: string; emphasis: string; pool: V2Exercise[] }>>,
+): Map<string, Set<string>> {
+  const reserved = new Map<string, Set<string>>()
+  for (const day of days) {
+    for (const slot of day) {
+      if (slot.emphasis !== 'heavy') continue
+      if (!reserved.has(slot.pattern)) reserved.set(slot.pattern, new Set())
+      for (const e of heavyCandidates(slot.pool)) reserved.get(slot.pattern)!.add(e.slug)
+    }
+  }
+  return reserved
+}
+
+/** Pool eines nicht-schweren Slots ohne die reservierten Übungen. Bliebe
+ *  nichts übrig, behält der Slot den vollen Pool. */
+export function withoutReserved(pool: V2Exercise[], reserved: Set<string> | undefined): V2Exercise[] {
+  if (!reserved || reserved.size === 0) return pool
+  const rest = pool.filter((e) => !reserved.has(e.slug))
+  return rest.length > 0 ? rest : pool
+}
+
 /** Pattern-Pool fürs Prompt + Validator (QA 10.10.): schwere Patterns behalten
  *  den vollen Pool (Hauptlift-Stabilität), normale Patterns bekommen ein
  *  rotierendes 4er-Fenster — Sport-Präferenzen stehen immer vorn und fallen
@@ -191,16 +292,7 @@ export function patternSlugWindow(
   // normal-Slots, nicht in den Schwerpunkt (rotational_cable_row 4×3-5 und
   // single_leg_glute_bridge neben 120-kg-RDL waren die Live-Befunde).
   // Unter 3 starken sagittalen Optionen bleibt der volle Pool (Datenloch).
-  if (emphasis === 'heavy') {
-    // Verletzungs-Constraint (Task 5, Review Focus 1): light_only-Übungen
-    // raus, BEVOR die strong-Logik inkl. <3-Fallback greift — sonst holt der
-    // Fallback auf den vollen Pool eine light_only-Übung zurück in den
-    // Heavy-Slot (genau der Fall, den der Fallback für Datenlöcher erlaubt,
-    // aber hier ein Sicherheits-Constraint wäre).
-    pool = pool.filter((e) => !e.light_only)
-    const strong = pool.filter((e) => e.movement_type === 'sagittal' && (e.intensity_score ?? 5) >= 5)
-    if (strong.length >= 3) pool = strong
-  }
+  if (emphasis === 'heavy') pool = heavyCandidates(pool)
   let pinned = pool.filter((e) => e.preferred).map((e) => e.slug).sort()
   // Gewichtetes Normal-Fenster (QA 19.10., Basketball-Befund): Score =
   // Intensität + Umgebungs-Exklusiv-Bonus, Rotation nur noch als Tiebreaker
@@ -243,17 +335,32 @@ export function strengthPatternPools(
   exercises: V2Exercise[],
   patterns: Array<{ pattern: string }>,
 ): Map<string, V2Exercise[]> {
-  return new Map(patterns.map((p) => [p.pattern, exercises.filter((e) => matchesStrengthPattern(e, p.pattern))]))
+  return new Map(patterns.map((p) => [p.pattern,
+    exercises.filter((e) => matchesStrengthPattern(e, p.pattern) && !isOvercomingIsometric(e))]))
 }
 
-/** CNS-Mikro-Dosis-Kandidaten (Dosierungs-Härtung 11.10.): Lauf-ABC-Drills
- *  (Kategorie 'sprints' ohne sprint_type, bis Int 4 — A-Skips/High Knees SIND
- *  Int 4, der alte ≤3-Deckel ließ den Drill-Pool verhungern) und explosive
- *  leichte Plyo. NICHT-explosive leichte Plyo (Leg Swings) ist Prep, kein
- *  CNS-Reiz. Rahmen-Übungen (Traben etc.) bleiben draußen. */
+/** Überwindende Isometrie (maximaler Zug/Druck gegen festen Widerstand, z. B.
+ *  Isometric Mid-Thigh Pull). Sie füllt nie einen Muster-Slot und ist nie die
+ *  schwere Übung: im Kraftblock ist sie die Ergänzung an Position 1, dosiert
+ *  über den Slot isometric_overcoming (03.12.). */
+export function isOvercomingIsometric(ex: Pick<V2Exercise, 'isometric_type'>): boolean {
+  return ex.isometric_type === 'overcoming'
+}
+
+/** Körperhälfte einer überwindenden Isometrie — für „höchstens eine je
+ *  Körperhälfte pro Woche". */
+export function strengthHalf(ex: V2Exercise): 'lower' | 'upper' {
+  return matchesStrengthPattern(ex, 'hinge') || matchesStrengthPattern(ex, 'knee_dominant') ? 'lower' : 'upper'
+}
+
+/** CNS-Mikro-Dosis-Kandidaten fürs Workout-Warmup (Dosierungs-Härtung 11.10.):
+ *  stationäre Sprint-Technik-Drills (Kategorie 'sprints' ohne sprint_type, bis
+ *  Int 4), explosive leichte Plyo und warmup-getaggte COD-Drills.
+ *  NICHT-explosive leichte Plyo (Leg Swings) ist Prep, kein CNS-Reiz.
+ *  Rahmen-Übungen (Traben) und Bahn-Drills (A-Skips & Co.) bleiben draußen. */
 export function isCnsMicroDoseExercise(ex: V2Exercise): boolean {
   if (ex.sprint_type !== null || (ex.intensity_score ?? 10) > 4) return false
-  if (ex.category_slug === 'sprints') return !SPEED_FRAMING_SLUGS.has(ex.slug)
+  if (ex.category_slug === 'sprints') return !SPEED_FRAMING_SLUGS.has(ex.slug) && !RUNNING_LANE_DRILL_SLUGS.has(ex.slug)
   // COD-Drills (Carioca & Co.) nur mit EXPLIZITEM Warmup-Tag (QA 15.10.) —
   // legacyBlockAllows würde ungetaggte Drills durchwinken, hier trägt der
   // Tag bewusst die Semantik.
@@ -261,7 +368,16 @@ export function isCnsMicroDoseExercise(ex: V2Exercise): boolean {
   return PLYO_CATEGORIES.has(ex.category_slug) && ex.is_explosive
 }
 
+/** Aktivierung (CNS-Mikro-Dosis) im Warm-up nur an Tagen, an denen sie etwas
+ *  vorbereitet: Sprünge/Würfe oder Unterkörper-Kraft. Am reinen
+ *  Oberkörper-Tag entfällt die Pflicht. */
+export function needsCnsMicroDose(blocks: Array<{ block_type: string }>): boolean {
+  return blocks.some((b) => b.block_type === 'plyo' || b.block_type === 'lower_strength' || b.block_type === 'lower_body')
+}
+
 export function exerciseMatchesBlock(ex: V2Exercise, blockDef: PlannedWorkoutBlock): boolean {
+  // Zu leicht für den Hauptblock, im Rahmen aber richtig.
+  if (ex.above_max_level && blockDef.block_type !== 'warmup' && blockDef.block_type !== 'cooldown') return false
   switch (blockDef.block_type) {
     case 'push':
     case 'pull':
@@ -286,6 +402,10 @@ export function exerciseMatchesBlock(ex: V2Exercise, blockDef: PlannedWorkoutBlo
       // Intensitäts-Floor (QA 10.10.): Leg Swings & Co. sind als Plyo kategorisiert,
       // aber Prep-Übungen — im Plyo-Block wirkungslos, seit dem Fenster sichtbar.
       if ((ex.intensity_score ?? 5) < 3) return false
+      // Ohne plyo_slot ist die Übung kein Sprung/Wurf (band_pull_apart,
+      // reverse_lunge_knee_drive …) und hat im Plyo-Block keine Dosierung.
+      // undefined = Caller lädt das Feld nicht → bisheriges Verhalten.
+      if (ex.plyo_slot === null) return false
       if (blockDef.variant === 'upper') return ex.category_slug === 'upper_body_plyometrics'
       if (blockDef.variant === 'lower') return PLYO_CATEGORIES.has(ex.category_slug)
       return PLYO_CATEGORIES.has(ex.category_slug) || ex.category_slug === 'upper_body_plyometrics'

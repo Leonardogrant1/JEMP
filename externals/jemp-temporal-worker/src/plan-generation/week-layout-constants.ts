@@ -37,9 +37,16 @@ export function blockMinutes(b: { block_type: WorkoutBlockType; patterns?: Array
   if ((b.block_type === 'upper_strength' || b.block_type === 'lower_strength') && b.patterns?.length === 1) {
     return b.block_type === 'upper_strength' ? 6 : BLOCK_MINUTES.lower_strength
   }
+  // Führender Unterkörper-Block mit zweitem Muster (03.12.): schwere Übung
+  // plus eine normale — ehrlich gerechnet, sonst läuft die Session über.
+  if (b.block_type === 'lower_strength' && (b.patterns?.length ?? 0) >= 2) return LOWER_STRENGTH_TWO_PATTERN_MINUTES
   return BLOCK_MINUTES[b.block_type]
 }
 export const MAINTENANCE_DOSE_FACTOR = 0.7
+export const LOWER_STRENGTH_TWO_PATTERN_MINUTES = 16
+/** Ab dieser Session-Dauer darf ein Kraftblock neben seinen Mustern eine
+ *  leichte Ergänzung tragen (03.12.). */
+export const LIGHT_ADDITION_MIN_MINUTES = 75
 
 /** Minuten-Schätzung einer Session aus ihren Blöcken. Lebt bei den Konstanten,
  *  damit auch composition.ts sie nutzen kann (week-layout importiert composition —
