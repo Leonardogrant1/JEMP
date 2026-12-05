@@ -3,6 +3,10 @@
 -- Ergänzung nach Conventional Deadlift, auch nicht leicht dosiert).
 -- Nullable: Übungen ohne Familie gelten als eigenständig. Die Erkennung über
 -- den Namen (Equipment-/Griff-/Haltungs-Varianten) bleibt zusätzlich bestehen.
+-- Sperre höchstens 5 s abwarten, damit eine hängende Transaktion den Verkehr
+-- auf der Tabelle nicht aufstaut (ohne begin: Sitzungsebene statt set local).
+set lock_timeout = '5s';
+
 alter table public.exercises add column if not exists family text;
 
 comment on column public.exercises.family is

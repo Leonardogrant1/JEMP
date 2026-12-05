@@ -2,6 +2,7 @@
 -- LLM, sondern aus (a) dem letzten geloggten Gewicht, (b) dem 1RM aus dem
 -- Assessment, (c) gar nicht — dann zeigt die App nur einen Hinweis.
 begin;
+set local lock_timeout = '5s';
 
 -- (b) Zuordnung Übung → 1RM-Metrik. Bewusst nur die fünf Übungen, für die es
 -- ein Assessment gibt; verwandte Übungen werden nicht abgeleitet.
