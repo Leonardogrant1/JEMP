@@ -357,14 +357,14 @@ isOneToOne: false
                   ]
                 },"exercises": {
                   Row: {
-                    "body_region": Database["public"]['Enums']["body_region"] | null,"category_id": string | null,"core_type": Database["public"]['Enums']["core_type"] | null,"covered_patterns": (Database["public"]['Enums']["strength_pattern"])[] | null,"created_at": string | null,"description": string | null,"description_i18n": Json | null,"dominant_region": Database["public"]['Enums']["body_region"] | null,"exercise_type": string | null,"id": string,"image_group": Database["public"]['Enums']["exercise_image_group"] | null,"intensity_score": number | null,"is_explosive": boolean,"is_sport_specific": boolean,"laterality": Database["public"]['Enums']["laterality"],"max_level": number,"measurement_type": string,"min_level": number,"movement_pattern": Database["public"]['Enums']["movement_pattern"] | null,"movement_type": Database["public"]['Enums']["movement_type"],"name": string,"plyo_type": Database["public"]['Enums']["plyo_type"] | null,"slug": string,"sprint_type": Database["public"]['Enums']["sprint_type"] | null,"strength_pattern": Database["public"]['Enums']["strength_pattern"] | null,"thumbnail_storage_path": string | null,"updated_at": string | null,"video_storage_path": string | null,"youtube_url": string | null
+                    "body_region": Database["public"]['Enums']["body_region"] | null,"category_id": string | null,"core_type": Database["public"]['Enums']["core_type"] | null,"covered_patterns": (Database["public"]['Enums']["strength_pattern"])[] | null,"created_at": string | null,"description": string | null,"description_i18n": Json | null,"dominant_region": Database["public"]['Enums']["body_region"] | null,"exercise_type": string | null,"id": string,"image_group": Database["public"]['Enums']["exercise_image_group"] | null,"intensity_score": number | null,"is_explosive": boolean,"is_sport_specific": boolean,"laterality": Database["public"]['Enums']["laterality"],"max_level": number,"measurement_type": string,"min_level": number,"mobility_type": string | null,"movement_pattern": Database["public"]['Enums']["movement_pattern"] | null,"movement_type": Database["public"]['Enums']["movement_type"],"name": string,"plyo_type": Database["public"]['Enums']["plyo_type"] | null,"slug": string,"sprint_type": Database["public"]['Enums']["sprint_type"] | null,"strength_pattern": Database["public"]['Enums']["strength_pattern"] | null,"thumbnail_storage_path": string | null,"updated_at": string | null,"video_storage_path": string | null,"youtube_url": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "body_region"?: Database["public"]['Enums']["body_region"] | null,"category_id"?: string | null,"core_type"?: Database["public"]['Enums']["core_type"] | null,"covered_patterns"?: (Database["public"]['Enums']["strength_pattern"])[] | null,"created_at"?: string | null,"description"?: string | null,"description_i18n"?: Json | null,"dominant_region"?: Database["public"]['Enums']["body_region"] | null,"exercise_type"?: string | null,"id"?: string,"image_group"?: Database["public"]['Enums']["exercise_image_group"] | null,"intensity_score"?: number | null,"is_explosive"?: boolean,"is_sport_specific"?: boolean,"laterality"?: Database["public"]['Enums']["laterality"],"max_level": number,"measurement_type"?: string,"min_level": number,"movement_pattern"?: Database["public"]['Enums']["movement_pattern"] | null,"movement_type"?: Database["public"]['Enums']["movement_type"],"name": string,"plyo_type"?: Database["public"]['Enums']["plyo_type"] | null,"slug": string,"sprint_type"?: Database["public"]['Enums']["sprint_type"] | null,"strength_pattern"?: Database["public"]['Enums']["strength_pattern"] | null,"thumbnail_storage_path"?: string | null,"updated_at"?: string | null,"video_storage_path"?: string | null,"youtube_url"?: string | null
+                    "body_region"?: Database["public"]['Enums']["body_region"] | null,"category_id"?: string | null,"core_type"?: Database["public"]['Enums']["core_type"] | null,"covered_patterns"?: (Database["public"]['Enums']["strength_pattern"])[] | null,"created_at"?: string | null,"description"?: string | null,"description_i18n"?: Json | null,"dominant_region"?: Database["public"]['Enums']["body_region"] | null,"exercise_type"?: string | null,"id"?: string,"image_group"?: Database["public"]['Enums']["exercise_image_group"] | null,"intensity_score"?: number | null,"is_explosive"?: boolean,"is_sport_specific"?: boolean,"laterality"?: Database["public"]['Enums']["laterality"],"max_level": number,"measurement_type"?: string,"min_level": number,"mobility_type"?: string | null,"movement_pattern"?: Database["public"]['Enums']["movement_pattern"] | null,"movement_type"?: Database["public"]['Enums']["movement_type"],"name": string,"plyo_type"?: Database["public"]['Enums']["plyo_type"] | null,"slug": string,"sprint_type"?: Database["public"]['Enums']["sprint_type"] | null,"strength_pattern"?: Database["public"]['Enums']["strength_pattern"] | null,"thumbnail_storage_path"?: string | null,"updated_at"?: string | null,"video_storage_path"?: string | null,"youtube_url"?: string | null
                   }
                   Update: {
-                    "body_region"?: Database["public"]['Enums']["body_region"] | null,"category_id"?: string | null,"core_type"?: Database["public"]['Enums']["core_type"] | null,"covered_patterns"?: (Database["public"]['Enums']["strength_pattern"])[] | null,"created_at"?: string | null,"description"?: string | null,"description_i18n"?: Json | null,"dominant_region"?: Database["public"]['Enums']["body_region"] | null,"exercise_type"?: string | null,"id"?: string,"image_group"?: Database["public"]['Enums']["exercise_image_group"] | null,"intensity_score"?: number | null,"is_explosive"?: boolean,"is_sport_specific"?: boolean,"laterality"?: Database["public"]['Enums']["laterality"],"max_level"?: number,"measurement_type"?: string,"min_level"?: number,"movement_pattern"?: Database["public"]['Enums']["movement_pattern"] | null,"movement_type"?: Database["public"]['Enums']["movement_type"],"name"?: string,"plyo_type"?: Database["public"]['Enums']["plyo_type"] | null,"slug"?: string,"sprint_type"?: Database["public"]['Enums']["sprint_type"] | null,"strength_pattern"?: Database["public"]['Enums']["strength_pattern"] | null,"thumbnail_storage_path"?: string | null,"updated_at"?: string | null,"video_storage_path"?: string | null,"youtube_url"?: string | null
+                    "body_region"?: Database["public"]['Enums']["body_region"] | null,"category_id"?: string | null,"core_type"?: Database["public"]['Enums']["core_type"] | null,"covered_patterns"?: (Database["public"]['Enums']["strength_pattern"])[] | null,"created_at"?: string | null,"description"?: string | null,"description_i18n"?: Json | null,"dominant_region"?: Database["public"]['Enums']["body_region"] | null,"exercise_type"?: string | null,"id"?: string,"image_group"?: Database["public"]['Enums']["exercise_image_group"] | null,"intensity_score"?: number | null,"is_explosive"?: boolean,"is_sport_specific"?: boolean,"laterality"?: Database["public"]['Enums']["laterality"],"max_level"?: number,"measurement_type"?: string,"min_level"?: number,"mobility_type"?: string | null,"movement_pattern"?: Database["public"]['Enums']["movement_pattern"] | null,"movement_type"?: Database["public"]['Enums']["movement_type"],"name"?: string,"plyo_type"?: Database["public"]['Enums']["plyo_type"] | null,"slug"?: string,"sprint_type"?: Database["public"]['Enums']["sprint_type"] | null,"strength_pattern"?: Database["public"]['Enums']["strength_pattern"] | null,"thumbnail_storage_path"?: string | null,"updated_at"?: string | null,"video_storage_path"?: string | null,"youtube_url"?: string | null
                   }
                   Relationships: [
                     {
@@ -590,6 +590,38 @@ isOneToOne: false
                   }
                   Relationships: [
                     
+                  ]
+                },"user_exercise_records": {
+                  Row: {
+                    "achieved_at": string,"created_at": string,"exercise_id": string,"id": string,"is_baseline": boolean,"is_suspect": boolean,"kind": string,"load_value": number | null,"previous_value": number | null,"reps": number | null,"user_id": string,"value": number,"workout_session_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "achieved_at": string,"created_at"?: string,"exercise_id": string,"id"?: string,"is_baseline"?: boolean,"is_suspect"?: boolean,"kind": string,"load_value"?: number | null,"previous_value"?: number | null,"reps"?: number | null,"user_id": string,"value": number,"workout_session_id": string
+                  }
+                  Update: {
+                    "achieved_at"?: string,"created_at"?: string,"exercise_id"?: string,"id"?: string,"is_baseline"?: boolean,"is_suspect"?: boolean,"kind"?: string,"load_value"?: number | null,"previous_value"?: number | null,"reps"?: number | null,"user_id"?: string,"value"?: number,"workout_session_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "user_exercise_records_exercise_id_fkey"
+      columns: ["exercise_id"]
+isOneToOne: false
+      referencedRelation: "exercises"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "user_exercise_records_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "user_profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "user_exercise_records_workout_session_id_fkey"
+      columns: ["workout_session_id"]
+isOneToOne: false
+      referencedRelation: "workout_sessions"
+      referencedColumns: ["id"]
+    }
                   ]
                 },"user_achievements": {
                   Row: {
@@ -989,14 +1021,14 @@ isOneToOne: false
                   ]
                 },"workout_plans": {
                   Row: {
-                    "created_at": string | null,"description": string | null,"duration_weeks": number,"end_date": string,"id": string,"injury_adjusted": boolean,"injury_conflicts": Json | null,"name": string,"start_date": string,"status": Database["public"]['Enums']["plan_status"],"updated_at": string | null,"user_id": string | null
+                    "created_at": string | null,"description": string | null,"duration_weeks": number,"end_date": string,"hypertrophy_focus": boolean,"id": string,"injury_adjusted": boolean,"injury_conflicts": Json | null,"name": string,"start_date": string,"status": Database["public"]['Enums']["plan_status"],"updated_at": string | null,"user_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string | null,"description"?: string | null,"duration_weeks": number,"end_date": string,"id"?: string,"injury_adjusted"?: boolean,"injury_conflicts"?: Json | null,"name": string,"start_date": string,"status": Database["public"]['Enums']["plan_status"],"updated_at"?: string | null,"user_id"?: string | null
+                    "created_at"?: string | null,"description"?: string | null,"duration_weeks": number,"end_date": string,"hypertrophy_focus"?: boolean,"id"?: string,"injury_adjusted"?: boolean,"injury_conflicts"?: Json | null,"name": string,"start_date": string,"status": Database["public"]['Enums']["plan_status"],"updated_at"?: string | null,"user_id"?: string | null
                   }
                   Update: {
-                    "created_at"?: string | null,"description"?: string | null,"duration_weeks"?: number,"end_date"?: string,"id"?: string,"injury_adjusted"?: boolean,"injury_conflicts"?: Json | null,"name"?: string,"start_date"?: string,"status"?: Database["public"]['Enums']["plan_status"],"updated_at"?: string | null,"user_id"?: string | null
+                    "created_at"?: string | null,"description"?: string | null,"duration_weeks"?: number,"end_date"?: string,"hypertrophy_focus"?: boolean,"id"?: string,"injury_adjusted"?: boolean,"injury_conflicts"?: Json | null,"name"?: string,"start_date"?: string,"status"?: Database["public"]['Enums']["plan_status"],"updated_at"?: string | null,"user_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -1009,14 +1041,14 @@ isOneToOne: false
                   ]
                 },"workout_session_block_exercises": {
                   Row: {
-                    "assigned_pattern": string | null,"created_at": string,"exercise_id": string,"id": string,"is_amrap": boolean,"order_index": number,"pattern_emphasis": string | null,"recommended_load_value": number | null,"swapped_from_exercise_id": string | null,"target_distance_meters": number | null,"target_duration_seconds": number | null,"target_load_type": Database["public"]['Enums']["load_type"] | null,"target_load_value": number | null,"target_reps_max": number | null,"target_reps_min": number | null,"target_rest_seconds": number | null,"target_rounds": number | null,"target_sets": number | null,"updated_at": string,"workout_plan_session_block_exercise_id": string | null,"workout_plan_session_block_id": string | null,"workout_session_block_id": string
+                    "assigned_pattern": string | null,"created_at": string,"exercise_id": string,"id": string,"is_amrap": boolean,"order_index": number,"pattern_emphasis": string | null,"recommended_load_value": number | null,"resolved_load": Json | null,"swapped_from_exercise_id": string | null,"target_distance_meters": number | null,"target_duration_seconds": number | null,"target_load_type": Database["public"]['Enums']["load_type"] | null,"target_load_value": number | null,"target_reps_max": number | null,"target_reps_min": number | null,"target_rest_seconds": number | null,"target_rounds": number | null,"target_sets": number | null,"updated_at": string,"workout_plan_session_block_exercise_id": string | null,"workout_plan_session_block_id": string | null,"workout_session_block_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "assigned_pattern"?: string | null,"created_at"?: string,"exercise_id": string,"id"?: string,"is_amrap"?: boolean,"order_index": number,"pattern_emphasis"?: string | null,"recommended_load_value"?: number | null,"swapped_from_exercise_id"?: string | null,"target_distance_meters"?: number | null,"target_duration_seconds"?: number | null,"target_load_type"?: Database["public"]['Enums']["load_type"] | null,"target_load_value"?: number | null,"target_reps_max"?: number | null,"target_reps_min"?: number | null,"target_rest_seconds"?: number | null,"target_rounds"?: number | null,"target_sets"?: number | null,"updated_at"?: string,"workout_plan_session_block_exercise_id"?: string | null,"workout_plan_session_block_id"?: string | null,"workout_session_block_id": string
+                    "assigned_pattern"?: string | null,"created_at"?: string,"exercise_id": string,"id"?: string,"is_amrap"?: boolean,"order_index": number,"pattern_emphasis"?: string | null,"recommended_load_value"?: number | null,"resolved_load"?: Json | null,"swapped_from_exercise_id"?: string | null,"target_distance_meters"?: number | null,"target_duration_seconds"?: number | null,"target_load_type"?: Database["public"]['Enums']["load_type"] | null,"target_load_value"?: number | null,"target_reps_max"?: number | null,"target_reps_min"?: number | null,"target_rest_seconds"?: number | null,"target_rounds"?: number | null,"target_sets"?: number | null,"updated_at"?: string,"workout_plan_session_block_exercise_id"?: string | null,"workout_plan_session_block_id"?: string | null,"workout_session_block_id": string
                   }
                   Update: {
-                    "assigned_pattern"?: string | null,"created_at"?: string,"exercise_id"?: string,"id"?: string,"is_amrap"?: boolean,"order_index"?: number,"pattern_emphasis"?: string | null,"recommended_load_value"?: number | null,"swapped_from_exercise_id"?: string | null,"target_distance_meters"?: number | null,"target_duration_seconds"?: number | null,"target_load_type"?: Database["public"]['Enums']["load_type"] | null,"target_load_value"?: number | null,"target_reps_max"?: number | null,"target_reps_min"?: number | null,"target_rest_seconds"?: number | null,"target_rounds"?: number | null,"target_sets"?: number | null,"updated_at"?: string,"workout_plan_session_block_exercise_id"?: string | null,"workout_plan_session_block_id"?: string | null,"workout_session_block_id"?: string
+                    "assigned_pattern"?: string | null,"created_at"?: string,"exercise_id"?: string,"id"?: string,"is_amrap"?: boolean,"order_index"?: number,"pattern_emphasis"?: string | null,"recommended_load_value"?: number | null,"resolved_load"?: Json | null,"swapped_from_exercise_id"?: string | null,"target_distance_meters"?: number | null,"target_duration_seconds"?: number | null,"target_load_type"?: Database["public"]['Enums']["load_type"] | null,"target_load_value"?: number | null,"target_reps_max"?: number | null,"target_reps_min"?: number | null,"target_rest_seconds"?: number | null,"target_rounds"?: number | null,"target_sets"?: number | null,"updated_at"?: string,"workout_plan_session_block_exercise_id"?: string | null,"workout_plan_session_block_id"?: string | null,"workout_session_block_id"?: string
                   }
                   Relationships: [
                     {
@@ -1123,14 +1155,14 @@ isOneToOne: false
                   ]
                 },"workout_sessions": {
                   Row: {
-                    "completed_at": string | null,"created_at": string | null,"current_exercise_index": number,"current_set_number": number,"description": string | null,"environment_id": string,"estimated_duration_minutes": number | null,"id": string,"name": string,"original_scheduled_at": string | null,"pause_between_sets": number,"rest_adjust_seconds": number | null,"scheduled_at": string | null,"session_type": Database["public"]['Enums']["session_type"] | null,"started_at": string | null,"status": Database["public"]['Enums']["session_status"],"updated_at": string | null,"user_id": string | null,"workout_plan_id": string | null,"workout_plan_session_id": string | null
+                    "completed_at": string | null,"created_at": string | null,"current_exercise_index": number,"current_set_number": number,"description": string | null,"environment_id": string,"estimated_duration_minutes": number | null,"id": string,"name": string,"original_scheduled_at": string | null,"pause_between_sets": number,"paused_seconds": number,"rest_adjust_seconds": number | null,"scheduled_at": string | null,"session_type": Database["public"]['Enums']["session_type"] | null,"started_at": string | null,"status": Database["public"]['Enums']["session_status"],"updated_at": string | null,"user_id": string | null,"workout_plan_id": string | null,"workout_plan_session_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "completed_at"?: string | null,"created_at"?: string | null,"current_exercise_index"?: number,"current_set_number"?: number,"description"?: string | null,"environment_id": string,"estimated_duration_minutes"?: number | null,"id"?: string,"name": string,"original_scheduled_at"?: string | null,"pause_between_sets"?: number,"rest_adjust_seconds"?: number | null,"scheduled_at"?: string | null,"session_type"?: Database["public"]['Enums']["session_type"] | null,"started_at"?: string | null,"status"?: Database["public"]['Enums']["session_status"],"updated_at"?: string | null,"user_id"?: string | null,"workout_plan_id"?: string | null,"workout_plan_session_id"?: string | null
+                    "completed_at"?: string | null,"created_at"?: string | null,"current_exercise_index"?: number,"current_set_number"?: number,"description"?: string | null,"environment_id": string,"estimated_duration_minutes"?: number | null,"id"?: string,"name": string,"original_scheduled_at"?: string | null,"pause_between_sets"?: number,"paused_seconds"?: number,"rest_adjust_seconds"?: number | null,"scheduled_at"?: string | null,"session_type"?: Database["public"]['Enums']["session_type"] | null,"started_at"?: string | null,"status"?: Database["public"]['Enums']["session_status"],"updated_at"?: string | null,"user_id"?: string | null,"workout_plan_id"?: string | null,"workout_plan_session_id"?: string | null
                   }
                   Update: {
-                    "completed_at"?: string | null,"created_at"?: string | null,"current_exercise_index"?: number,"current_set_number"?: number,"description"?: string | null,"environment_id"?: string,"estimated_duration_minutes"?: number | null,"id"?: string,"name"?: string,"original_scheduled_at"?: string | null,"pause_between_sets"?: number,"rest_adjust_seconds"?: number | null,"scheduled_at"?: string | null,"session_type"?: Database["public"]['Enums']["session_type"] | null,"started_at"?: string | null,"status"?: Database["public"]['Enums']["session_status"],"updated_at"?: string | null,"user_id"?: string | null,"workout_plan_id"?: string | null,"workout_plan_session_id"?: string | null
+                    "completed_at"?: string | null,"created_at"?: string | null,"current_exercise_index"?: number,"current_set_number"?: number,"description"?: string | null,"environment_id"?: string,"estimated_duration_minutes"?: number | null,"id"?: string,"name"?: string,"original_scheduled_at"?: string | null,"pause_between_sets"?: number,"paused_seconds"?: number,"rest_adjust_seconds"?: number | null,"scheduled_at"?: string | null,"session_type"?: Database["public"]['Enums']["session_type"] | null,"started_at"?: string | null,"status"?: Database["public"]['Enums']["session_status"],"updated_at"?: string | null,"user_id"?: string | null,"workout_plan_id"?: string | null,"workout_plan_session_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -1165,6 +1197,12 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
+            "fn_dismiss_exercise_record":
+{ Args: { "p_record_id": string }; Returns: undefined
+                           },
+            "fn_estimate_one_rep_max":
+{ Args: { "p_reps": number,"p_weight_kg": number }; Returns: number
+                           },
             "fn_assert_creator_role":
 { Args: Record<PropertyKey, never>; Returns: undefined
                            },

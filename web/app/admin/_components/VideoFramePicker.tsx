@@ -1,13 +1,24 @@
 'use client'
 
-import { useCallback, useRef, useState } from 'react'
-import Cropper, { Area } from 'react-easy-crop'
-import { frameCropDrawParams } from '@/lib/crop-frame'
+import { useRef, useState, type PointerEvent } from 'react'
+import {
+  frameCropDrawParams, initialSquare, moveSquare, resizeSquare, type Corner, type SquareCrop,
+} from '@/lib/crop-frame'
+
+// Griffe sitzen innen in den Ecken: liegt der Rahmen am Bildrand, würde ein
+// außen sitzender Griff abgeschnitten.
+const CORNERS: Array<{ corner: Corner; className: string }> = [
+  { corner: 'nw', className: 'left-0 top-0 cursor-nwse-resize' },
+  { corner: 'ne', className: 'right-0 top-0 cursor-nesw-resize' },
+  { corner: 'sw', className: 'left-0 bottom-0 cursor-nesw-resize' },
+  { corner: 'se', className: 'right-0 bottom-0 cursor-nwse-resize' },
+]
 
 // Frame aus dem Übungsvideo als Thumbnail: scrubben → Frame einfrieren →
-// 1:1 croppen (Profilbild-Pattern) → 1024er JPEG in die bestehende
-// selectThumbnail-Pipeline. Zwei Schritte, weil der Cropper auf einem
-// eingefrorenen Standbild arbeitet — so bleibt die Auswahl beim Zoomen stabil.
+// quadratischen Ausschnitt wählen → 1024er JPEG in die bestehende
+// selectThumbnail-Pipeline. Zwei Schritte, weil die Auswahl auf einem
+// eingefrorenen Standbild arbeitet. Das Bild bleibt ganz sichtbar; der Rahmen
+// wird darauf verschoben und an den Ecken skaliert (lib/crop-frame).
 export function VideoFramePicker({
   videoUrl,
   onSelect,
@@ -22,10 +33,12 @@ export function VideoFramePicker({
   const [time, setTime] = useState(0)
   const [frameSrc, setFrameSrc] = useState<string | null>(null)
   const [frameSize, setFrameSize] = useState<{ w: number; h: number } | null>(null)
-  const [crop, setCrop] = useState({ x: 0, y: 0 })
-  const [zoom, setZoom] = useState(1)
-  const [croppedArea, setCroppedArea] = useState<Area | null>(null)
+  const [square, setSquare] = useState<SquareCrop | null>(null)
   const [error, setError] = useState('')
+  const stageRef = useRef<HTMLDivElement>(null)
+  // Laufender Zug: Startpunkt und Startauswahl — jede Bewegung rechnet von
+  // dort, nicht vom letzten Zwischenstand (kein Aufsummieren von Rundungen).
+  const dragRef = useRef<{ mode: 'move' | Corner; startX: number; startY: number; start: SquareCrop } | null>(null)
 
   const seek = (t: number) => {
     setTime(t)
@@ -41,6 +54,7 @@ export function VideoFramePicker({
       canvas.height = video.videoHeight
       canvas.getContext('2d')!.drawImage(video, 0, 0)
       setFrameSize({ w: video.videoWidth, h: video.videoHeight })
+      setSquare(initialSquare(video.videoWidth, video.videoHeight))
       setFrameSrc(canvas.toDataURL('image/jpeg', 0.95))
       setError('')
     } catch {
@@ -49,15 +63,35 @@ export function VideoFramePicker({
     }
   }
 
-  const onCropComplete = useCallback((_: Area, areaPixels: Area) => {
-    setCroppedArea(areaPixels)
-  }, [])
+  const startDrag = (e: PointerEvent<HTMLDivElement>, mode: 'move' | Corner) => {
+    if (!square) return
+    e.preventDefault()
+    e.stopPropagation()
+    e.currentTarget.setPointerCapture(e.pointerId)
+    dragRef.current = { mode, startX: e.clientX, startY: e.clientY, start: square }
+  }
+
+  const onDrag = (e: PointerEvent<HTMLDivElement>) => {
+    const drag = dragRef.current
+    const stage = stageRef.current
+    if (!drag || !stage || !frameSize) return
+    // Bildschirm- → Frame-Pixel: das Standbild ist verkleinert dargestellt.
+    const scale = frameSize.w / stage.getBoundingClientRect().width
+    const dx = (e.clientX - drag.startX) * scale
+    const dy = (e.clientY - drag.startY) * scale
+    setSquare(drag.mode === 'move'
+      ? moveSquare(drag.start, dx, dy, frameSize.w, frameSize.h)
+      : resizeSquare(drag.start, drag.mode, dx, dy, frameSize.w, frameSize.h))
+  }
+
+  const endDrag = () => { dragRef.current = null }
 
   const confirm = () => {
-    if (!frameSrc || !frameSize || !croppedArea) return
+    if (!frameSrc || !frameSize || !square) return
     const img = new Image()
     img.onload = () => {
-      const { sx, sy, sWidth, sHeight, dSize } = frameCropDrawParams(croppedArea, frameSize.w, frameSize.h)
+      const { sx, sy, sWidth, sHeight, dSize } = frameCropDrawParams(
+        { x: square.x, y: square.y, width: square.size, height: square.size }, frameSize.w, frameSize.h)
       const canvas = document.createElement('canvas')
       canvas.width = dSize
       canvas.height = dSize
@@ -123,29 +157,41 @@ export function VideoFramePicker({
           </div>
         ) : (
           <div className="space-y-3">
-            <div className="relative w-full aspect-video rounded overflow-hidden border border-gray-700 bg-black">
-              <Cropper
-                image={frameSrc}
-                crop={crop}
-                zoom={zoom}
-                aspect={1}
-                onCropChange={setCrop}
-                onZoomChange={setZoom}
-                onCropComplete={onCropComplete}
-              />
+            <div className="flex justify-center rounded border border-gray-700 bg-black">
+              <div ref={stageRef} className="relative overflow-hidden select-none touch-none">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={frameSrc} alt="" draggable={false} className="block max-h-[60vh] w-auto max-w-full" />
+                {square && frameSize && (
+                  <div
+                    onPointerDown={e => startDrag(e, 'move')}
+                    onPointerMove={onDrag}
+                    onPointerUp={endDrag}
+                    onPointerCancel={endDrag}
+                    className="absolute cursor-move border-2 border-white shadow-[0_0_0_9999px_rgba(0,0,0,0.6)]"
+                    style={{
+                      left: `${(square.x / frameSize.w) * 100}%`,
+                      top: `${(square.y / frameSize.h) * 100}%`,
+                      width: `${(square.size / frameSize.w) * 100}%`,
+                      height: `${(square.size / frameSize.h) * 100}%`,
+                    }}
+                  >
+                    {CORNERS.map(({ corner, className }) => (
+                      <div
+                        key={corner}
+                        onPointerDown={e => startDrag(e, corner)}
+                        onPointerMove={onDrag}
+                        onPointerUp={endDrag}
+                        onPointerCancel={endDrag}
+                        className={`absolute h-4 w-4 rounded-full border border-gray-900 bg-white ${className}`}
+                      />
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
-            <div className="flex items-center gap-2">
-              <span className="text-xs text-gray-500">Zoom</span>
-              <input
-                type="range"
-                min={1}
-                max={4}
-                step={0.05}
-                value={zoom}
-                onChange={e => setZoom(Number(e.target.value))}
-                className="flex-1"
-              />
-            </div>
+            <p className="text-xs text-gray-500">
+              Rahmen ziehen zum Verschieben, an den Ecken ziehen zum Verkleinern oder Vergrößern.
+            </p>
             <div className="flex gap-2">
               <button
                 onClick={confirm}

@@ -8,7 +8,11 @@ import { createClient } from '@supabase/supabase-js'
 import OpenAI from 'openai'
 import { extractInjuryConstraints } from './extract'
 
-const EXTRACTION_TIMEOUT_MS = 12_000
+// 12s schnitten mitten durch den Latenz-Tail des Modell-Calls (p90 10,4s bei
+// 107 Erfolgen) und killten 24% der Extraktionen. Muss UNTER dem
+// Client-Timeout (lib/injury-constraints.ts) bleiben, damit der User den
+// sauberen 502 samt Fallback sieht statt eines nackten fetch-Abbruchs.
+const EXTRACTION_TIMEOUT_MS = 25_000
 
 // must()-Muster (kopiert aus swap-route/index.ts:24-27): ungeprüfte Supabase-
 // Fehler dürfen nie wie "keine Tags" aussehen (fail-closed, wirft statt `?? []`).

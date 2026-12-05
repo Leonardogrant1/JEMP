@@ -17,15 +17,32 @@ const withEmphasis = (bt: string, emphasis: string, variant: string | null = nul
   ({ ...block(bt, variant), emphasis })
 
 describe('V2_SESSION_PROMPT Hierarchie (§1.3/§3.1)', () => {
-  it('heavy-Primary bekommt 4–5 Sätze, normal 3, light 2', () => {
+  // Spec 2026-12-01: der Prompt nennt nur noch die Rolle — Sätze, Wdh. und
+  // Pausen kommen aus dosing_rules.
+  it('heavy-Primary, normal und light tragen ihre Rolle', () => {
     const p = prompt([
       withEmphasis('lower_body', 'heavy', 'knee_dominant'),
       withEmphasis('push', 'normal', 'push_vertical'),
       withEmphasis('core', 'light'),
     ])
-    expect(p).toMatch(/4–5 Sätze/)
-    expect(p).toMatch(/3 Sätze/)
-    expect(p).toMatch(/2 Sätze/)
+    expect(p).toMatch(/PRIMARY/)
+    expect(p).toMatch(/Sekundär/)
+    expect(p).toMatch(/Ergänzung/)
+  })
+
+  it('gibt in den Blockzeilen keine Sätze, Wiederholungen oder Pausen vor', () => {
+    const p = prompt([
+      withEmphasis('lower_body', 'heavy', 'knee_dominant'),
+      withEmphasis('push', 'normal', 'push_vertical'),
+      withEmphasis('core', 'light'),
+      withEmphasis('plyo', 'light', 'upper'),
+    ])
+    const blockLines = p.split('## Übungspools')[0]
+    expect(blockLines).not.toMatch(/\d\s*Sätze|\d\s*Wiederholungen|\d×\d|Pausen/)
+  })
+
+  it('sagt dem Modell, dass das System die Dosierung setzt', () => {
+    expect(prompt([withEmphasis('core', 'light')])).toMatch(/setzt das System/)
   })
 
   it('plyo-Varianten haben lesbare Labels', () => {
@@ -34,12 +51,11 @@ describe('V2_SESSION_PROMPT Hierarchie (§1.3/§3.1)', () => {
     expect(p).toMatch(/Oberkörper/)
   })
 
-  it('Deckel (§1.6.1): plyo upper + push in derselben Session → max 3×3 + Intensitätsgrenze', () => {
+  it('Deckel (§1.6.1): plyo upper + push in derselben Session → Intensitätsgrenze für den Push', () => {
     const p = prompt([
       withEmphasis('plyo', 'light', 'upper'),
       withEmphasis('push', 'normal', 'push_horizontal'),
     ])
-    expect(p).toMatch(/3×3|3 × 3/)
     expect(p).toMatch(/85\s?%/)
   })
 
@@ -58,7 +74,6 @@ describe('plyo-light Prompt (Review-Fix #5: kein "submaximal" am PAP-Tag)', () =
     const plyoLine = p.split('\n').find((l) => l.includes('`plyo`'))!
     expect(plyoLine).not.toMatch(/submaximal/)
     expect(plyoLine).toMatch(/explosiv/i)
-    expect(plyoLine).toMatch(/volle Pausen/)
   })
 })
 
@@ -70,17 +85,16 @@ describe('Pattern-Blockzeilen (Spec 2026-10-10)', () => {
       { pattern: 'pull_horizontal', emphasis: 'normal' },
     ],
   } as any
-  it('upper_strength-Zeile nennt beide Patterns mit Dosis und Supersatz-Hinweis', () => {
+  it('upper_strength-Zeile nennt beide Patterns mit Rolle und Supersatz-Hinweis', () => {
     const p = prompt([upperLead])
     expect(p).toMatch(/upper_strength/)
-    expect(p).toMatch(/vertikaler Push[\s\S]*4–5 Sätze|4–5 Sätze[\s\S]*vertikaler Push/)
-    expect(p).toMatch(/horizontaler Pull[\s\S]*3 Sätze|3 Sätze[\s\S]*horizontaler Pull/)
+    expect(p).toMatch(/vertikaler Push[^|\n]*SCHWERPUNKT/)
+    expect(p).toMatch(/horizontaler Pull[^|\n]*Sekundär/)
     expect(p).toMatch(/Supersatz/)
   })
-  it('lower_strength-Zeile nennt das Pattern mit Dosis', () => {
+  it('lower_strength-Zeile nennt das Pattern mit Rolle', () => {
     const p = prompt([{ block_type: 'lower_strength', variant: null, emphasis: 'heavy', patterns: [{ pattern: 'hinge', emphasis: 'heavy' }] } as any])
-    expect(p).toMatch(/hüft-dominant/)
-    expect(p).toMatch(/4–5 Sätze/)
+    expect(p).toMatch(/hüft-dominant[^\n]*SCHWERPUNKT/)
   })
   it('OBERKÖRPER-DECKEL feuert bei Upper-Plyo + Push-heavy im upper_strength', () => {
     const p = prompt([withEmphasis('plyo', 'light', 'upper'), upperLead])

@@ -2,7 +2,7 @@
 // engine — the LLM only chooses exercises and prescriptions within each block.
 
 import type { FinalWorkout, PlacedDay, PlannedWorkoutBlock } from '../week-layout'
-import { COMPACT_SESSION_THRESHOLD_MINUTES } from '../week-layout-constants'
+import { COMPACT_SESSION_THRESHOLD_MINUTES, LIGHT_ADDITION_MIN_MINUTES } from '../week-layout-constants'
 import { sessionPrepRegions } from './pool'
 
 const VARIANT_LABELS: Record<string, string> = {
@@ -40,10 +40,12 @@ export function V2_SESSION_PROMPT(input: {
 }): string {
   const { workout, day, poolLines, sprintPoolLine, preferredLine, planeFocusLines, userContext, weekSummary, previousSummaries } = input
 
-  // Volumen-Hierarchie (§1.3): heavy = Primary (die Session), normal = Sekundär, light = Ergänzung.
+  // Rollen-Hierarchie (§1.3): heavy = Primary (die Session), normal = Sekundär, light = Ergänzung.
+  // Der Prompt nennt nur noch die ROLLE (Spec 2026-12-01): Sätze, Wdh. und
+  // Pausen kommen aus dosing_rules und überschreiben die LLM-Angaben.
   const patternDose = (e: 'heavy' | 'normal') => e === 'heavy'
-    ? 'SCHWERPUNKT — 4–5 Sätze, 3–5 Wiederholungen, schwer, lange Pausen, höchste Übungsqualität'
-    : '3 Sätze, 5–8 Wiederholungen, solide, nicht ans Limit'
+    ? 'SCHWERPUNKT — schwer, höchste Übungsqualität'
+    : 'Sekundär — solide, nicht ans Limit'
   const blockLines = workout.blocks.map((b: PlannedWorkoutBlock) => {
     // Kraftblöcke (Spec 2026-10-10 §1.2): pro gefordertem Pattern eine Dosis-Zeile.
     if (b.patterns && b.patterns.length > 0) {
@@ -54,15 +56,15 @@ export function V2_SESSION_PROMPT(input: {
     }
     const variant = b.variant ? ` — Variante: ${VARIANT_LABELS[b.variant] ?? b.variant}` : ''
     const emphasis = b.emphasis === 'heavy'
-      ? ' — PRIMARY (die Hauptübung der Session): 4–5 Sätze, 3–5 Wiederholungen, schwer, lange Pausen, höchste Übungsqualität'
+      ? ' — PRIMARY (die Hauptübung der Session): schwer, höchste Übungsqualität'
       : b.emphasis === 'light'
         // Review-Fix #5: Plyo ist nie "submaximal in der Ausführung" — wenig
         // Volumen, aber jede Wiederholung explosiv (PAP vor dem Primary).
         ? (b.block_type === 'plyo'
-          ? ' — 2–3 Sätze à 3–5 explosive Wiederholungen, volle Pausen — Qualität vor Volumen'
-          : ' — Ergänzung: 2 Sätze, submaximal')
+          ? ' — jede Wiederholung explosiv — Qualität vor Volumen'
+          : ' — Ergänzung, submaximal')
         : (b.block_type === 'warmup' || b.block_type === 'cooldown') ? ''
-          : ' — Sekundär: 3 Sätze, solide, nicht ans Limit'
+          : ' — Sekundär: solide, nicht ans Limit'
     return `- \`${b.block_type}\`${variant}${emphasis}`
   }).join('\n')
 
@@ -73,7 +75,7 @@ export function V2_SESSION_PROMPT(input: {
   const hasPush = workout.blocks.some((b) => b.block_type === 'push'
     || (b.patterns ?? []).some((p) => p.pattern.startsWith('push') && p.emphasis === 'heavy'))
   const upperCap = hasUpperPlyo && hasPush
-    ? '\n- OBERKÖRPER-DECKEL: Der plyo-Block (Oberkörper) max 3×3 Wiederholungen; die push-Übungen danach nicht über ~85 % Intensität (keine Maximalversuche).'
+    ? '\n- OBERKÖRPER-DECKEL: Die push-Übungen nach dem plyo-Block (Oberkörper) nicht über ~85 % Intensität (keine Maximalversuche).'
     : ''
 
   const microDose = !day.suppress_micro_dose
@@ -94,7 +96,7 @@ export function V2_SESSION_PROMPT(input: {
   // Kompakt-Modus (QA 09.10.): kurze Sessions — die Blockliste ist bereits
   // auf das Zeitbudget gekürzt, die Verschreibung muss mitziehen.
   const compact = day.minutes <= COMPACT_SESSION_THRESHOLD_MINUTES
-    ? '\n- KOMPAKT-SESSION: 2 Sätze pro Übung (SCHWERPUNKT-Block: 3), Push/Pull als Supersatz verschreiben (notes), Pausen 60–90 s. Keine Zusatzübungen.'
+    ? '\n- KOMPAKT-SESSION: Push/Pull als Supersatz verschreiben (notes). Keine Zusatzübungen.'
     : ''
 
   return `Du bist ein professioneller Athletiktrainer. Die BLOCK-STRUKTUR dieser Session ist fest vorgegeben — wähle NUR die Übungen und Verschreibungen pro Block.
@@ -118,8 +120,10 @@ ${poolLines.join('\n')}${preferredLine ? `\n\nSPORT-PRÄFERENZ: Diese Übungen p
     ? 'Warmup und Cooldown: je 2–3 Übungen (Kompakt-Session).'
     : 'Warmup: 4–6 Übungen (dynamische Mobility, Activation, CNS-Dosis — der Rahmen ist Programm, kein Vorgeplänkel). Cooldown: 3–5 Übungen (Foam Roll, Static Stretch, Atmung).'}
 - Einheiten: Übungen mit "(s)" werden in Sekunden verschrieben (target_duration_seconds), mit "(m)" in Metern (target_distance_meters) — NICHT in Wiederholungen. Alle anderen in Wiederholungen.
-- Übungen pro Block: 1 je gefordertem Muster + optional 1 Ergänzung; Blöcke ohne Muster-Anforderung 1–2 Übungen (SCHWERPUNKT: 1 Hauptübung + optional 1 Ergänzung).
-- Dosis "maintenance": Sätze reduzieren (2 statt 3–4), submaximal — Spielwoche.
+- Übungen pro Block: Kraftblöcke 1 je gefordertem Muster${day.minutes >= LIGHT_ADDITION_MIN_MINUTES ? ' + optional 1 leichte Ergänzung' : ', keine weitere Übung'}; Blöcke ohne Muster-Anforderung 1–2 Übungen (SCHWERPUNKT: 1 Hauptübung + optional 1 Ergänzung).
+${day.minutes >= LIGHT_ADDITION_MIN_MINUTES ? `- Die leichte Ergänzung im Kraftblock darf dasselbe Muster wie der SCHWERPUNKT treffen, aber keine Variante der Hauptübung sein (nach Deadlift z. B. Hip Thrust oder Nordic Curl, kein Romanian Deadlift). Alternativ eine Übung aus der Gruppe „isometrisch gegen festen Widerstand" — sie steht dann als erste Übung im Block.
+` : ''}- Dosis "maintenance": submaximal — Spielwoche.
+- Sätze, Wiederholungen/Sekunden und Pausen setzt das System nach festen Regeln und überschreibt deine Angaben — trage plausible Werte ein. Auch die Last (target_load_type / target_load_value) setzt das System — trage bodyweight oder einen plausiblen Wert ein. Entscheidend sind Übungsauswahl und Reihenfolge.
 - Keine Übung doppelt in der Session.
 - Vorherige Sessions dieser Woche (für Abwechslung):
 ${previousSummaries.length > 0 ? previousSummaries.map((s) => `  - ${s}`).join('\n') : '  - (erste Session der Woche)'}

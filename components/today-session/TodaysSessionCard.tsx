@@ -1,3 +1,6 @@
+import { blockingSessionId } from '@/lib/session-progress';
+import { useSessionLoggerEnabled } from '@/hooks/use-session-logger-enabled';
+import { useActiveSessionStore } from '@/stores/active-session-store';
 import { JempText } from '../jemp-text';
 import { CategoryChip, ModeChip, SessionChip } from '../plan/SessionChip';
 import { getSessionImage } from '@/constants/session-images';
@@ -116,8 +119,21 @@ export function TodaysSessionCta({ session }: { session: WorkoutSession }) {
 
     // Solange eine andere Session läuft, kann diese nicht gestartet werden —
     // der Button ist gedimmt und ein Tap zeigt einen kurzen Hinweis
+    // Session-Logger: dort startet eine Session ohne Netz — ungesicherte Sätze
+    // einer anderen, noch offenen Session blockieren deshalb ebenfalls
+    const loggerEnabled = useSessionLoggerEnabled();
+    const localSessionId = useActiveSessionStore((s) => (s.pendingSets.length > 0 ? s.sessionId : null));
+    const blockedByLocalSession =
+        loggerEnabled &&
+        blockingSessionId({
+            storeSessionId: localSessionId,
+            hasPendingSets: localSessionId !== null,
+            currentSessionId: session.id,
+            planSessions: sessions,
+            planLoaded: true,
+        }) !== null;
     const blockedByActiveSession =
-        session.status === 'scheduled' && sessions.some((s) => s.status === 'in_progress');
+        (session.status === 'scheduled' && sessions.some((s) => s.status === 'in_progress')) || blockedByLocalSession;
 
     const [showHint, setShowHint] = useState(false);
     const hintTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -134,6 +150,12 @@ export function TodaysSessionCta({ session }: { session: WorkoutSession }) {
 
     const handleStartSession = useCallback(() => {
         openWithPlacement('start_session', () => {
+            // Session-Logger: nur öffnen — gestartet wird im Screen (Start-Knopf
+            // oder erster Satz), dort läuft auch das Tracking
+            if (loggerEnabled) {
+                router.push(`/active-session/${session.id}`);
+                return;
+            }
             if (session.status === 'in_progress') {
                 trackerManager.track('session_continued', { session_id: session.id });
                 router.push(`/active-session/${session.id}`);
@@ -149,7 +171,7 @@ export function TodaysSessionCta({ session }: { session: WorkoutSession }) {
                 );
             }
         });
-    }, [session, updateStatus, router, openWithPlacement]);
+    }, [session, updateStatus, router, openWithPlacement, loggerEnabled]);
 
     // Abgeschlossene Session: CTA führt zur Zusammenfassung
     if (session.status === 'completed') {

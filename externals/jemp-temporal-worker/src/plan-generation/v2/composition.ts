@@ -252,7 +252,19 @@ export function composeWeek(input: {
     // Erhaltungsdosis — kein zweiter schwerer Reiz derselben Region <48h.
     const leadEmphasis: 'heavy' | 'normal' = demotedLeads.has(i) ? 'normal' : 'heavy'
     if (leads[i] === 'lower_strength') {
-      leadBlocks.push({ block_type: 'lower_strength', variant: null, emphasis: leadEmphasis, patterns: [{ pattern: nextLowerLeadPattern(), emphasis: leadEmphasis }] } as PlannedWorkoutBlock)
+      // Zweites Unterkörper-Muster als normal (03.12.): nach schwerem Hinge
+      // eine Knie-Übung und umgekehrt — vorher bestand der Block aus der
+      // Hauptübung allein. Kompakt nur ab Kraft-Level 2 (wie der Begleit-Upper);
+      // bei zwei oder mehr Spielen pro Woche bleibt es bei der Hauptübung.
+      const leadPattern = nextLowerLeadPattern()
+      const withSecond = gameDays.length < 2 && (!compact || strengthLevel >= 2)
+      leadBlocks.push({
+        block_type: 'lower_strength', variant: null, emphasis: leadEmphasis,
+        patterns: [
+          { pattern: leadPattern, emphasis: leadEmphasis },
+          ...(withSecond ? [{ pattern: leadPattern === 'hinge' ? 'knee_dominant' : 'hinge', emphasis: 'normal' as const }] : []),
+        ],
+      } as PlannedWorkoutBlock)
       companionBlocks.push({
         block_type: 'upper_strength', variant: null, emphasis: 'normal',
         // Begleit-Upper: Push+Pull als Antagonisten-Paar; Kompakt: nur Pull (§2.2).

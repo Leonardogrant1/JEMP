@@ -1,7 +1,7 @@
 import { AchievementCelebration } from '@/components/achievements/achievement-celebration';
 import { JempText } from '@/components/jemp-text';
 import { JempDialog } from '@/components/ui/jemp-dialog';
-import { NumberWheel } from '@/components/ui/number-wheel';
+import { NumpadSheetView } from '@/components/ui/numpad-sheet';
 import { Skeleton } from '@/components/ui/skeleton';
 import { SuccessOverlay } from '@/components/ui/success-overlay';
 import { VideoDialog } from '@/components/ui/video-dialog';
@@ -9,7 +9,7 @@ import { assessmentVideoUrl } from '@/helpers/assessment-storage';
 import { TapeMeasure } from '@/components/ui/tape-measure';
 import { useModalResultStore } from '@/stores/modal-result-store';
 import { AchievementDef } from '@/constants/achievements';
-import { REP_RAIL_DEFAULT_MAX, REP_RAIL_MAX, TAPE_DEFAULT_MAX_CM, TAPE_MAX_CM, UNIT_LABELS } from '@/constants/assessment-constants';
+import { TAPE_DEFAULT_MAX_CM, TAPE_MAX_CM, UNIT_LABELS } from '@/constants/assessment-constants';
 import { Colors, Cyan, Electric, GradientMid } from '@/constants/theme';
 import { displayMetricValue, estimateOneRepMax, kgToLbs, UnitSystem } from '@/helpers/units';
 import { useUnitSystem } from '@/hooks/use-unit-system';
@@ -72,11 +72,11 @@ export default function AssessmentScreen() {
     const [repMode, setRepMode] = useState<'1rm' | '5rm'>('5rm');
     const [tapeCm, setTapeCm] = useState(0);
     const [repCount, setRepCount] = useState(0);
-    const [secInt, setSecInt] = useState(0);
+    const [secValue, setSecValue] = useState(0);
     const [metersInput, setMetersInput] = useState('');
-    const [secTenth, setSecTenth] = useState(0);
-    const [weightMain, setWeightMain] = useState(0);
-    const [weightTenth, setWeightTenth] = useState(0);
+    const [weightValue, setWeightValue] = useState(0);
+    // Offenes Ziffernfeld — Gewicht, Wiederholungen und Zeit teilen sich das Sheet
+    const [numpad, setNumpad] = useState<'weight' | 'reps' | 'time' | null>(null);
     const unitSystem = useUnitSystem();
     // Units follow the profile preference — no in-screen toggles
     const weightUnit: 'kg' | 'lbs' = unitSystem === 'imperial' ? 'lbs' : 'kg';
@@ -168,7 +168,6 @@ export default function AssessmentScreen() {
     const isMetersBased = unitKey === 'm';
     // Vertical Jump lässt sich per Video über die Flugzeit messen
     const isVideoMeasurable = assessment.slug === 'vertical_jump';
-    const repMax = REP_RAIL_MAX[assessment.slug] ?? REP_RAIL_DEFAULT_MAX;
 
     const localeUnit = locale === 'de' ? 'de' : 'en';
     const formatMetricValue = (v: number) => {
@@ -177,7 +176,7 @@ export default function AssessmentScreen() {
         return `${converted.value} ${UNIT_LABELS[converted.unit ?? '']?.[localeUnit] ?? converted.unit ?? ''}`;
     };
 
-    const weightDisplay = weightMain + weightTenth / 10;
+    const weightDisplay = weightValue;
     const weightKgValue = weightUnit === 'kg' ? weightDisplay : Math.round((weightDisplay / 2.2046) * 10) / 10;
 
     // Long tapes (med ball throws) measure in m/ft, short ones (jumps) in cm/inch.
@@ -209,7 +208,7 @@ export default function AssessmentScreen() {
             : isCountBased
                 ? repCount > 0 ? String(repCount) : ''
                 : isTimeBased
-                    ? secInt + secTenth > 0 ? (secInt + secTenth / 10).toFixed(1) : ''
+                    ? secValue > 0 ? secValue.toFixed(1) : ''
                     : isMetersBased
                         ? (parseInt(metersInput, 10) > 0 ? String(parseInt(metersInput, 10)) : '')
                         : weightKgValue > 0 ? String(weightKgValue) : '';
@@ -319,8 +318,8 @@ export default function AssessmentScreen() {
             {/* QA 10.10.: KAV hebt Cooper-Input + CTA über das Keyboard. Der
                 Container schließt es bei Tap daneben (number-pad hat keine
                 „Fertig"-Taste) — via onStartShouldSetResponder mit return false,
-                damit er NIE Responder wird und Wheel-/Slider-Gesten unberührt
-                lässt (ein Pressable-Wrapper blockierte das 505-Zahlenrad). */}
+                damit er NIE Responder wird und Slider-/Maßband-Gesten unberührt
+                lässt. */}
             <KeyboardAvoidingView behavior="padding" style={styles.root}>
             <View style={styles.scroll} onStartShouldSetResponder={() => { Keyboard.dismiss(); return false; }}>
                 {/* Header */}
@@ -527,38 +526,16 @@ export default function AssessmentScreen() {
                 ) : !isRatingBased && mode === 'manual' && isCountBased ? (
                     <View style={styles.inputSection}>
                         <JempText type="h2">{t('ui.enter_result')}</JempText>
-                        <JempText type="caption" color={theme.textMuted}>
-                            {(UNIT_LABELS.count[locale === 'de' ? 'de' : 'en']).toUpperCase()}
-                        </JempText>
-                        <View style={styles.wheelColWide}>
-                            <NumberWheel
-                                initialValue={repCount}
-                                min={0}
-                                max={repMax}
-                                onChange={setRepCount}
-                            />
-                        </View>
+                        <ValueField
+                            value={repCount}
+                            unit={UNIT_LABELS.count[localeUnit]}
+                            onPress={() => setNumpad('reps')}
+                        />
                     </View>
                 ) : !isRatingBased && mode === 'manual' && isTimeBased ? (
                     <View style={styles.inputSection}>
                         <JempText type="h2">{t('ui.enter_result')}</JempText>
-                        <View style={styles.wheelRow}>
-                            <View style={styles.wheelCol}>
-                                <JempText type="caption" color={theme.textMuted}>
-                                    {t('ui.timer_seconds').toUpperCase()}
-                                </JempText>
-                                <NumberWheel initialValue={secInt} min={0} max={30} onChange={setSecInt} />
-                            </View>
-                            <View style={styles.wheelCol}>
-                                <JempText type="caption" color={theme.textMuted}>
-                                    {t('ui.time_tenths').toUpperCase()}
-                                </JempText>
-                                <NumberWheel initialValue={secTenth} min={0} max={9} extendable={false} onChange={setSecTenth} />
-                            </View>
-                        </View>
-                        <JempText type="hero" gradient style={styles.heroReadout}>
-                            {`${(secInt + secTenth / 10).toFixed(1)} s`}
-                        </JempText>
+                        <ValueField value={secValue} unit="s" onPress={() => setNumpad('time')} />
                     </View>
                 ) : !isRatingBased && mode === 'manual' && isCmBased ? (
                     <View style={styles.inputSection}>
@@ -618,29 +595,7 @@ export default function AssessmentScreen() {
                                 })}
                             </View>
                         </View>
-                        <View style={styles.weightRow}>
-                            <View style={styles.weightWheel}>
-                                <NumberWheel
-                                    key={`wm-${weightUnit}`}
-                                    initialValue={weightMain}
-                                    min={0}
-                                    max={weightUnit === 'kg' ? 200 : 440}
-                                    onChange={setWeightMain}
-                                />
-                            </View>
-                            <JempText type="h1">.</JempText>
-                            <View style={styles.weightWheelSmall}>
-                                <NumberWheel
-                                    key={`wt-${weightUnit}`}
-                                    initialValue={weightTenth}
-                                    min={0}
-                                    max={9}
-                                    extendable={false}
-                                    onChange={setWeightTenth}
-                                />
-                            </View>
-                            <JempText type="h2" color={theme.textMuted}>{weightUnit}</JempText>
-                        </View>
+                        <ValueField value={weightValue} unit={weightUnit} onPress={() => setNumpad('weight')} />
                         {/* Always rendered so the layout never shifts — invisible until a value is set */}
                         <View style={[styles.estimateRow, { backgroundColor: theme.surface, opacity: estimated1RM !== null ? 1 : 0 }]}>
                             <JempText type="caption" color={theme.textMuted}>{t('ui.estimated_1rm')}</JempText>
@@ -806,7 +761,39 @@ export default function AssessmentScreen() {
                 </Pressable>
             </View>
             </KeyboardAvoidingView>
+
+            {numpad && (
+                <NumpadSheetView
+                    key={numpad}
+                    mode={numpad === 'weight' ? 'load' : numpad === 'reps' ? 'reps' : 'seconds'}
+                    initial={(numpad === 'weight' ? weightValue : numpad === 'reps' ? repCount : secValue) || null}
+                    unit={numpad === 'weight' ? weightUnit : numpad === 'reps' ? UNIT_LABELS.count[localeUnit] : 's'}
+                    onClose={value => {
+                        if (numpad === 'weight') setWeightValue(value ?? 0);
+                        else if (numpad === 'reps') setRepCount(value ?? 0);
+                        else setSecValue(value ?? 0);
+                        setNumpad(null);
+                    }}
+                />
+            )}
         </SafeAreaView>
+    );
+}
+
+/** Antippbares Wertfeld: öffnet das Ziffernfeld-Sheet statt eines Zahlenrads. */
+function ValueField({ value, unit, onPress }: { value: number; unit: string; onPress: () => void }) {
+    const colorScheme = useColorScheme();
+    const theme = Colors[(colorScheme ?? 'dark') as 'light' | 'dark'];
+    return (
+        <Pressable
+            style={({ pressed }) => [styles.valueField, { backgroundColor: theme.surface, opacity: pressed ? 0.7 : 1 }]}
+            onPress={onPress}
+        >
+            <JempText type="hero" color={value > 0 ? theme.text : theme.textPlaceholder} style={styles.valueFieldText}>
+                {String(value).replace('.', ',')}
+            </JempText>
+            <JempText type="h2" color={theme.textMuted}>{unit}</JempText>
+        </Pressable>
     );
 }
 
@@ -944,23 +931,17 @@ const styles = StyleSheet.create({
         borderRadius: 100,
         marginTop: 8,
     },
-    wheelRow: {
+    valueField: {
         flexDirection: 'row',
+        alignItems: 'baseline',
         justifyContent: 'center',
-        gap: 16,
-        width: '100%',
-    },
-    wheelCol: {
-        flex: 1,
-        maxWidth: 140,
-        alignItems: 'center',
         gap: 8,
-    },
-    wheelColWide: {
         width: '100%',
-        maxWidth: 220,
-        alignSelf: 'center',
+        borderRadius: 20,
+        paddingVertical: 22,
+        marginVertical: 4,
     },
+    valueFieldText: { fontVariant: ['tabular-nums'] },
     toggleRow: {
         flexDirection: 'row',
         gap: 10,
@@ -968,16 +949,6 @@ const styles = StyleSheet.create({
         marginVertical: 4,
     },
     toggleHalf: { flex: 1 },
-    weightRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: 10,
-        width: '100%',
-        paddingVertical: 4,
-    },
-    weightWheel: { width: 110 },
-    weightWheelSmall: { width: 72 },
     // Timer
     timerSection: { gap: 14 },
     timerDisplay: {

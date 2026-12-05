@@ -365,3 +365,29 @@ describe('Kraft-Säule aktiviert (Spec §3.3, Nachtrag 10.10.)', () => {
     }
   })
 })
+
+describe('Führender Unterkörper-Block: zweites Muster als normal (03.12.)', () => {
+  const lowerLead = (week: Map<number, any[]>, dow: number) =>
+    contentOf(week.get(dow)!).find((b) => b.block_type === 'lower_strength')!.patterns
+  const compose = (minutes: number, extra: Partial<Parameters<typeof composeWeek>[0]> = {}) =>
+    composeWeek({ trainingDays: [1, 3, 5].map((d) => trainingDay(d, minutes)), pillarLevels: {}, hasSpeedSession: false, ...extra })
+
+  it('60 min: heavy + das andere Unterkörper-Muster als normal', () => {
+    const week = compose(60)
+    expect(lowerLead(week, 1)).toEqual([{ pattern: 'hinge', emphasis: 'heavy' }, { pattern: 'knee_dominant', emphasis: 'normal' }])
+    expect(lowerLead(week, 5)).toEqual([{ pattern: 'knee_dominant', emphasis: 'heavy' }, { pattern: 'hinge', emphasis: 'normal' }])
+  })
+  it('Begleit-Unterkörper an Oberkörper-Tagen bleibt bei einem Muster', () => {
+    expect(lowerLead(compose(90), 3)).toHaveLength(1)
+  })
+  it('kompakt (≤ 45 min): heavy allein, ab Kraft-Level 2 mit dem zweiten Muster', () => {
+    expect(lowerLead(compose(45), 1)).toEqual([{ pattern: 'hinge', emphasis: 'heavy' }])
+    expect(lowerLead(compose(45, { pillarLevels: { strength: 2 } }), 1)).toHaveLength(2)
+  })
+  it('ein Spiel pro Woche: heavy + normal; zwei oder mehr Spiele: heavy allein', () => {
+    const lead = (gameDays: number[]) => [...compose(60, { gameDays }).values()].flatMap((blocks) => contentOf(blocks))
+      .filter((b) => b.block_type === 'lower_strength' && b.patterns.length > 1)
+    expect(lead([0]).length).toBeGreaterThan(0)
+    expect(lead([0, 3])).toHaveLength(0)
+  })
+})

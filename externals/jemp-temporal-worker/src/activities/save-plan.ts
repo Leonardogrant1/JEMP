@@ -20,7 +20,7 @@ function computePlanDates() {
   return { today, todayDow, currentMonday, nextMonday, endDate }
 }
 
-function getScheduledDates(sessionDow: number, todayDow: number, currentMonday: Date, nextMonday: Date): Date[] {
+export function getScheduledDates(sessionDow: number, todayDow: number, currentMonday: Date, nextMonday: Date): Date[] {
   const dates: Date[] = []
   if (sessionDow >= todayDow) {
     const d = new Date(currentMonday)
@@ -47,8 +47,10 @@ export async function savePlan(input: {
    *  auf false/null, identisch zum bisherigen Verhalten. */
   injuryAdjusted?: boolean
   injuryConflicts?: Array<{ pillar: string; reason: 'pool_emptied' | 'pool_reduced' }>
+  /** Trainingsziel (Spec 2026-12-01) — undefined (legacy-Pfad) = Kraft. */
+  hypertrophyFocus?: boolean
 }): Promise<string> {
-  const { userId, planName, planDescription, sessions, environmentIds, injuryAdjusted, injuryConflicts } = input
+  const { userId, planName, planDescription, sessions, environmentIds, injuryAdjusted, injuryConflicts, hypertrophyFocus } = input
   const supabase = getSupabaseClient()
 
   // ── 1. Resolve slugs → UUIDs ─────────────────────────────────────────────
@@ -86,6 +88,7 @@ export async function savePlan(input: {
       duration_weeks: 4,
       injury_adjusted: injuryAdjusted ?? false,
       injury_conflicts: injuryConflicts && injuryConflicts.length > 0 ? injuryConflicts : null,
+      hypertrophy_focus: hypertrophyFocus ?? false,
     })
     .select('id')
     .single()
@@ -119,6 +122,10 @@ export async function savePlan(input: {
     // vom Generator annotiert — null bei Nicht-Kraftblöcken/Datenlöchern.
     assigned_pattern: string | null
     pattern_emphasis: string | null
+    // Schnappschuss der Regel-Auflösung (Spec 2026-12-01) — lebt nur an den
+    // datierten Session-Zeilen, die Plan-Vorlage kennt die Spalte nicht.
+    resolved_dosing: unknown | null
+    resolved_load: unknown | null
   }
 
   const planBlocksBySessionId = new Map<string, PlanBlockRecord[]>()
@@ -236,7 +243,11 @@ export async function savePlan(input: {
         continue
       }
 
+      const snapshotByOrder = new Map(aiBlock.exercises.map((ex) => [ex.order_index, (ex as any).resolved_dosing ?? null]))
+      const loadByOrder = new Map(aiBlock.exercises.map((ex) => [ex.order_index, (ex as any).resolved_load ?? null]))
       planExercisesByBlockId.set(insertedBlock.id, insertedExercises.map((e: any) => ({
+        resolved_dosing: snapshotByOrder.get(e.order_index) ?? null,
+        resolved_load: loadByOrder.get(e.order_index) ?? null,
         id: e.id,
         exercise_id: e.exercise_id,
         order_index: e.order_index,
@@ -345,6 +356,8 @@ export async function savePlan(input: {
         target_rounds: planEx.target_rounds ?? null,
         assigned_pattern: planEx.assigned_pattern,
         pattern_emphasis: planEx.pattern_emphasis,
+        resolved_dosing: planEx.resolved_dosing,
+        resolved_load: planEx.resolved_load,
       })
     }
   }

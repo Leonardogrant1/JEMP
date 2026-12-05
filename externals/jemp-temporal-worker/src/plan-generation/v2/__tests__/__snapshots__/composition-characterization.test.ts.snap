@@ -17,6 +17,10 @@ exports[`composeWeek Characterization (ohne Spieltage) > 1 Tag 1`] = `
             "emphasis": "heavy",
             "pattern": "hinge",
           },
+          {
+            "emphasis": "normal",
+            "pattern": "knee_dominant",
+          },
         ],
         "variant": null,
       },
@@ -77,6 +81,10 @@ exports[`composeWeek Characterization (ohne Spieltage) > 2 Tage kompakt (40min),
           {
             "emphasis": "heavy",
             "pattern": "hinge",
+          },
+          {
+            "emphasis": "normal",
+            "pattern": "knee_dominant",
           },
         ],
         "variant": null,
@@ -241,6 +249,10 @@ exports[`composeWeek Characterization (ohne Spieltage) > 3 Tage, heavy_lower Tag
             "emphasis": "heavy",
             "pattern": "hinge",
           },
+          {
+            "emphasis": "normal",
+            "pattern": "knee_dominant",
+          },
         ],
         "variant": null,
       },
@@ -296,6 +308,10 @@ exports[`composeWeek Characterization (ohne Spieltage) > 3 Tage, heavy_lower Tag
           {
             "emphasis": "heavy",
             "pattern": "knee_dominant",
+          },
+          {
+            "emphasis": "normal",
+            "pattern": "hinge",
           },
         ],
         "variant": null,
@@ -357,6 +373,10 @@ exports[`composeWeek Characterization (ohne Spieltage) > 3 Tage, kein heavy_lowe
           {
             "emphasis": "heavy",
             "pattern": "hinge",
+          },
+          {
+            "emphasis": "normal",
+            "pattern": "knee_dominant",
           },
         ],
         "variant": null,
@@ -470,6 +490,10 @@ exports[`composeWeek Characterization (ohne Spieltage) > 3 Tage, kein heavy_lowe
             "emphasis": "heavy",
             "pattern": "knee_dominant",
           },
+          {
+            "emphasis": "normal",
+            "pattern": "hinge",
+          },
         ],
         "variant": null,
       },
@@ -535,6 +559,10 @@ exports[`composeWeek Characterization (ohne Spieltage) > 5 Tage, heavy_lower Tag
           {
             "emphasis": "normal",
             "pattern": "hinge",
+          },
+          {
+            "emphasis": "normal",
+            "pattern": "knee_dominant",
           },
         ],
         "variant": null,
@@ -648,6 +676,10 @@ exports[`composeWeek Characterization (ohne Spieltage) > 5 Tage, heavy_lower Tag
             "emphasis": "heavy",
             "pattern": "knee_dominant",
           },
+          {
+            "emphasis": "normal",
+            "pattern": "hinge",
+          },
         ],
         "variant": null,
       },
@@ -750,6 +782,10 @@ exports[`composeWeek Characterization (ohne Spieltage) > 5 Tage, heavy_lower Tag
             "emphasis": "heavy",
             "pattern": "hinge",
           },
+          {
+            "emphasis": "normal",
+            "pattern": "knee_dominant",
+          },
         ],
         "variant": null,
       },
@@ -806,6 +842,10 @@ exports[`composeWeek Characterization (ohne Spieltage) > Do/Sa/So, heavy_lower S
             "emphasis": "heavy",
             "pattern": "hinge",
           },
+          {
+            "emphasis": "normal",
+            "pattern": "knee_dominant",
+          },
         ],
         "variant": null,
       },
@@ -861,6 +901,10 @@ exports[`composeWeek Characterization (ohne Spieltage) > Do/Sa/So, heavy_lower S
           {
             "emphasis": "heavy",
             "pattern": "knee_dominant",
+          },
+          {
+            "emphasis": "normal",
+            "pattern": "hinge",
           },
         ],
         "variant": null,
@@ -978,6 +1022,10 @@ exports[`composeWeek Characterization (ohne Spieltage) > Mo/Di/So — Wochenrand
           {
             "emphasis": "heavy",
             "pattern": "hinge",
+          },
+          {
+            "emphasis": "normal",
+            "pattern": "knee_dominant",
           },
         ],
         "variant": null,

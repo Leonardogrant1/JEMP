@@ -247,7 +247,9 @@ const styles = StyleSheet.create({
     backBtn: { marginLeft: -4 },
     title: { letterSpacing: -0.5, flexShrink: 1 },
     scroll: { paddingHorizontal: 20, paddingBottom: 32, gap: 20, paddingTop: 15 },
-    skeletonGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+    // Wie category-stat-grid: space-between statt columnGap, sonst bricht das
+    // 48.25%-Raster auf schmalen Geräten einspaltig.
+    skeletonGrid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 12, justifyContent: 'space-between' },
 
     timeToggle: {
         flexDirection: 'row',

@@ -71,6 +71,12 @@ export function LogSetSheet() {
     const rpeTarget = current.target_load_type === 'rpe' && !isDuration
         ? current.target_load_value
         : null;
+    // Ohne Log und ohne 1RM gibt der Plan keine Zahl vor (resolved_load.source
+    // = hint) — dann der konkrete Hinweis mit der oberen Wiederholungsgrenze.
+    const pickWeightReps = (current.resolved_load as { source?: string } | null)?.source === 'hint'
+        && !isDuration && (current.target_reps_max ?? 0) > 0
+        ? current.target_reps_max
+        : null;
     const effortHintKey = rpeTarget == null ? null
         : rpeTarget >= 8 ? 'ui.effort_hint_high'
         : rpeTarget >= 7 ? 'ui.effort_hint_medium'
@@ -118,6 +124,10 @@ export function LogSetSheet() {
                     ) : suggestionHint ? (
                         <JempText type="caption" color={theme.textMuted} style={styles.hint}>
                             {t('ui.progression_hint' as any, { value: suggestionHint })}
+                        </JempText>
+                    ) : pickWeightReps != null ? (
+                        <JempText type="caption" color={theme.textMuted} style={styles.hint}>
+                            {t('ui.load_hint_pick_weight' as any, { reps: pickWeightReps })}
                         </JempText>
                     ) : effortHintKey ? (
                         <JempText type="caption" color={theme.textMuted} style={styles.hint}>

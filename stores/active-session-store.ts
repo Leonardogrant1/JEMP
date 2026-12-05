@@ -20,12 +20,26 @@ type ActiveSessionState = {
     exerciseIdx: number;
     currentSet: number;
     pendingSets: PendingSet[];
+    // Startzeitpunkt vom Gerät — der Session-Logger startet auch ohne Netz und
+    // trägt started_at beim Beenden nach. null bei Sessions des alten Screens.
+    startedAt: string | null;
+    // Session-Uhr (lib/session-clock): Summe abgeschlossener Pausen und Beginn
+    // der laufenden. Wandert beim Beenden als paused_seconds an die Session.
+    pausedMs: number;
+    pausedAt: string | null;
 };
 
 type ActiveSessionActions = {
     initSession: (sessionId: string, exerciseIdx: number, currentSet: number) => void;
     setProgress: (exerciseIdx: number, currentSet: number) => void;
     logSets: (sets: PendingSet[]) => void;
+    /** Session-Logger: bindet den Store an eine Session. Gleiche ID trägt nur ein
+     *  fehlendes startedAt nach, eine andere ID verwirft die alten Sätze. */
+    bindSession: (sessionId: string, startedAt: string) => void;
+    /** Session-Logger: nimmt Sätze zurück — eine Seite, einen Satz oder die ganze Übung. */
+    removeSets: (blockExerciseId: string, setNumber?: number, side?: string) => void;
+    pauseClock: (nowIso: string) => void;
+    resumeClock: (nowIso: string) => void;
     clear: () => void;
 };
 
@@ -34,7 +48,16 @@ const INITIAL: ActiveSessionState = {
     exerciseIdx: 0,
     currentSet: 1,
     pendingSets: [],
+    startedAt: null,
+    pausedMs: 0,
+    pausedAt: null,
 };
+
+/** Persist-Migration: Stände vor Version 1 kennen kein startedAt — Sätze und
+ *  Fortschritt einer laufenden Session bleiben erhalten. */
+export function migrateActiveSession(persisted: unknown, _version: number): ActiveSessionState {
+    return { ...INITIAL, ...(persisted as Partial<ActiveSessionState> | undefined) };
+}
 
 export const useActiveSessionStore = create<ActiveSessionState & ActiveSessionActions>()(
     persist(
@@ -48,7 +71,7 @@ export const useActiveSessionStore = create<ActiveSessionState & ActiveSessionAc
                         return { exerciseIdx, currentSet };
                     }
                     // New session — reset everything
-                    return { sessionId, exerciseIdx, currentSet, pendingSets: [] };
+                    return { ...INITIAL, sessionId, exerciseIdx, currentSet };
                 }),
 
             setProgress: (exerciseIdx, currentSet) =>
@@ -70,10 +93,40 @@ export const useActiveSessionStore = create<ActiveSessionState & ActiveSessionAc
                     ],
                 })),
 
+            bindSession: (sessionId, startedAt) =>
+                set(state => {
+                    if (state.sessionId === sessionId) {
+                        return { startedAt: state.startedAt ?? startedAt };
+                    }
+                    return { ...INITIAL, sessionId, startedAt };
+                }),
+
+            removeSets: (blockExerciseId, setNumber, side) =>
+                set(state => ({
+                    pendingSets: state.pendingSets.filter(
+                        s =>
+                            s.workout_session_block_exercise_id !== blockExerciseId ||
+                            (setNumber !== undefined && s.set_number !== setNumber) ||
+                            (side !== undefined && s.side !== side)
+                    ),
+                })),
+
+            pauseClock: (nowIso) =>
+                set(state => (state.pausedAt ? {} : { pausedAt: nowIso })),
+
+            resumeClock: (nowIso) =>
+                set(state => {
+                    if (!state.pausedAt) return {};
+                    const ms = Math.max(0, new Date(nowIso).getTime() - new Date(state.pausedAt).getTime());
+                    return { pausedAt: null, pausedMs: state.pausedMs + ms };
+                }),
+
             clear: () => set(INITIAL),
         }),
         {
             name: 'active-session',
+            version: 1,
+            migrate: migrateActiveSession,
             storage: createJSONStorage(() => AsyncStorage),
         }
     )

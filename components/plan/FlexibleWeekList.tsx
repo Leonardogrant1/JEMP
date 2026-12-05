@@ -28,8 +28,11 @@ export function FlexibleWeekList({ theme }: Props) {
             .map(s => ({ session: s, window: s.workout_plan_session_id ? planById.get(s.workout_plan_session_id)?.flexible_window ?? null : null }))
             .filter(({ session: s, window: w }) =>
                 !!w && w.length > 0 && !!s.scheduled_at && weekSet.has(toDateStr(new Date(s.scheduled_at)))
-                // Heute geplante Instanzen stehen bereits als Hero im Today-Tab
-                && toDateStr(new Date(s.scheduled_at)) !== todayStr);
+                // Vom User platzierte (original_scheduled_at gesetzt) oder gestartete/
+                // abgeschlossene Instanzen stehen heute bereits als Hero im Today-Tab.
+                // Unplatzierte tauchen NUR hier auf — die bleiben auch heute sichtbar.
+                && !(toDateStr(new Date(s.scheduled_at)) === todayStr
+                    && (s.original_scheduled_at !== null || s.status !== 'scheduled')));
     }, [sessions, planSessions]);
 
     if (flexibleThisWeek.length === 0) return null;

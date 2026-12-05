@@ -88,6 +88,7 @@ export async function generatePlanWorkflow(input: {
       environmentIds: prepareResult.environmentIds,
       injuryAdjusted: prepareResult.injuryAdjusted,
       injuryConflicts: prepareResult.injuryConflicts,
+      hypertrophyFocus: prepareResult.hypertrophyFocus,
     })
 
     await updateJobStatus({ jobId, status: 'completed', planId })

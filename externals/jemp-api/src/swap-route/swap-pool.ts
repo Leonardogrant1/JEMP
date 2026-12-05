@@ -2,7 +2,7 @@
 // wird importiert und gebundelt, nie kopiert. Deploy-Kopplung beachten:
 // Änderungen an v2/pool.ts oder v2/exercise-filter.ts brauchen API-Redeploy.
 import { makeExerciseFilter, type ExerciseFilterMaps } from '../../../jemp-temporal-worker/src/plan-generation/v2/exercise-filter'
-import { exerciseMatchesBlock, isCnsMicroDoseExercise, matchesStrengthPattern, STRENGTH_BLOCK_TYPES, STRENGTH_PATTERNS, type V2Exercise } from '../../../jemp-temporal-worker/src/plan-generation/v2/pool'
+import { exerciseMatchesBlock, isCnsMicroDoseExercise, matchesStrengthPattern, RUNNING_LANE_DRILL_SLUGS, STRENGTH_BLOCK_TYPES, STRENGTH_PATTERNS, type V2Exercise } from '../../../jemp-temporal-worker/src/plan-generation/v2/pool'
 import { effectiveRegion } from '../../../jemp-temporal-worker/src/plan-generation/taxonomy'
 import type { InjuryExclusions } from '../../../jemp-temporal-worker/src/plan-generation/v2/injury-constraints'
 
@@ -59,7 +59,10 @@ const REGION_BOUND_BLOCKS = new Set(['accessory', 'optional', 'warmup', 'cooldow
  *  Session aushebeln; umgekehrt flutete der full_body-Joker die Mobility-
  *  Swaps mit CNS-Drills. */
 function warmupFamily(e: V2Exercise): 'cns' | 'mobility' | 'prep' {
-  if (isCnsMicroDoseExercise(e)) return 'cns'
+  // Bahn-Drills (A-Skips & Co.) kommen seit 27.11. nicht mehr neu ins
+  // Workout-Warmup, stehen aber in Bestandsplänen: als aktuelle Übung zählen
+  // sie weiter zur CNS-Rolle, damit der Swap stationäre CNS-Drills anbietet.
+  if (isCnsMicroDoseExercise(e) || RUNNING_LANE_DRILL_SLUGS.has(e.slug)) return 'cns'
   if (e.category_slug === 'mobility') return 'mobility'
   return 'prep'
 }

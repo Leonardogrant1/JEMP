@@ -6,7 +6,7 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import YoutubeIframe from 'react-native-youtube-iframe';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Dimensions, Pressable, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
@@ -31,10 +31,31 @@ type Props = {
     height?: number;
 };
 
-function StorageVideoPlayer({ uri, height }: { uri: string; height: number }) {
+function StorageVideoPlayer({ uri, height, exerciseId }: { uri: string; height: number; exerciseId: string }) {
     const player = useVideoPlayer(uri, p => {
         p.loop = false;
     });
+
+    // Bis 26.11. trackte NUR der YouTube-Zweig — in PostHog sahen damit 100 %
+    // aller exercise_video_started-Events nach YouTube aus, obwohl 70 Übungen
+    // ein eigenes Video haben. Damit war die Frage "sehen User eigene oder
+    // fremde Videos?" nicht beantwortbar.
+    //
+    // Gefeuert wird beim ERSTEN echten Play-Übergang, nicht beim Mount: der
+    // Player hat nativeControls und spielt nicht automatisch, der YouTube-
+    // Zweig trackt ebenfalls erst den Play-Tap. Mount-Tracking würde jeden
+    // Übungs-Aufruf zählen und die beiden Zweige unvergleichbar machen.
+    // Der Ref deckelt auf ein Event pro Mount, damit Pause/Resume und
+    // Seeks die Zahl nicht gegenüber YouTube aufblähen.
+    const trackedRef = useRef(false);
+    useEffect(() => {
+        const sub = player.addListener('playingChange', ({ isPlaying }) => {
+            if (!isPlaying || trackedRef.current) return;
+            trackedRef.current = true;
+            trackerManager.track('exercise_video_started', { exercise_id: exerciseId, source: 'storage' });
+        });
+        return () => sub.remove();
+    }, [player, exerciseId]);
 
     return (
         <VideoView
@@ -139,7 +160,7 @@ export function ExerciseVideoHero({ videoStoragePath, youtubeUrl, thumbnailStora
 
     // 1. Eigenes Video → nativer Player
     if (videoUri) {
-        return <StorageVideoPlayer uri={videoUri} height={height} />;
+        return <StorageVideoPlayer uri={videoUri} height={height} exerciseId={exerciseId} />;
     }
 
     // 2. YouTube-Video vorhanden → Premium-Vorschau, Inline-Wiedergabe

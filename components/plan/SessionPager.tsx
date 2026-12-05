@@ -1,3 +1,4 @@
+import { JempText } from '@/components/jemp-text';
 import { Colors, GradientMid } from '@/constants/theme';
 import { type WorkoutSession } from '@/providers/plan-provider';
 import * as Haptics from 'expo-haptics';
@@ -78,11 +79,14 @@ function PagerCard({ index, interval, scrollX, width, children }: {
  * sich immer auf die aktuell sichtbare Session. Bei einer einzigen Session
  * rendert er ohne Swipe und ohne Dots.
  */
-export function SessionPager({ sessions, theme, renderCard, renderActions }: {
+export function SessionPager({ sessions, theme, renderCard, renderActions, showCounter = false }: {
     sessions: WorkoutSession[];
     theme: (typeof Colors)['light'];
     renderCard: (session: WorkoutSession) => ReactNode;
     renderActions: (session: WorkoutSession) => ReactNode;
+    /** Zähler „1/2" oben rechts auf der Karte — zeigt schon vor dem ersten
+     *  Wischen, dass es heute mehrere Sessions gibt. */
+    showCounter?: boolean;
 }) {
     const [pagerWidth, setPagerWidth] = useState(0);
     const [activeIndex, setActiveIndex] = useState(0);
@@ -155,6 +159,13 @@ export function SessionPager({ sessions, theme, renderCard, renderActions }: {
                         ))}
                     </Reanimated.ScrollView>
                 )}
+                {showCounter && (
+                    <View style={styles.counter} pointerEvents="none">
+                        <JempText type="caption" color="#fff">
+                            {Math.min(activeIndex, sessions.length - 1) + 1}/{sessions.length}
+                        </JempText>
+                    </View>
+                )}
                 <View style={styles.dots}>
                     {sessions.map((session, i) => (
                         <PagerDot
@@ -200,6 +211,17 @@ const styles = StyleSheet.create({
         paddingHorizontal: SCREEN_PAD,
         paddingVertical: SHADOW_PAD,
         gap: CARD_GAP,
+    },
+    counter: {
+        position: 'absolute',
+        top: 12,
+        right: 12,
+        paddingVertical: 4,
+        paddingHorizontal: 10,
+        borderRadius: 100,
+        backgroundColor: 'rgba(0, 0, 0, 0.55)',
+        borderWidth: 1,
+        borderColor: 'rgba(255, 255, 255, 0.16)',
     },
     dots: {
         flexDirection: 'row',

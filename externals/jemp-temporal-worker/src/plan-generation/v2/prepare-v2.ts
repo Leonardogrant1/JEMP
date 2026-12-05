@@ -7,7 +7,9 @@ import type OpenAI from 'openai'
 import { buildWeekLayout, type PillarLevels, type WeekLayout } from '../week-layout'
 import type { PrepareResult, SessionBuildInput } from '../generate-plan'
 import type { PlanGenerationInput } from '../types'
-import { buildBlockPools, filterHeavyBlockPools, isCnsMicroDoseExercise, patternSlugWindow, pickPlanePin, preDropEmptyPools, rotatedPoolWindow, rotateSlugs, strengthPatternPools, type V2Exercise } from './pool'
+import { buildLoadInputs } from './load'
+import { LIGHT_ADDITION_MIN_MINUTES } from '../week-layout-constants'
+import { buildBlockPools, filterHeavyBlockPools, isCnsMicroDoseExercise, isLoadable, isOvercomingIsometric, isWeightLoaded, matchesStrengthPattern, strengthHalf, needsCnsMicroDose, reservedHeavySlugs, withoutReserved, patternSlugWindow, pickPlanePin, preDropEmptyPools, rotatedPoolWindow, rotateSlugs, strengthPatternPools, type V2Exercise } from './pool'
 import { makePlaneCounter, pickPlaneEmphasis, resolvePlaneWeights, toPatternFamily, type PatternFamily, type PlaneWeights } from './plane-emphasis'
 import { buildInjuryExclusions, filterRowsByInjury, computeInjuryAdjusted, detectPriorityConflicts, type InjuryConstraintInput } from './injury-constraints'
 
@@ -63,6 +65,9 @@ import { buildSpeedSession, type PlannedSessionLike } from './build-speed-sessio
 import { buildMobilitySession, buildConditioningSession, conditioningPoolSlugs } from './build-simple-sessions'
 import { pickFinisherFormat, pickSessionFormat, resolveConditioningWeights } from './conditioning-format'
 import type { V2SessionContext } from './run-session-v2'
+import { dosableInBlock } from './apply-dosing'
+import { mobilityMetaFor } from './frame-mobility'
+import type { DosingExercise, DosingGoal, DosingRule } from './dosing'
 
 export const MEASURED_SPRINT_MAX_AGE_DAYS = 120
 const SPRINT_METRIC_SLUGS = ['10m_sprint_time', '30m_sprint_time', '10m_sprint_flying_time']
@@ -83,6 +88,9 @@ export type PlanGenerationInputV2 = PlanGenerationInput & {
   day_minutes?: Array<{ day_of_week: number; minutes: number }>
   injury_constraints?: InjuryConstraintInput[]
   injury_extraction_status?: 'pending' | 'confirmed' | 'failed'
+  /** Trainingsziel aus user_profiles.training_focus (Spec 2026-12-01) —
+   *  wählt die zielspezifischen Dosierungsregeln. Fehlt = strength. */
+  training_focus?: DosingGoal
 }
 
 /** Validates the preferred_day_durations JSONB from the profile — malformed
@@ -149,7 +157,7 @@ export async function prepareGenerationV2(
 
   // ── 1. Exercises incl. v2 metadata, filtered for the user ────────────────
   const [{ data: exerciseRows }, { data: exerciseEnvRows }, { data: exerciseEquipRows }, { data: exerciseBlockRows }, { data: environmentRows }, { data: exerciseContraindicationRows, error: exerciseContraindicationsError }] = await Promise.all([
-    supabase.from('exercises').select('id, slug, name, body_region, dominant_region, strength_pattern, plyo_type, core_type, sprint_type, covered_patterns, laterality, min_level, max_level, intensity_score, measurement_type, exercise_type, movement_type, is_explosive, is_sport_specific, categories(id, slug)'),
+    supabase.from('exercises').select('id, slug, name, body_region, dominant_region, strength_pattern, plyo_type, plyo_slot, plyo_direction, isometric_type, family, one_rm_metric_id, load_adds_bodyweight, dosing_override, core_type, sprint_type, covered_patterns, laterality, min_level, max_level, intensity_score, measurement_type, exercise_type, mobility_type, movement_type, is_explosive, is_sport_specific, categories(id, slug)'),
     supabase.from('exercise_environments').select('exercise_id, environment_id'),
     supabase.from('exercise_equipments').select('exercise_id, equipment_id'),
     supabase.from('exercise_blocks').select('exercise_id, block_types(slug)'),
@@ -197,6 +205,51 @@ export async function prepareGenerationV2(
   // Bewegungsebenen (Spec 2026-10-11): Gewichte je Muster-Familie + Zyklus-
   // Zähler über die ganze Woche. Fehlende Tabelle/Gruppe → DEFAULT (kein Fokus).
   const planeWeights = resolvePlaneWeights(planeRows ?? [], input.sport_group_name || undefined)
+
+  // Dosierungsregeln + Abschluss-Historie (Spec 2026-12-01). Ein Ladefehler
+  // darf nie wie "keine Regeln"/"keine Historie" aussehen — ohne Regeln gäbe
+  // es keine Dosierung, ohne Historie stünde jede Übung still auf Stufe 1.
+  const [{ data: dosingRuleRows, error: dosingRulesError }, { data: historyRows, error: historyError }] = await Promise.all([
+    supabase.from('dosing_rules').select('block_type, goal, slot, stufe, unit, sets, reps_min, reps_max, seconds, rest_seconds'),
+    supabase.rpc('fn_exercise_dosing_history', { p_user_id: input.user_id }),
+  ])
+  if (dosingRulesError) throw new Error(`Failed to load dosing rules: ${dosingRulesError.message}`)
+  if (historyError) throw new Error(`Failed to load exercise dosing history: ${historyError.message}`)
+  // Lasten aus dem Code (03.12.): letztes Gewicht je Übung, 1RM-Metriken und
+  // Körpergewicht. Ein Ladefehler darf nie wie „noch nichts geloggt" aussehen.
+  const oneRmMetricIds = [...new Set((exerciseRows ?? []).map((r: any) => r.one_rm_metric_id as string | null).filter((id): id is string => !!id))]
+  const [{ data: topSetRows, error: topSetError }, { data: oneRmRows, error: oneRmError }, { data: weightRow, error: weightError }] = await Promise.all([
+    supabase.rpc('fn_exercise_last_top_sets', { p_user_id: input.user_id }),
+    oneRmMetricIds.length > 0
+      ? supabase.from('metric_entries').select('metric_id, value, created_at')
+        .eq('user_id', input.user_id).in('metric_id', oneRmMetricIds).order('created_at', { ascending: false })
+      : Promise.resolve({ data: [], error: null }),
+    supabase.from('user_profiles').select('weight_in_kg').eq('id', input.user_id).maybeSingle(),
+  ])
+  if (topSetError) throw new Error(`Failed to load last top sets: ${topSetError.message}`)
+  if (oneRmError) throw new Error(`Failed to load 1RM metrics: ${oneRmError.message}`)
+  if (weightError) throw new Error(`Failed to load body weight: ${weightError.message}`)
+  const loadInputs = buildLoadInputs({
+    exercises: (exerciseRows ?? []) as any[], topSets: (topSetRows ?? []) as any[], oneRmEntries: (oneRmRows ?? []) as any[],
+  })
+  const bodyweightKg = weightRow?.weight_in_kg != null ? Number(weightRow.weight_in_kg) : null
+  const dosingRules = (dosingRuleRows ?? []) as DosingRule[]
+  if (dosingRules.length === 0) throw new Error('dosing_rules ist leer — ohne Regeln gibt es keine Dosierung')
+  const dosingGoal: DosingGoal = input.training_focus ?? 'strength'
+  const completedByExerciseId = new Map<string, number>(
+    ((historyRows ?? []) as Array<{ exercise_id: string; completed_count: number }>).map((r) => [r.exercise_id, r.completed_count]))
+  const dosingMeta = (e: V2Exercise): DosingExercise => ({
+    slug: e.slug, measurement_type: e.measurement_type, laterality: e.laterality,
+    plyo_slot: e.plyo_slot ?? null, isometric_type: e.isometric_type ?? null, dosing_override: e.dosing_override ?? null,
+  })
+  // Daten-Gate: eine Übung ohne Regel für ihren Block kommt gar nicht erst in
+  // den Pool (z. B. Halte-Übung im Kraftblock). Jede Lücke landet in den Notes.
+  const undosable = new Set<string>()
+  const dosable = (e: V2Exercise, blockType: string): boolean => {
+    if (dosableInBlock(dosingMeta(e), blockType, { goal: dosingGoal, rules: dosingRules })) return true
+    undosable.add(`${e.slug}@${blockType}`)
+    return false
+  }
   const nextPlanePosition = makePlaneCounter(priorPlans)
 
   const envByExercise = new Map<string, Set<string>>()
@@ -209,6 +262,15 @@ export async function prepareGenerationV2(
     if (!equipByExercise.has(r.exercise_id)) equipByExercise.set(r.exercise_id, new Set())
     equipByExercise.get(r.exercise_id)!.add(r.equipment_id)
   }
+  // Beladbarkeit (01.12.): Equipment-Slugs je Übung → isLoadable. Ein
+  // Ladefehler würde jede Übung zur Körpergewichtsübung machen — darum hart.
+  const { data: equipmentRows, error: equipmentError } = await supabase.from('equipments').select('id, slug')
+  if (equipmentError) throw new Error(`Failed to load equipments: ${equipmentError.message}`)
+  const equipmentSlugById = new Map((equipmentRows ?? []).map((r: any) => [r.id as string, r.slug as string]))
+  const equipmentSlugsOf = (exerciseId: string): string[] =>
+    [...(equipByExercise.get(exerciseId) ?? [])].map((id) => equipmentSlugById.get(id) ?? '')
+  const isBodyweightOnly = (exerciseId: string): boolean =>
+    !isLoadable([...(equipByExercise.get(exerciseId) ?? [])].map((id) => equipmentSlugById.get(id) ?? ''))
   const regionsByExercise = new Map<string, Array<{ region: string; role: string }>>()
   for (const r of exerciseRegionRows ?? []) {
     if (!regionsByExercise.has(r.exercise_id)) regionsByExercise.set(r.exercise_id, [])
@@ -275,11 +337,16 @@ export async function prepareGenerationV2(
     category_slug: row.categories?.slug ?? '',
     body_region: row.body_region, dominant_region: row.dominant_region,
     strength_pattern: row.strength_pattern, plyo_type: row.plyo_type,
+    plyo_slot: row.plyo_slot ?? null, plyo_direction: row.plyo_direction ?? null,
+    isometric_type: row.isometric_type ?? null,
+    family: row.family ?? null,
+    dosing_override: row.dosing_override ?? null,
     core_type: row.core_type, sprint_type: row.sprint_type,
     covered_patterns: row.covered_patterns, laterality: row.laterality,
     min_level: row.min_level, max_level: row.max_level,
     intensity_score: row.intensity_score, measurement_type: row.measurement_type,
     exercise_type: row.exercise_type ?? null,
+    mobility_type: row.mobility_type ?? null,
     legacy_block_slugs: blocksByExercise.get(row.id) ?? null,
     movement_type: row.movement_type ?? 'sagittal', is_explosive: row.is_explosive ?? false,
     regions: regionsByExercise.get(row.id) ?? null,
@@ -301,6 +368,21 @@ export async function prepareGenerationV2(
       byEnvCache.set(envId, allowedRows.filter(sportGate).filter(makeExerciseFilter(filterMaps, envId)).map(toV2))
     }
     return byEnvCache.get(envId)!
+  }
+  // Rahmen-Übungen (02.12.): über ihrem Höchstlevel und damit als Hauptübung
+  // zu leicht, im Warm-up, Cooldown und Mobility-Einstieg aber erlaubt.
+  // Mindestlevel, Equipment und Umgebung gelten unverändert.
+  const frameCache = new Map<string, V2Exercise[]>()
+  const frameExtrasForDay = (dayOfWeek: number): V2Exercise[] => {
+    const envId = dayEnvById.get(dayOfWeek) ?? null
+    const key = envId ?? '*'
+    if (!frameCache.has(key)) {
+      const strict = makeExerciseFilter(filterMaps, envId)
+      const relaxed = makeExerciseFilter(filterMaps, envId, { ignoreMaxLevel: true })
+      frameCache.set(key, allowedRows.filter(sportGate).filter((r: any) => relaxed(r) && !strict(r))
+        .map((r: any) => ({ ...toV2(r), above_max_level: true })))
+    }
+    return frameCache.get(key)!
   }
 
   // Sprint-Env-Fix (09.10.): Sprinten braucht nur freie Fläche — die Speed-
@@ -392,7 +474,12 @@ export async function prepareGenerationV2(
       if (r) { prebuiltSessions.push(r.session); notes.push(...r.notes) }
       else notes.push(`Speed-Session Tag ${day.day_of_week}: Pool leer — Session entfällt`)
     } else if (day.session_type === 'mobility') {
-      const r = buildMobilitySession({ day, exercises: dayExercises, orderIndex: orderIndex++, planCount: priorPlans })
+      const r = buildMobilitySession({
+        day, exercises: dayExercises, orderIndex: orderIndex++, planCount: priorPlans,
+        frameExercises: frameExtrasForDay(day.day_of_week),
+        weightedSlugs: new Set(dayExercises
+          .filter((e) => e.mobility_type === 'loaded' && isWeightLoaded(equipmentSlugsOf(e.id))).map((e) => e.slug)),
+      })
       if (r) prebuiltSessions.push(r.session)
       else notes.push(`Mobility-Session Tag ${day.day_of_week}: Pool zu klein — Session entfällt`)
     } else if (day.session_type === 'conditioning') {
@@ -408,10 +495,24 @@ export async function prepareGenerationV2(
     }
   }
 
+  // Der schwere Slot hat Vorrang (02.12.): seine Kandidaten sind je Muster
+  // für die ganze Woche reserviert. Vorab über alle Trainingstage berechnet,
+  // weil ein früher normaler Slot sonst dem späteren schweren die Übung nimmt.
+  const reservedHeavy = reservedHeavySlugs(layout.workouts.map((w) => {
+    const dayPool = exercisesForDay(w.day_of_week)
+    return w.blocks.flatMap((block) => (block.patterns ?? []).map((p) => ({
+      pattern: p.pattern, emphasis: p.emphasis,
+      pool: dayPool.filter((e) => matchesStrengthPattern(e, p.pattern) && dosable(e, block.block_type)),
+    })))
+  }))
+
   // ── 5. Per-training-day contexts for runSessionV2 ────────────────────────
   const sessionBuildInputs: SessionBuildInput[] = layout.workouts.map((workout, workoutIdx) => {
     const day = trainingDays.find((d) => d.day_of_week === workout.day_of_week)!
     const dayExercises = exercisesForDay(workout.day_of_week)
+    // Mit den Rahmen-Übungen: nur für Warm-up-/Cooldown-Pools und für das
+    // Nachschlagen von Metadaten — Hauptblöcke lehnen above_max_level ab.
+    const dayWithFrame = [...dayExercises, ...frameExtrasForDay(workout.day_of_week)]
     // Fenster-Offset pro Session (QA 11.10./18.10.): jede Session der Woche
     // sieht eine andere Scheibe der Füller-/Pattern-Pools — Ordinal statt
     // Wochentag, damit die Schichten lückenlos durchrotieren.
@@ -426,7 +527,10 @@ export async function prepareGenerationV2(
     const patternReqs: NonNullable<V2SessionContext['patternReqs']> = []
     for (const block of workout.blocks) {
       if (!block.patterns || block.patterns.length === 0) continue
-      const perPattern = strengthPatternPools(dayExercises, block.patterns)
+      // Erst nach Muster filtern, dann das Dosierungs-Gate — sonst meldet es
+      // jede Übung des Katalogs als Lücke im Kraftblock.
+      const perPattern = new Map([...strengthPatternPools(dayExercises, block.patterns)]
+        .map(([pattern, pool]) => [pattern, pool.filter((e) => dosable(e, block.block_type))]))
       const kept = block.patterns.filter((p) => {
         const slugs = (perPattern.get(p.pattern) ?? []).map((e) => e.slug)
         if (slugs.length === 0) {
@@ -437,12 +541,24 @@ export async function prepareGenerationV2(
         // der schwere Slot bleibt beim Klassiker, QA 10.10.). Präferenzen immer vorn.
         // Ebenen-Betonung (Spec 2026-10-11 §4): nur normal-Muster nehmen am Zyklus
         // teil; sagittal oder leerer Ebenen-Pool → exakt heutiges Verhalten.
-        const poolForPattern = perPattern.get(p.pattern) ?? []
+        // Nicht-schwere Slots sehen die für den schweren Slot reservierten
+        // Übungen nicht (Sicherheitsnetz in withoutReserved).
+        const poolForPattern = p.emphasis === 'heavy'
+          ? (perPattern.get(p.pattern) ?? [])
+          : withoutReserved(perPattern.get(p.pattern) ?? [], reservedHeavy.get(p.pattern))
         const { planePin, planeFocus } = planeFocusForPattern(
           p.pattern, p.emphasis, planeWeights, nextPlanePosition, poolForPattern)
         patternReqs.push({
           block_type: block.block_type, pattern: p.pattern, emphasis: p.emphasis,
           slugs: patternSlugWindow(poolForPattern, p.emphasis, winOffset, planePin, exclusiveForDay(workout.day_of_week)),
+          // Nachrück-Quelle für die Variation innerhalb der Woche. Heavy-Slot:
+          // ohne light_only und die schwersten zuerst — rückt etwas nach, dann
+          // die nächstbeste Hauptübung, nicht die alphabetisch erste.
+          fullSlugs: p.emphasis === 'heavy'
+            ? poolForPattern.filter((e) => !e.light_only && e.movement_type === 'sagittal')
+              .sort((a, b) => (b.intensity_score ?? 5) - (a.intensity_score ?? 5) || a.slug.localeCompare(b.slug))
+              .map((e) => e.slug)
+            : poolForPattern.map((e) => e.slug).sort(),
           ...(planeFocus ? { planeFocus, planeSlugs: [planePin!] } : {}),
         })
         return true
@@ -455,9 +571,23 @@ export async function prepareGenerationV2(
     // ihrem Pool — analog zum Heavy-Zweig in patternSlugWindow, nur auf
     // Block- statt Pattern-Ebene. Extrahiert nach pool.ts (filterHeavyBlockPools),
     // damit die Regel unabhängig vom IO-lastigen Orchestrator getestet ist.
-    const pools = filterHeavyBlockPools(buildBlockPools(dayExercises, workout.blocks), workout.blocks)
+    const pools = filterHeavyBlockPools(buildBlockPools(dayWithFrame, workout.blocks), workout.blocks)
     const poolRecord: Record<string, string[]> = {}
-    for (const [bt, pool] of pools) {
+    // Volle Pools der Fenster-Blöcke: Quelle zum Nachrücken, wenn das Fenster
+    // in der Woche schon verbraucht ist (week-variation).
+    const fullPools: Record<string, string[]> = {}
+    for (const [bt, rawPool] of pools) {
+      let pool = rawPool.filter((e) => dosable(e, bt))
+      // Kraftblock-Pool (Quelle für die „Ergänzung"): ohne Übungen, die ein
+      // heute NICHT schweres Muster für seinen schweren Slot reserviert hat.
+      const blockDef = workout.blocks.find((b) => b.block_type === bt)
+      if (blockDef?.patterns && blockDef.patterns.length > 0) {
+        const heavyToday = new Set(blockDef.patterns.filter((p) => p.emphasis === 'heavy').map((p) => p.pattern))
+        const blocked = new Set([...reservedHeavy].filter(([pattern]) => !heavyToday.has(pattern)).flatMap(([, slugs]) => [...slugs]))
+        const needed = new Set(patternReqs.filter((r) => r.block_type === bt).flatMap((r) => r.slugs))
+        pool = pool.filter((e) => needed.has(e.slug) || !blocked.has(e.slug))
+      }
+      if (bt === 'plyo' || bt === 'accessory' || bt === 'optional') fullPools[bt] = pool.map((e) => e.slug).sort()
       // Füller-Rotation (QA 10.10.): optional/accessory bekommen nur ein kleines,
       // mit dem Plan-Zähler rotierendes Fenster — sonst wählt das LLM aus dem
       // vollen Pool jedes Mal dieselben Favoriten. Plyo: größeres Fenster (6),
@@ -474,6 +604,9 @@ export async function prepareGenerationV2(
       poolRecord[bt] = [...pinned, ...rest]
     }
     notes.push(...preDropEmptyPools(workout, poolRecord).map((n) => `Tag ${workout.day_of_week}: ${n}`))
+    // Alles, was per Nachrücken in die Session kommen kann, braucht dieselben
+    // Metadaten (Dosierung, Mess-Typ, bodyweight) wie die Fenster-Übungen.
+    const refillSlugs = new Set([...Object.values(fullPools).flat(), ...patternReqs.flatMap((r) => r.fullSlugs ?? [])])
     const v2: V2SessionContext = {
       workout, day, pools: poolRecord, sprintPool: sprintPoolSlugs,
       conditioningFinisherPool: finisherPoolSlugs,
@@ -483,13 +616,65 @@ export async function prepareGenerationV2(
       // letzte deterministische Instanz im Worker (stripForbiddenExercises).
       forbiddenSlugs,
       lightOnlySlugs,
+      bodyweightOnlySlugs: dayWithFrame
+        .filter((e) => isBodyweightOnly(e.id)).map((e) => e.slug)
+        .filter((slug) => Object.values(poolRecord).some((pool) => pool.includes(slug))
+          || refillSlugs.has(slug)
+          || patternReqs.some((r) => r.slugs.includes(slug))),
+      // Dosierung (Spec 2026-12-01): Regeln + Stufen-Eingaben, nur für die
+      // Übungen dieser Session (der Context reist als Temporal-Payload).
+      dosing: (() => {
+        const chosen = new Set([...Object.values(poolRecord).flat(), ...refillSlugs, ...patternReqs.flatMap((r) => r.slugs)])
+        const inSession = dayWithFrame.filter((e) => chosen.has(e.slug))
+        return {
+          goal: dosingGoal, rules: dosingRules,
+          completedBySlug: Object.fromEntries(inSession
+            .filter((e) => (completedByExerciseId.get(e.id) ?? 0) > 0)
+            .map((e) => [e.slug, completedByExerciseId.get(e.id)!])),
+          exercises: Object.fromEntries(inSession.map((e) => [e.slug, dosingMeta(e)])),
+        }
+      })(),
+      fullPools,
+      // Lasten: nur beladbare Übungen, die in dieser Session vorkommen können.
+      loads: {
+        bodyweightKg,
+        exercises: Object.fromEntries(dayWithFrame
+          .filter((e) => !isBodyweightOnly(e.id) && (Object.values(poolRecord).some((pool) => pool.includes(e.slug))
+            || refillSlugs.has(e.slug) || patternReqs.some((r) => r.slugs.includes(e.slug))))
+          .map((e) => [e.slug, loadInputs.get(e.id) ?? {}])),
+      },
+      // Leichte Ergänzung im Kraftblock (03.12.): erst ab 75 min; nie aus den
+      // reservierten Übungen oder der Familie einer Übung des Blocks. Die
+      // überwindenden Isometrien des Tages mit Körperhälfte (alle, nicht nur
+      // die im Pool — für die Wochen-Regel).
+      strengthAdditions: {
+        reservedHeavySlugs: [...new Set([...reservedHeavy.values()].flatMap((slugs) => [...slugs]))].sort(),
+        familyBySlug: Object.fromEntries(dayExercises.filter((e) => e.family).map((e) => [e.slug, e.family!])),
+        overcomingHalf: Object.fromEntries(dayExercises.filter(isOvercomingIsometric).map((e) => [e.slug, strengthHalf(e)])),
+        allowLight: day.minutes >= LIGHT_ADDITION_MIN_MINUTES,
+        lightPreferredSlugs: dayExercises.filter((e) => e.laterality === 'unilateral').map((e) => e.slug).sort(),
+        lightCandidateSlugs: dayExercises.filter((e) => e.strength_pattern !== null && (e.intensity_score ?? 5) >= 5).map((e) => e.slug).sort(),
+      },
+      plyoMeta: (() => {
+        const plyoSlugs = new Set(fullPools['plyo'] ?? [])
+        return Object.fromEntries(dayExercises.filter((e) => plyoSlugs.has(e.slug))
+          .map((e) => [e.slug, { slot: e.plyo_slot ?? null, direction: e.plyo_direction ?? null }]))
+      })(),
+      mobilityMeta: mobilityMetaFor(dayWithFrame, [...(poolRecord['warmup'] ?? []), ...(poolRecord['cooldown'] ?? [])]),
       preferredSlugs: [...new Set(dayExercises.filter((e) => e.preferred).map((e) => e.slug))].sort(),
       // Dosierungs-Härtung (11.10.): CNS-Kandidaten, die im Warmup-Pool dieses
       // Tages tatsächlich wählbar sind — leer = Validator-Check entfällt.
       // COD-Mikro-Dosis (18.10.): bei COD-Fokus ohne Speed-Tag verengt auf COD-Drills.
-      warmupCnsPool: (() => {
+      warmupCnsAll: (() => {
         const warmupSlugs = new Set(poolRecord['warmup'] ?? [])
-        const cns = dayExercises.filter((e) => warmupSlugs.has(e.slug) && isCnsMicroDoseExercise(e))
+        return dayWithFrame.filter((e) => warmupSlugs.has(e.slug) && isCnsMicroDoseExercise(e)).map((e) => e.slug).sort()
+      })(),
+      warmupCnsPool: (() => {
+        // Nur an Tagen mit Plyo oder Unterkörper-Kraft (02.12.) — sonst leer,
+        // dann setzt runSessionV2 auch nichts ein.
+        if (!needsCnsMicroDose(workout.blocks)) return []
+        const warmupSlugs = new Set(poolRecord['warmup'] ?? [])
+        const cns = dayWithFrame.filter((e) => warmupSlugs.has(e.slug) && isCnsMicroDoseExercise(e))
         const full = cns.map((e) => e.slug).sort()
         const codDrills = cns.filter((e) => e.category_slug === 'cod').map((e) => e.slug).sort()
         return codMicroCnsPool(full, codDrills, input.pillar_levels.cod ?? 0,
@@ -498,8 +683,8 @@ export async function prepareGenerationV2(
       // Mess-Typ je wählbarem Slug (11.10.): nur die Pool-Slugs, nicht der ganze
       // Katalog — der Context reist als Temporal-Payload.
       measurementBySlug: (() => {
-        const chosen = new Set([...Object.values(poolRecord).flat(), ...sprintPoolSlugs])
-        return Object.fromEntries(dayExercises.filter((e) => chosen.has(e.slug) && e.measurement_type)
+        const chosen = new Set([...Object.values(poolRecord).flat(), ...refillSlugs, ...sprintPoolSlugs])
+        return Object.fromEntries(dayWithFrame.filter((e) => chosen.has(e.slug) && e.measurement_type)
           .map((e) => [e.slug, e.measurement_type as string]))
       })(),
     }
@@ -522,6 +707,9 @@ export async function prepareGenerationV2(
     const blocks = workout?.blocks.map((b) => b.variant ? `${b.block_type}(${b.variant})` : b.block_type).join(', ') ?? ''
     return `- ${DAY_NAMES[d.day_of_week]}: training [${d.heavy_lower ? 'heavy lower' : 'light'}${d.carries_sprint_block ? ', sprint block' : ''}] — ${blocks}`
   }).join('\n')
+  if (undosable.size > 0) {
+    notes.push(`Dosierung: keine Regel für ${[...undosable].sort().join(', ')} — aus dem Pool genommen`)
+  }
   if (notes.length > 0) console.log(`prepareGenerationV2 notes:\n  ${notes.join('\n  ')}`)
 
   const userContext = buildUserContext(input, input.injury_constraints ?? [])
@@ -545,5 +733,6 @@ export async function prepareGenerationV2(
     prebuiltSessions: prebuiltSessions as any,
     injuryAdjusted,
     injuryConflicts,
+    hypertrophyFocus: dosingGoal === 'hypertrophy',
   }
 }

@@ -17,12 +17,3 @@ export const TAPE_MAX_CM: Record<string, number> = {
     mb_overhead_throw: 1500,
 };
 export const TAPE_DEFAULT_MAX_CM = 400;
-
-// Number rail upper bound per count-based assessment slug (reps).
-export const REP_RAIL_MAX: Record<string, number> = {
-    max_pushups: 100,
-    max_pullups: 50,
-    max_dips: 60,
-    clap_pushups: 50,
-};
-export const REP_RAIL_DEFAULT_MAX = 100;

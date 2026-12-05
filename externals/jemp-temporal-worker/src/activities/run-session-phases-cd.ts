@@ -2,6 +2,7 @@
 import { getOpenAIClient } from 'src/utils/openai'
 import { runSessionCD, PlannedSession, SessionBuildInput } from 'src/plan-generation/generate-plan'
 import { runSessionV2 } from 'src/plan-generation/v2/run-session-v2'
+import { usedSlugsFromSummaries } from 'src/plan-generation/v2/week-variation'
 import { PreviousSessionSummary } from 'src/plan-generation/prompts'
 
 export async function runSessionPhasesCD(input: {
@@ -26,6 +27,7 @@ export async function runSessionPhasesCD(input: {
       weekSummary: input.weekPlanSummary,
       previousSummaries: input.previousSessionSummaries.map((ps: PreviousSessionSummary) =>
         `Tag ${ps.day_of_week}: ${ps.blocks.map((b: PreviousSessionSummary['blocks'][number]) => b.exercises.map((e: { slug: string }) => e.slug).join(', ')).join(' | ')}`),
+      usedThisWeek: usedSlugsFromSummaries(input.previousSessionSummaries),
       orderIndex: input.sessionIndex,
     }, openai) as Promise<PlannedSession>
   }

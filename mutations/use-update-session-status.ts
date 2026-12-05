@@ -8,15 +8,22 @@ type SessionStatus = Enums<'session_status'>;
 type UpdateSessionStatusParams = {
     sessionId: string;
     status: SessionStatus;
+    // Session-Logger: Startzeitpunkt vom Gerät (Start ohne Netz wird nachgeholt).
+    // Bei 'completed' nur mitgeben, wenn die Session noch kein started_at hat.
+    startedAt?: string;
+    // Session-Logger: pausierte Zeit der Session-Uhr, nur bei 'completed'.
+    pausedSeconds?: number;
 };
 
-async function updateSessionStatus({ sessionId, status }: UpdateSessionStatusParams) {
+async function updateSessionStatus({ sessionId, status, startedAt, pausedSeconds }: UpdateSessionStatusParams) {
     const updates: TablesUpdate<'workout_sessions'> = { status };
 
     if (status === 'in_progress') {
-        updates.started_at = new Date().toISOString();
+        updates.started_at = startedAt ?? new Date().toISOString();
     } else if (status === 'completed') {
         updates.completed_at = new Date().toISOString();
+        if (startedAt) updates.started_at = startedAt;
+        if (pausedSeconds !== undefined) updates.paused_seconds = pausedSeconds;
     }
 
     const { data, error } = await supabase

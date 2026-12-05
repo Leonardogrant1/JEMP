@@ -11,6 +11,12 @@ import type { PlannedSessionLike } from './build-speed-session'
 import { buildConditioningFinisherBlock } from './build-simple-sessions'
 import { trainingSessionTitle } from './session-title'
 import { V2_SESSION_PROMPT } from './v2-prompts'
+import { applyDosingRules, RULE_DOSED_BLOCK_TYPES, type DosingContext } from './apply-dosing'
+import type { DosingMode } from './dosing'
+import { applyWeekVariation, dedupeWithinBlocks, type PlyoMeta } from './week-variation'
+import { capWarmupHolds, enforceCooldownOrder, placeWarmupStatics, type MobilityMeta } from './frame-mobility'
+import { applyLoads, type LoadContext } from './load'
+import { overcomingPoolLine, settleStrengthAdditions, withoutUsedOvercoming, type StrengthAdditionMeta } from './strength-additions'
 
 function toEnum(values: string[]): z.ZodTypeAny {
   const unique = [...new Set(values)].filter(Boolean)
@@ -81,6 +87,10 @@ export function findV2Violations(
      *  Prompt-Vorgabe (4–6 bzw. 3–5), damit der Retry nicht ständig feuert. */
     minWarmup?: number
     minCooldown?: number
+    /** Blöcke, deren Sätze/Wdh./Sekunden die Regel-Dosierung überschreibt
+     *  (02.12.): dort sind falsche Einheiten oder eine fehlende Dosis kein
+     *  Grund für einen zweiten Versuch. Fehlt = alles wird geprüft. */
+    ruleDosedBlocks?: Set<string>
   } = {},
 ): string[] {
   const violations: string[] = []
@@ -102,19 +112,24 @@ export function findV2Violations(
       if (pool && !pool.slugs.has(e.exercise_slug)) {
         violations.push(`"${e.exercise_slug}" ist nicht im Pool von Block "${b.block_type}"`)
       }
+      const m = checks.measurementBySlug?.[e.exercise_slug]
+      // Regel-dosiert: die Regel setzt Wdh. bzw. Sekunden selbst. Ausnahme
+      // sind Distanz-Übungen und alles, woran das LLM Meter geschrieben hat —
+      // beides überspringt applyDosingRules.
+      const overwritten = (checks.ruleDosedBlocks?.has(b.block_type) ?? false)
+        && m !== 'distance' && !((e.target_distance_meters ?? 0) > 0)
       // Dosierungs-Härtung (QA 11.10.): jede Übung braucht eine echte Dosis —
       // Platzhalter (0/-1) zählen nicht.
       const dosed = (e.target_reps_max ?? 0) > 0 || (e.target_duration_seconds ?? 0) > 0 || (e.target_distance_meters ?? 0) > 0
-      if (!dosed) {
+      if (!dosed && !overwritten) {
         violations.push(`"${e.exercise_slug}" in Block "${b.block_type}" hat keine Dosierung — setze target_reps_min/max ODER target_duration_seconds ODER target_distance_meters`)
       }
-      if (e.target_load_type === 'kg' && !((e.target_load_value ?? 0) > 0)) {
-        violations.push(`"${e.exercise_slug}" in Block "${b.block_type}": target_load_type "kg" braucht target_load_value > 0 — setze eine realistische Last oder nutze rpe/bodyweight`)
-      }
+      // Lasten setzt der Code (03.12.) — eine „0 kg" des LLM ist kein Grund
+      // für einen zweiten Versuch mehr; fixInvalidLoads räumt den Rest auf.
       // Mess-Typ (QA 11.10.): der Katalog kennt die richtige Einheit — ein
       // Stretch als "1×1 Rep" oder ein A-Skip als "2 Reps" ist ein Mess-Typ-
       // Fehler, keine Geschmacksfrage. reps_or_duration bleibt frei.
-      const m = checks.measurementBySlug?.[e.exercise_slug]
+      if (overwritten) continue
       if (m === 'duration' && !((e.target_duration_seconds ?? 0) > 0)) {
         violations.push(`"${e.exercise_slug}" in Block "${b.block_type}" ist eine Dauer-Übung — setze target_duration_seconds (Sekunden), nicht Wiederholungen`)
       } else if (m === 'distance' && !((e.target_distance_meters ?? 0) > 0)) {
@@ -205,13 +220,18 @@ export type V2SessionContext = {
    *  string[] wegen der Temporal-Payload-Serialisierung. planeFocus/planeSlugs
    *  (Spec 2026-10-11 §4.3): Ebenen-Betonung des Musters für die Prompt-Ansage. */
   patternReqs?: Array<{ block_type: string; pattern: string; emphasis: 'heavy' | 'normal'; slugs: string[];
-    planeFocus?: 'frontal' | 'transverse'; planeSlugs?: string[] }>
+    planeFocus?: 'frontal' | 'transverse'; planeSlugs?: string[];
+    /** Voller Muster-Pool des Tages — Nachrück-Quelle für die Variation. */
+    fullSlugs?: string[] }>
   /** Sport-Präferenzen (QA 10.10.): Übungen aus exercise_sport_groups für die
    *  Gruppe des Users — werden im Prompt explizit als bevorzugt genannt. */
   preferredSlugs?: string[]
   /** CNS-Mikro-Dosis-Kandidaten im Warmup-Pool dieses Tages (Dosierungs-
    *  Härtung 11.10.) — leer/fehlend = kein Validator-Check. */
   warmupCnsPool?: string[]
+  /** Alle Aktivierungs-Übungen im Warmup-Pool des Tages, auch wenn heute nur
+   *  ein Teil gefordert ist (COD-Fokus) — zum Ersetzen statt Anhängen. */
+  warmupCnsAll?: string[]
   /** Mess-Typ je wählbarem Slug (QA 11.10.): reps|duration|distance|
    *  reps_or_duration — treibt Prompt-Marker und Validator-Check. */
   measurementBySlug?: Record<string, string>
@@ -224,6 +244,34 @@ export type V2SessionContext = {
    *  prepare-v2 abgeleitet — treibt capLightOnlyIntensity (deterministische
    *  Intensitäts-Kappung, Spec §3). */
   lightOnlySlugs?: string[]
+  /** Regel-Dosierung (Spec 2026-12-01): Regeln, Ziel und Abschlüsse je Übung.
+   *  Fehlt nur bei Alt-Payloads laufender Workflows — dann bleibt die
+   *  LLM-Dosierung stehen. */
+  dosing?: DosingContext
+  /** Übungen der Session ohne beladbares Equipment — immer bodyweight. */
+  bodyweightOnlySlugs?: string[]
+  /** Mobility-Art je Slug in Warm-up- und Cooldown-Pool (02.12.) — treibt
+   *  Reihenfolge und Haltezeit im Rahmen. Fehlt bei Alt-Payloads. */
+  mobilityMeta?: MobilityMeta
+  /** Slot und Richtung je Slug im Plyo-Pool (02.12.) — für die Variation
+   *  innerhalb der Woche. Fehlt bei Alt-Payloads. */
+  plyoMeta?: PlyoMeta
+  /** Volle Tages-Pools der Fenster-Blöcke (accessory, optional, plyo) —
+   *  Nachrück-Quelle für die Variation innerhalb der Woche. */
+  fullPools?: Record<string, string[]>
+  /** Leichte Ergänzung im Kraftblock (03.12.): Familien, reservierte Übungen,
+   *  überwindende Isometrien. Fehlt bei Alt-Payloads — dann bleibt die LLM-Auswahl stehen. */
+  strengthAdditions?: StrengthAdditionMeta
+  /** Lasten aus dem Code (03.12.): letztes Gewicht, Assessment-1RM, Körper-
+   *  gewicht. Fehlt bei Alt-Payloads — dann bleibt die LLM-Last stehen. */
+  loads?: LoadContext
+}
+
+/** Dosierungs-Modus der Session: Spielwoche (maintenance) und Kompakt-Session
+ *  stehen beide für „Volumen runter, Intensität bleibt" — dieselbe Gleich-
+ *  setzung wie in estimateMinutes, das beide mit 0.7 rechnet. */
+export function dosingModeFor(day: Pick<PlacedDay, 'dose' | 'minutes'>): DosingMode {
+  return day.dose === 'maintenance' || day.minutes <= COMPACT_SESSION_THRESHOLD_MINUTES ? 'reduced' : 'normal'
 }
 
 /**
@@ -267,6 +315,64 @@ export function zeroWarmupCooldownRest(
   }
 }
 
+/** Aktivierung im Warm-up (02.12.): das LLM lässt die CNS-Mikro-Dosis oft
+ *  weg — früher kostete das einen zweiten Versuch, jetzt setzt der Code sie
+ *  ans Ende des Warm-ups. Steht schon eine ANDERE Aktivierung drin (z. B.
+ *  High Knees, wenn heute ein COD-Drill Pflicht ist), wird die ersetzt — zwei
+ *  Aktivierungen wären eine zu viel. Die Dosierung kommt danach aus den
+ *  Regeln. Gibt den eingesetzten Slug zurück, sonst null. */
+export function ensureWarmupCns(
+  blocks: Array<{ block_type: string; exercises: Array<{ exercise_slug: string; order_index?: number }> }>,
+  cnsSlugs: string[], offset: number,
+  /** Alle Aktivierungs-Übungen des Tages, auch die heute nicht geforderten. */
+  allCnsSlugs: string[] = [],
+): string | null {
+  if (cnsSlugs.length === 0) return null
+  const warmup = blocks.find((b) => b.block_type === 'warmup')
+  if (!warmup || warmup.exercises.length === 0) return null
+  if (warmup.exercises.some((e) => cnsSlugs.includes(e.exercise_slug))) return null
+  const sorted = [...cnsSlugs].sort()
+  const slug = sorted[((offset % sorted.length) + sorted.length) % sorted.length]
+  const other = warmup.exercises.find((e) => allCnsSlugs.includes(e.exercise_slug))
+  if (other) {
+    other.exercise_slug = slug
+    return slug
+  }
+  const template = warmup.exercises[warmup.exercises.length - 1]
+  warmup.exercises.push({
+    ...template, exercise_slug: slug, order_index: warmup.exercises.length,
+    ...({ target_load_type: 'bodyweight', target_load_value: -1, notes: '' } as object),
+  })
+  return slug
+}
+
+/** Eine Aktivierung, und die zuletzt (03.12.): das LLM wählte High Knees UND
+ *  Butt Kicks bzw. stellte Neck Circles hinter die High Knees. Behalten wird
+ *  die heute geforderte, sonst die erste; gestrichen wird nur, solange das
+ *  Warm-up den Mindestumfang hält. Gibt die gestrichenen Slugs zurück. */
+export function finishWarmupActivation(
+  blocks: Array<{ block_type: string; exercises: Array<{ exercise_slug: string; order_index?: number }> }>,
+  allCnsSlugs: string[], requiredSlugs: string[], minExercises: number,
+): string[] {
+  const warmup = blocks.find((b) => b.block_type === 'warmup')
+  if (!warmup) return []
+  const activations = warmup.exercises.filter((e) => allCnsSlugs.includes(e.exercise_slug))
+  if (activations.length === 0) return []
+  const keep = activations.find((e) => requiredSlugs.includes(e.exercise_slug)) ?? activations[0]
+  const removed: string[] = []
+  for (const e of activations) {
+    if (e === keep || warmup.exercises.length <= minExercises) continue
+    warmup.exercises.splice(warmup.exercises.indexOf(e), 1)
+    removed.push(e.exercise_slug)
+  }
+  if (removed.length === activations.length - 1) {
+    warmup.exercises.splice(warmup.exercises.indexOf(keep), 1)
+    warmup.exercises.push(keep)
+  }
+  warmup.exercises.forEach((e, i) => { e.order_index = i })
+  return removed
+}
+
 /** Last-Härtung (QA 18.10.): der Retry-Fallback übernimmt nach MAX_ATTEMPTS
  * die letzte Session trotz offener Validator-Violations — "0 kg" und
  * "pace 0" (an A-Skips und sogar box_breathing) erreichten so die App.
@@ -300,6 +406,25 @@ export function fixInvalidLoads(
           e.target_load_value = defaultRpe
           break
       }
+    }
+  }
+}
+
+/** Körpergewichtsübungen (Befund 01.12.): das LLM gab ab_wheel_rollout in
+ *  23 von 136 Fällen RPE — die App fragt bei RPE nach kg, an einem Ab Wheel
+ *  gibt es aber nichts zu beladen. Was sich laut Katalog nicht beladen lässt
+ *  (isLoadable), ist bodyweight, egal was das LLM wählt. Läuft VOR
+ *  flagAmrapExercises, das auf bodyweight schaut. */
+export function enforceBodyweightLoads(
+  blocks: Array<{ block_type: string; exercises: Array<{ exercise_slug: string; target_load_type: string; target_load_value: number }> }>,
+  bodyweightOnlySlugs: Set<string>,
+): void {
+  if (bodyweightOnlySlugs.size === 0) return
+  for (const b of blocks) {
+    for (const e of b.exercises ?? []) {
+      if (!bodyweightOnlySlugs.has(e.exercise_slug)) continue
+      e.target_load_type = 'bodyweight'
+      e.target_load_value = -1
     }
   }
 }
@@ -481,12 +606,26 @@ export async function runSessionV2(
     userContext: string
     weekSummary: string
     previousSummaries: string[]
+    /** Slugs aus den Kraft-, Accessory-, Optional-, Core- und Plyo-Blöcken
+     *  der Vorgänger-Sessions (usedSlugsFromSummaries). */
+    usedThisWeek?: string[]
     orderIndex: number
   },
   openai: OpenAI,
 ): Promise<PlannedSessionLike> {
-  const { workout, day, pools, sprintPool, userContext, weekSummary, previousSummaries, orderIndex } = input
-  const patternReqs: PatternRequirement[] = (input.patternReqs ?? []).map((r) => ({ ...r, slugs: new Set(r.slugs) }))
+  const { workout, day, sprintPool, userContext, weekSummary, previousSummaries, orderIndex } = input
+  // Variation innerhalb der Woche (02.12.): verbrauchte Übungen fallen aus den
+  // Pools — Prompt UND Validator sehen dieselbe verengte Auswahl.
+  const varied = applyWeekVariation({
+    pools: input.pools, patternReqs: input.patternReqs ?? [],
+    usedSlugs: input.usedThisWeek ?? [], plyoMeta: input.plyoMeta, fullPools: input.fullPools,
+  })
+  for (const note of varied.notes) console.log(`runSessionV2 day ${day.day_of_week}: ${note}`)
+  // Alt-Payloads ohne das Feld: Ergänzung bleibt erlaubt, wie sie das LLM wählt.
+  const strengthAdditions = input.strengthAdditions ?? { reservedHeavySlugs: [], familyBySlug: {}, overcomingHalf: {}, allowLight: true }
+  // Überwindende Isometrie: höchstens einmal je Körperhälfte pro Woche.
+  const pools = withoutUsedOvercoming(varied.pools, strengthAdditions.overcomingHalf, input.usedThisWeek ?? [])
+  const patternReqs: PatternRequirement[] = varied.patternReqs.map((r) => ({ ...r, slugs: new Set(r.slugs) }))
 
   const expectedBlocks = workout.blocks.map((b) => b.block_type as string)
   if (day.carries_sprint_block && sprintPool.length > 0) {
@@ -503,7 +642,11 @@ export async function runSessionV2(
     const reqsForBlock = patternReqs.filter((r) => r.block_type === bt)
     const mm = input.measurementBySlug ?? {}
     if (reqsForBlock.length > 0) {
-      poolLines.push(`- \`${bt}\`: ${reqsForBlock.map((r) => `${r.pattern}: [${withMeasurementMarkers([...r.slugs], mm)}]`).join(' | ')}`)
+      const groups = reqsForBlock.map((r) => `${r.pattern}: [${withMeasurementMarkers([...r.slugs], mm)}]`)
+      const isometric = strengthAdditions.allowLight && reqsForBlock.some((r) => r.emphasis === 'heavy')
+        ? overcomingPoolLine(pool, strengthAdditions.overcomingHalf, mm) : null
+      if (isometric) groups.push(isometric)
+      poolLines.push(`- \`${bt}\`: ${groups.join(' | ')}`)
     } else {
       poolLines.push(`- \`${bt}\`: ${withMeasurementMarkers(pool, mm) || '(leer)'}`)
     }
@@ -519,7 +662,7 @@ export async function runSessionV2(
     workout, day, poolLines,
     sprintPoolLine: day.carries_sprint_block ? sprintPool.join(', ') : null,
     preferredLine: preferredInSession.length > 0 ? preferredInSession.join(', ') : null,
-    planeFocusLines: buildPlaneFocusLines(input.patternReqs ?? []),
+    planeFocusLines: buildPlaneFocusLines(varied.patternReqs),
     userContext, weekSummary, previousSummaries,
   })
 
@@ -548,14 +691,17 @@ export async function runSessionV2(
     }
     lastSession = JSON.parse(choice.message.content)
     const compact = day.minutes <= COMPACT_SESSION_THRESHOLD_MINUTES
+    // Die CNS-Mikro-Dosis prüft der Validator nicht mehr (02.12.): fehlt sie,
+    // setzt ensureWarmupCns sie unten ein — kein zweiter Versuch dafür.
     const violations = findV2Violations(lastSession as any, poolMap, expectedBlocks, patternReqs, {
-      warmupCnsSlugs: day.suppress_micro_dose ? [] : (input.warmupCnsPool ?? []),
+      // Einheiten nur dort prüfen, wo die LLM-Dosierung stehen bleibt.
+      ruleDosedBlocks: input.dosing ? RULE_DOSED_BLOCK_TYPES : undefined,
       measurementBySlug: input.measurementBySlug,
       minWarmup: compact ? 2 : 3, minCooldown: 2,
     })
     if (violations.length === 0) break
     feedback = violations.map((v) => `- ${v}`).join('\n')
-    console.warn(`runSessionV2 day ${day.day_of_week} attempt ${attempt}: ${violations.length} violations`)
+    console.warn(`runSessionV2 day ${day.day_of_week} attempt ${attempt}: ${violations.length} violations\n${feedback}`)
   }
   if (!lastSession) throw new Error(`runSessionV2: no usable completion for day ${day.day_of_week}`)
 
@@ -563,10 +709,34 @@ export async function runSessionV2(
   // before the cooldown — its minutes were already budgeted by the layout engine.
   const blocks = [...(lastSession as any).blocks]
   attachBlockEmphasis(blocks, workout.blocks as any)
+  // Mobility im Rahmen (02.12.): VOR Mess-Typ und Dosierung, weil hier
+  // Übungen ersetzt werden können — die neue bekommt danach ihre Regel.
+  const mobilityMeta = input.mobilityMeta ?? {}
+  enforceCooldownOrder(blocks, mobilityMeta, pools['cooldown'] ?? [])
+  placeWarmupStatics(blocks, mobilityMeta, pools['warmup'] ?? [])
+  const cnsAdded = ensureWarmupCns(blocks, day.suppress_micro_dose ? [] : (input.warmupCnsPool ?? []),
+    (input.conditioningFinisherOffset ?? 0) + orderIndex, input.warmupCnsAll ?? [])
+  if (cnsAdded) console.log(`runSessionV2 day ${day.day_of_week}: Aktivierung fehlte im Warm-up — ${cnsAdded} eingesetzt`)
+  const allCns = input.warmupCnsAll ?? []
+  const cnsRemoved = finishWarmupActivation(blocks, allCns, input.warmupCnsPool ?? [],
+    day.minutes <= COMPACT_SESSION_THRESHOLD_MINUTES ? 2 : 3)
+  if (cnsRemoved.length > 0) console.log(`runSessionV2 day ${day.day_of_week}: zweite Aktivierung im Warm-up gestrichen — ${cnsRemoved.join(', ')}`)
+  for (const note of dedupeWithinBlocks(blocks, pools, patternReqs)) console.log(`runSessionV2 day ${day.day_of_week}: ${note}`)
+  for (const note of settleStrengthAdditions(blocks, pools, patternReqs, strengthAdditions)) console.log(`runSessionV2 day ${day.day_of_week}: ${note}`)
   zeroWarmupCooldownRest(blocks)
   fixInvalidLoads(blocks)
   attachPatternAssignment(blocks, patternReqs)
   enforceMeasurementTypes(blocks, input.measurementBySlug)
+  // Regel-Dosierung (Spec 2026-12-01): Sätze, Wdh./Sekunden und Pausen kommen
+  // aus dosing_rules, nicht vom LLM. NACH attachPatternAssignment (die Rolle
+  // im Kraftblock ist pattern_emphasis) und enforceMeasurementTypes; VOR
+  // flagAmrapExercises, das auf die gesetzten Wdh. schaut.
+  enforceBodyweightLoads(blocks, new Set(input.bodyweightOnlySlugs ?? []))
+  if (input.dosing) applyDosingRules(blocks, input.dosing, dosingModeFor(day))
+  else console.warn(`runSessionV2 day ${day.day_of_week}: kein Dosierungs-Kontext — LLM-Dosierung bleibt stehen`)
+  // Lasten (03.12.): NACH der Dosierung — die Umrechnung braucht die Wdh.
+  if (input.loads) applyLoads(blocks, input.loads)
+  capWarmupHolds(blocks, mobilityMeta)
   flagAmrapExercises(blocks)
   // Verletzungs-Constraint (Finding 3): light_only-Kappung NACH flagAmrap-
   // Exercises (braucht das gesetzte is_amrap), vor dem Forbidden-Strip.
@@ -600,6 +770,8 @@ export async function runSessionV2(
     // Sportart und Tag-Nummer ein. Fokus-Titel (10.10.) aus den GEPLANTEN
     // Blöcken — nur die tragen patterns/variant, die Output-Blöcke nicht.
     name: trainingSessionTitle(workout.blocks as any, day),
+    // Deterministisch statt vom LLM gewählt: Spielwoche = reduced.
+    mode_slug: day.dose === 'maintenance' ? 'reduced' : 'full',
     blocks,
     day_of_week: day.day_of_week,
     order_index: orderIndex,

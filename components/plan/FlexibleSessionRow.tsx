@@ -29,6 +29,9 @@ export function FlexibleSessionRow({ session, window: allowedDays, theme }: Prop
     const todayDow = toDow(new Date());
     const scheduledDate = new Date(session.scheduled_at!);
     const done = session.status !== 'scheduled';
+    // Erst der erste bewusste Reschedule setzt original_scheduled_at — bis
+    // dahin ist scheduled_at nur die Generator-Empfehlung.
+    const placed = session.original_scheduled_at !== null;
 
     // Letzter legaler Tag der laufenden Woche (ab heute) → Dringlichkeits-Zustand
     const remainingLegal = allowedDays.filter((d) => d >= todayDow);
@@ -60,7 +63,7 @@ export function FlexibleSessionRow({ session, window: allowedDays, theme }: Prop
                 <JempText type="caption" color={lastChance ? GradientMid : theme.textMuted}>
                     {lastChance
                         ? t('plan.flexible_last_chance')
-                        : `${session.estimated_duration_minutes ?? 30} min · ${t('plan.flexible_recommended', { day: t(`plan.day_${toDow(scheduledDate)}` as never) })}`}
+                        : `${session.estimated_duration_minutes ?? 30} min · ${t(placed ? 'plan.flexible_planned' : 'plan.flexible_recommended', { day: t(`plan.day_${toDow(scheduledDate)}` as never) })}`}
                 </JempText>
             </View>
             <View style={styles.cta}>
