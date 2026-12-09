@@ -2,7 +2,7 @@
   "expo": {
     "name": "JEMP",
     "slug": "jemp",
-    "version": "3.3.0",
+    "version": "3.3.1",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "jemp",
