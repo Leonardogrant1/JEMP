@@ -6,8 +6,10 @@ import { CategoryHistoryPoint } from "@/queries/use-user-category-history-query"
 import { Ionicons } from "@expo/vector-icons";
 import { BlurView } from "expo-blur";
 import { LinearGradient } from "expo-linear-gradient";
+import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, View } from "react-native";
 import { JempText } from "../jemp-text";
+import { ShareHintBubble, ShareHintPulse } from "./share-hint";
 import { TrajectoryChart } from "./trajectory-chart";
 
 interface ProgressHeroCardProps {
@@ -19,9 +21,11 @@ interface ProgressHeroCardProps {
     ctaLabel?: string;
     onCtaPress?: () => void; // shown inside the empty state instead of the chart
     tier?: { label: string; color: string } | null; // overall tier subline, e.g. "Apex"
+    onShare?: () => void; // Teilen-Icon oben rechts — nur mit Score
+    shareHint?: { onDismiss: () => void } | null; // Einmal-Hinweis am Teilen-Icon
 }
 
-export function ProgressHeroCard({ label, score, trend, chartData, emptyLabel, ctaLabel, onCtaPress, tier }: ProgressHeroCardProps) {
+export function ProgressHeroCard({ label, score, trend, chartData, emptyLabel, ctaLabel, onCtaPress, tier, onShare, shareHint }: ProgressHeroCardProps) {
     const colorScheme = useColorScheme();
     const isDark = (colorScheme ?? 'dark') === 'dark';
     const theme = Colors[isDark ? 'dark' : 'light'];
@@ -32,6 +36,7 @@ export function ProgressHeroCard({ label, score, trend, chartData, emptyLabel, c
     const trendColor = trendUp ? Cyan[400] : '#ef4444';
     const trendPillBg = trendUp ? 'rgba(61, 158, 203, 0.18)' : 'rgba(239, 68, 68, 0.15)';
     const displayScore = useCountUp(score);
+    const { t } = useTranslation();
 
     return (
         <View style={[styles.card, { borderColor }]}>
@@ -40,6 +45,21 @@ export function ProgressHeroCard({ label, score, trend, chartData, emptyLabel, c
                 tint={isDark ? 'dark' : 'light'}
                 style={[styles.glassFill, { backgroundColor: glassOverlay }]}
             />
+            {onShare && score !== null && (
+                <View style={styles.shareAnchor}>
+                    {shareHint && <ShareHintPulse />}
+                    <Pressable
+                        onPress={onShare}
+                        hitSlop={10}
+                        accessibilityRole="button"
+                        accessibilityLabel={t('progress_share.share')}
+                        style={[styles.shareBtn, { backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.05)' }]}
+                    >
+                        <Ionicons name="share-outline" size={18} color={theme.text} />
+                    </Pressable>
+                </View>
+            )}
+            {onShare && score !== null && shareHint && <ShareHintBubble onDismiss={shareHint.onDismiss} />}
             <View style={styles.header}>
                 <JempText type="caption" color={theme.textMuted} style={styles.label}>
                     {label}
@@ -141,6 +161,8 @@ const styles = StyleSheet.create({
         paddingVertical: 4,
     },
     trendText: { fontWeight: '600' },
+    shareAnchor: { position: 'absolute', top: 12, right: 12, zIndex: 1, width: 36, height: 36 },
+    shareBtn: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
     tierLabel: { letterSpacing: 1, fontWeight: '700' },
     emptyWrap: {
         height: CHART_HEIGHT,

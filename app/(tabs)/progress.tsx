@@ -2,6 +2,8 @@ import { JempText } from '@/components/jemp-text';
 import { AssessmentRow } from '@/components/progress/assessment-row';
 import { CategoryStatGrid } from '@/components/progress/category-stat-grid';
 import { ProgressHeroCard } from '@/components/progress/progress-hero-card';
+import { ProgressStoryCard, type ProgressStoryRow } from '@/components/progress/ProgressStoryCard';
+import { ShareStoryModal } from '@/components/share/ShareStoryModal';
 import { useTabBarInset } from '@/components/tab-bar';
 import { Skeleton } from '@/components/ui/skeleton';
 import { getCategoryLabelShort } from '@/constants/category-labels';
@@ -9,6 +11,8 @@ import { ALL_STAT_SLUGS, TIME_FRAMES } from '@/constants/progress-constants';
 import { Colors, Cyan, Electric } from '@/constants/theme';
 import { tierForScore } from '@/constants/tiers';
 import { computeTrend, timeFrameToSince } from '@/helpers/progress-helpers';
+import { displayMetricValue } from '@/helpers/units';
+import { useUnitSystem } from '@/hooks/use-unit-system';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useOverallScore } from '@/hooks/use-overall-score';
 import { useCurrentUser } from '@/providers/current-user-provider';
@@ -18,6 +22,8 @@ import { overallSeries, pillarSourceStatus } from '@/lib/pillar-score';
 import { usePillarWeightsQuery } from '@/queries/use-pillar-weights-query';
 import { useUserCategoryLevelsQuery } from '@/queries/use-user-category-levels-query';
 import { useDevToolsStore } from '@/stores/dev-tools-store';
+import { useShareHintStore } from '@/stores/share-hint-store';
+import { trackerManager } from '@/lib/tracking/tracker-manager';
 import { TimeFrame } from '@/types/progress-types';
 import { devLog } from '@/utils/dev-log';
 import { Ionicons } from '@expo/vector-icons';
@@ -44,6 +50,10 @@ export default function ProgressScreen() {
 
     const [selectedCategory, setSelectedCategory] = useState<string>('all');
     const [timeFrame, setTimeFrame] = useState<TimeFrame>('3M');
+    const [shareOpen, setShareOpen] = useState(false);
+    const unitSystem = useUnitSystem();
+    const shareHintPending = useShareHintStore((s) => s.hydrated && !s.progressHintSeen);
+    const setShareHintSeen = useShareHintStore((s) => s.setProgressHintSeen);
     const hideSparklineData = useDevToolsStore(s => s.hideSparklineData);
     const hideHistory = __DEV__ && hideSparklineData;
 
@@ -104,6 +114,29 @@ export default function ProgressScreen() {
     const heroScore = selectedCategory === 'all'
         ? overallScore
         : categoryLevels?.[selectedCategory] ?? null;
+    const heroTier = selectedCategory === 'all' && heroScore !== null
+        ? { label: t(tierForScore(heroScore).i18nKey), color: tierForScore(heroScore).color }
+        : null;
+
+    // Story-Karte: Gesamt → Säulen als Balken, eine Säule → ihre Tests.
+    // Rückgänge werden nicht geteilt — Zuwachs nur, wenn es einer ist.
+    const shareRows: ProgressStoryRow[] = selectedCategory === 'all'
+        ? ALL_STAT_SLUGS
+            .filter((slug) => !pillarWeights?.length || pillarWeights.some((w) => w.slug === slug))
+            .flatMap((slug) => {
+                const level = categoryLevels?.[slug];
+                return typeof level === 'number'
+                    ? [{ label: getCategoryLabelShort(slug, t), value: String(Math.round(level)), bar: level / 100 }]
+                    : [];
+            })
+        : (assessmentEntries ?? []).slice(0, 4).map((entry) => {
+            const latest = displayMetricValue(entry.latestValue, entry.unit, unitSystem);
+            return {
+                label: entry.name,
+                value: `${latest.value.toLocaleString()} ${latest.unit ?? ''}`.trim(),
+                change: !hideHistory && entry.percentChange !== null && entry.percentChange > 0 ? `+${entry.percentChange}%` : null,
+            };
+        });
 
     return (
         <SafeAreaView style={[styles.root, { backgroundColor: theme.background }]} edges={['top']}>
@@ -176,9 +209,20 @@ export default function ProgressScreen() {
                         emptyLabel={t('ui.progress_no_history')}
                         ctaLabel={t('ui.progress_empty_cta')}
                         onCtaPress={() => router.navigate('/(tabs)/assessments')}
-                        tier={selectedCategory === 'all' && heroScore !== null
-                            ? { label: t(tierForScore(heroScore).i18nKey), color: tierForScore(heroScore).color }
-                            : null}
+                        tier={heroTier}
+                        onShare={() => {
+                            if (shareHintPending) {
+                                setShareHintSeen();
+                                trackerManager.track('share_hint_dismissed', { kind: 'progress', via: 'share' });
+                            }
+                            setShareOpen(true);
+                        }}
+                        shareHint={shareHintPending ? {
+                            onDismiss: () => {
+                                setShareHintSeen();
+                                trackerManager.track('share_hint_dismissed', { kind: 'progress', via: 'bubble' });
+                            },
+                        } : null}
                     />
 
                     {selectedStatus && selectedStatus !== 'measured' && (
@@ -232,6 +276,26 @@ export default function ProgressScreen() {
                         </View>
                     )}
                 </ScrollView>
+            )}
+
+            {heroScore !== null && (
+                <ShareStoryModal
+                    visible={shareOpen}
+                    onClose={() => setShareOpen(false)}
+                    title={t('progress_share.share')}
+                    card={(
+                        <ProgressStoryCard
+                            label={heroLabel}
+                            score={Math.round(heroScore)}
+                            tier={heroTier}
+                            gain={!hideHistory && trend !== null && trend > 0 ? `+${trend} · ${timeFrame}` : null}
+                            series={hideHistory ? [] : chartData.map((p) => p.score)}
+                            rows={shareRows}
+                        />
+                    )}
+                    kind="progress"
+                    trackProps={{ category: selectedCategory, time_frame: timeFrame }}
+                />
             )}
         </SafeAreaView>
     );

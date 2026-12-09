@@ -19,6 +19,7 @@ import { getISOWeek, getPreviewSession, getWeekDays, toDateStr } from '@/helpers
 import { getDayVariant, isPlanCompleted, toDatabaseDow } from '@/helpers/session-helpers';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { hasCompletePlanSettings } from '@/lib/plan-settings-complete';
+import { trackerManager } from '@/lib/tracking/tracker-manager';
 import { startPlanGeneration } from '@/lib/start-plan-generation';
 import { useEquipmentSanityCheck } from '@/hooks/use-equipment-sanity-check';
 import { useNewEquipmentPrompt } from '@/hooks/use-new-equipment-prompt';
@@ -159,7 +160,12 @@ export default function PlanScreen() {
                         disabled={isReactivating}
                         onPress={() => updateSessionStatus(
                             { sessionId: session.id, status: 'scheduled' },
-                            { onSuccess: () => useToastStore.getState().show(t('ui.session_reactivated_toast')) },
+                            {
+                                onSuccess: () => {
+                                    trackerManager.track('session_reactivated', { session_id: session.id, scheduled_at: session.scheduled_at });
+                                    useToastStore.getState().show(t('ui.session_reactivated_toast'));
+                                },
+                            },
                         )}
                     >
                         <Ionicons name="refresh-outline" size={18} color={theme.text} />

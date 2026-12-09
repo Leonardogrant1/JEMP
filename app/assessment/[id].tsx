@@ -1,4 +1,7 @@
 import { AchievementCelebration } from '@/components/achievements/achievement-celebration';
+import { AssessmentResultSheet } from '@/components/assessments/AssessmentResultSheet';
+import { AssessmentStoryCard } from '@/components/assessments/AssessmentStoryCard';
+import { ShareStoryModal } from '@/components/share/ShareStoryModal';
 import { JempText } from '@/components/jemp-text';
 import { JempDialog } from '@/components/ui/jemp-dialog';
 import { NumpadSheetView } from '@/components/ui/numpad-sheet';
@@ -85,6 +88,9 @@ export default function AssessmentScreen() {
     const [showSuccess, setShowSuccess] = useState(false);
     const [celebrationUnlocks, setCelebrationUnlocks] = useState<AchievementDef[] | null>(null);
     const [showVideo, setShowVideo] = useState(false);
+    // Nach dem Speichern: Ergebnis-Sheet, von dort optional die Story-Vorschau
+    const [savedResult, setSavedResult] = useState<{ value: string; improvement: string | null } | null>(null);
+    const [resultStage, setResultStage] = useState<'sheet' | 'share' | null>(null);
     const { assessmentConfirmed, setAssessmentConfirmed, measuredJumpCm, setMeasuredJumpCm } = useModalResultStore();
 
     useFocusEffect(useCallback(() => {
@@ -175,6 +181,17 @@ export default function AssessmentScreen() {
         const converted = displayMetricValue(v, unitKey, unitSystem);
         return `${converted.value} ${UNIT_LABELS[converted.unit ?? '']?.[localeUnit] ?? converted.unit ?? ''}`;
     };
+
+    /** „+4 cm seit dem letzten Test" — nur bei echter Verbesserung */
+    const improvementText = (value: number): string | null => {
+        if (lastResult == null) return null;
+        const diff = Number((value - lastResult).toFixed(1));
+        const improved = (metric?.higher_is_better ?? true) ? diff > 0 : diff < 0;
+        if (!improved) return null;
+        const amount = isRatingBased ? String(Math.abs(diff)) : formatMetricValue(Math.abs(diff));
+        return t('assessment_share.improvement' as any, { value: `${diff > 0 ? '+' : '−'}${amount}` });
+    };
+    const rememberResult = (value: number) => setSavedResult({ value: formatMetricValue(value), improvement: improvementText(value) });
 
     const weightDisplay = weightValue;
     const weightKgValue = weightUnit === 'kg' ? weightDisplay : Math.round((weightDisplay / 2.2046) * 10) / 10;
@@ -267,6 +284,7 @@ export default function AssessmentScreen() {
                         assessment_slug: assessment.slug,
                         category_id: assessment.category_id,
                     });
+                    rememberResult(rating);
                     if (result.newUnlocks.length > 0) setCelebrationUnlocks(result.newUnlocks);
                     else setShowSuccess(true);
                 },
@@ -300,6 +318,7 @@ export default function AssessmentScreen() {
                     assessment_slug: assessment.slug,
                     category_id: assessment.category_id,
                 });
+                rememberResult(numericValue);
                 if (result.newUnlocks.length > 0) setCelebrationUnlocks(result.newUnlocks);
                 else setShowSuccess(true);
             },
@@ -700,7 +719,7 @@ export default function AssessmentScreen() {
                 visible={showSuccess}
                 onDone={() => {
                     setShowSuccess(false);
-                    router.back();
+                    setResultStage('sheet');
                 }}
             />
 
@@ -710,7 +729,7 @@ export default function AssessmentScreen() {
                 unitSystem={(profile?.unit_system === 'imperial' ? 'imperial' : 'metric') as UnitSystem}
                 onDone={() => {
                     setCelebrationUnlocks(null);
-                    router.back();
+                    setResultStage('sheet');
                 }}
                 onViewAll={() => {
                     setCelebrationUnlocks(null);
@@ -718,6 +737,36 @@ export default function AssessmentScreen() {
                     router.push('/achievements');
                 }}
             />
+
+            {savedResult && (
+                <>
+                    <AssessmentResultSheet
+                        visible={resultStage === 'sheet'}
+                        value={savedResult.value}
+                        improvement={savedResult.improvement}
+                        onShare={() => setResultStage('share')}
+                        onDone={() => {
+                            setResultStage(null);
+                            router.back();
+                        }}
+                    />
+                    <ShareStoryModal
+                        visible={resultStage === 'share'}
+                        onClose={() => setResultStage('sheet')}
+                        title={t('assessment_share.share' as any)}
+                        card={(
+                            <AssessmentStoryCard
+                                title={assessmentName}
+                                subline={new Date().toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' })}
+                                value={savedResult.value}
+                                improvement={savedResult.improvement}
+                            />
+                        )}
+                        kind="assessment"
+                        trackProps={{ assessment_slug: assessment.slug, improved: savedResult.improvement !== null }}
+                    />
+                </>
+            )}
 
             <JempDialog
                 visible={showInfo}

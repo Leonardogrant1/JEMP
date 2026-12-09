@@ -1,7 +1,7 @@
 {
   "ios": {
     "NSUserTrackingUsageDescription": "Wir verwenden Tracking, um die App zu verbessern und dir relevante Inhalte zu zeigen.",
-    "NSCameraUsageDescription": "JEMP benötigt Zugriff auf deine Kamera, um ein Foto aufzunehmen.",
-    "NSPhotoLibraryUsageDescription": "JEMP benötigt Zugriff auf deine Fotos, um Referenzbilder hochzuladen."
+    "NSCameraUsageDescription": "JEMP nutzt deine Kamera, um deine Sprunghöhe per Video zu messen, ein Workout-Foto zum Teilen aufzunehmen oder Anhänge für Support-Anfragen zu fotografieren.",
+    "NSPhotoLibraryUsageDescription": "JEMP nutzt deine Fotos, z. B. als Hintergrund für dein geteiltes Workout oder als Anhang an Support-Anfragen."
   }
 }

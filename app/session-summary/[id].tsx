@@ -1,6 +1,9 @@
 import { JempText } from '@/components/jemp-text';
 import { CountUp } from '@/components/session-summary/CountUp';
-import { SessionHighlights } from '@/components/session-summary/SessionHighlights';
+import { milestoneLabel, SessionHighlights, topSetLabel } from '@/components/session-summary/SessionHighlights';
+import { ShareStoryCard, type ShareStoryCardProps } from '@/components/session-summary/ShareStoryCard';
+import { ShareButton } from '@/components/share/ShareButton';
+import { ShareStoryModal } from '@/components/share/ShareStoryModal';
 import { SummaryExerciseList } from '@/components/session-summary/SummaryExerciseList';
 import { SummaryRing } from '@/components/session-summary/SummaryRing';
 import { WorkoutPulse } from '@/components/session-summary/WorkoutPulse';
@@ -27,6 +30,8 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 const RING_SIZE = 232;
 // Platz, den der schwebende Teilen-Knopf über der Safe-Area braucht
 const SHARE_BAR_HEIGHT = 64;
+// Mehr Erfolge sprengen die Story-Karte
+const MAX_STORY_ACHIEVEMENTS = 3;
 // Der Screen baut sich von oben nach unten auf
 const STEP_MS = 110;
 const enter = (step: number) => FadeInDown.duration(420).delay(step * STEP_MS);
@@ -130,9 +135,11 @@ export default function SessionSummaryScreen() {
         }
     }
 
+    const [shareOpen, setShareOpen] = useState(false);
+
     function onSharePress() {
-        // TODO: Teilen als Instagram-Story (wie bei Veezy)
         Haptics.selectionAsync();
+        setShareOpen(true);
     }
 
     if (isLoading) {
@@ -159,6 +166,24 @@ export default function SessionSummaryScreen() {
         ? new Date(session.completed_at).toLocaleDateString(i18n.language, { day: 'numeric', month: 'long' })
         : null;
     const subline = [date, minutes !== null ? `${minutes} ${t('ui.min')}` : null].filter(Boolean).join(' · ');
+
+    // Story-Karte: die Minuten stehen dort groß, darum nur das Datum darunter
+    const shareCard: ShareStoryCardProps = {
+        title: session.name,
+        subline: date ?? '',
+        minutes: minutes !== null ? String(minutes) : '–',
+        minutesLabel: t('ui.min'),
+        stats: [
+            { label: t('logger.volume' as any), value: formatVolume(stats.volumeKg, i18n.language) },
+            { label: t('ui.sets'), value: String(stats.sets) },
+            { label: t('ui.reps'), value: String(stats.reps) },
+        ],
+        // Nur echte Bestwerte — verdächtige Werte werden nicht gefeiert
+        achievements: highlights
+            .filter(h => h.milestone && !h.milestone.suspect)
+            .slice(0, MAX_STORY_ACHIEVEMENTS)
+            .map(h => ({ name: h.name, value: topSetLabel(h.top, t, i18n.language), label: milestoneLabel(h.milestone!, t, i18n.language) })),
+    };
 
     return (
         <SafeAreaView style={[styles.root, { backgroundColor: theme.background }]} edges={['top']}>
@@ -231,21 +256,30 @@ export default function SessionSummaryScreen() {
                 </Animated.View>
             </ScrollView>
 
-            {/* Schwebender Teilen-Knopf — die Instagram-Story-Logik folgt, bis dahin ohne Funktion */}
+            {/* Schwebender Teilen-Knopf — öffnet die Story-Vorschau mit Foto */}
             <Animated.View
                 entering={FadeInUp.duration(420).delay(6 * STEP_MS)}
                 style={[styles.shareWrap, { paddingBottom: insets.bottom + 8 }]}
                 pointerEvents="box-none"
             >
-                <Pressable
+                <ShareButton
+                    label={t('summary.share' as any)}
                     onPress={onSharePress}
-                    accessibilityRole="button"
-                    style={[styles.shareBtn, { backgroundColor: theme.cardElevated, borderColor: theme.borderCard }]}
-                >
-                    <Ionicons name="share-social-outline" size={20} color={theme.text} />
-                    <JempText type="button">{t('summary.share' as any)}</JempText>
-                </Pressable>
+                    delay={6 * STEP_MS + 420}
+                    textColor={theme.text}
+                    idleColor={theme.cardElevated}
+                    borderColor={theme.borderCard}
+                />
             </Animated.View>
+
+            <ShareStoryModal
+                visible={shareOpen}
+                onClose={() => setShareOpen(false)}
+                title={t('summary.share' as any)}
+                card={<ShareStoryCard {...shareCard} />}
+                kind="session"
+                trackProps={{ achievements: shareCard.achievements.length }}
+            />
 
             <ConfirmDialog
                 visible={dismissTarget !== null}
@@ -290,10 +324,6 @@ const styles = StyleSheet.create({
     statLabel: { flexDirection: 'row', alignItems: 'center', gap: 4 },
 
     shareWrap: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 16 },
-    shareBtn: {
-        height: 56, borderRadius: 28, borderWidth: 1,
-        flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10,
-    },
 
     skeleton: { alignItems: 'center', gap: 14, paddingHorizontal: 20, paddingTop: 20 },
     skeletonRing: { marginVertical: 24 },

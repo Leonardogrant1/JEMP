@@ -16,8 +16,8 @@
       "bundleIdentifier": "studio.northbyte.jemp",
       "infoPlist": {
         "NSUserTrackingUsageDescription": "We use tracking to measure marketing performance and improve the app experience.",
-        "NSPhotoLibraryUsageDescription": "JEMP needs access to your photo library to let you select and attach photos or videos to support tickets and other features.",
-        "NSCameraUsageDescription": "JEMP needs access to your camera to let you take photos or videos to attach to support tickets and other features.",
+        "NSPhotoLibraryUsageDescription": "JEMP uses your photos, e.g. as the background of a shared workout or as attachments for support requests.",
+        "NSCameraUsageDescription": "JEMP uses your camera to take photos, e.g. a workout photo to share or attachments for support requests.",
         "ITSAppUsesNonExemptEncryption": false,
         "CFBundleAllowMixedLocalizations": true
       }
@@ -40,6 +40,13 @@
     "plugins": [
       "./plugins/withAndroidManifestFixes",
       "expo-router",
+      [
+        "react-native-share",
+        {
+          "ios": ["instagram", "instagram-stories"],
+          "android": ["com.instagram.android"]
+        }
+      ],
       "expo-font",
       "expo-apple-authentication",
       [
@@ -52,8 +59,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "JEMP benötigt Zugriff auf deine Fotos, um Medien hochzuladen.",
-          "cameraPermission": "JEMP benötigt Zugriff auf deine Kamera, um Medien aufzunehmen."
+          "photosPermission": "JEMP uses your photos, e.g. as the background of a shared workout or as attachments for support requests.",
+          "cameraPermission": "JEMP uses your camera to take photos, e.g. a workout photo to share or attachments for support requests."
         }
       ],
       [
