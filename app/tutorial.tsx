@@ -356,7 +356,11 @@ export default function TutorialScreen() {
 
     function advance() {
         if (isLast) { finish(); return; }
-        pagerRef.current?.scrollTo({ x: (currentIndex + 1) * width, animated: true });
+        // Index sofort setzen: onMomentumScrollEnd kommt erst nach der Scroll-Animation,
+        // bis dahin liefen weitere Taps auf dieselbe Seite ins Leere (Rageclicks auf iOS)
+        const next = currentIndex + 1;
+        setCurrentIndex(next);
+        pagerRef.current?.scrollTo({ x: next * width, animated: true });
     }
 
     return (

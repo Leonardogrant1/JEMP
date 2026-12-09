@@ -613,6 +613,8 @@ const de: Record<TranslationKeys, string> = {
     'ui.session_rescheduled': 'Session verschoben',
     'ui.rest_adjusted': 'Pausen angepasst',
     'ui.session_cancelled_toast': 'Session abgesagt',
+    'ui.session_reactivate': 'Session reaktivieren',
+    'ui.session_reactivated_toast': 'Session wieder im Plan',
     'ui.sessions_rescheduled_all': 'Alle {{day}}-Sessions verschoben',
     'ui.finish_active_session_first': 'Beende zuerst deine laufende Session.',
     'ui.session_reschedule_scope_single': 'Nur diese Session',

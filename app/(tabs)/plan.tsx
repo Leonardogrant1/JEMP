@@ -22,6 +22,7 @@ import { hasCompletePlanSettings } from '@/lib/plan-settings-complete';
 import { startPlanGeneration } from '@/lib/start-plan-generation';
 import { useEquipmentSanityCheck } from '@/hooks/use-equipment-sanity-check';
 import { useNewEquipmentPrompt } from '@/hooks/use-new-equipment-prompt';
+import { useUpdateSessionStatus } from '@/mutations/use-update-session-status';
 import { useCurrentUser } from '@/providers/current-user-provider';
 import { type PlanSession, type WorkoutSession, usePlan } from '@/providers/plan-provider';
 import { useSuperwallFunctions } from '@/services/purchases/superwall/useSuperwall';
@@ -44,6 +45,7 @@ export default function PlanScreen() {
     const theme = Colors[(colorScheme ?? 'dark') as 'light' | 'dark'];
 
     const { plan, sessions, calendarSessions, planSessions, isLoading, streak, refresh } = usePlan();
+    const { mutate: updateSessionStatus, isPending: isReactivating } = useUpdateSessionStatus();
     const { profile } = useCurrentUser();
     const { openWithPlacement } = useSuperwallFunctions();
 
@@ -147,6 +149,25 @@ export default function PlanScreen() {
     }
 
     function renderSessionActions(session: WorkoutSession) {
+        // Abgesagte Session ab heute zurückholen — vergangene würde der
+        // Auto-Skip-Cron sofort wieder auf 'skipped' setzen
+        if (session.status === 'cancelled' && toDateStr(new Date(session.scheduled_at!)) >= toDateStr(new Date())) {
+            return (
+                <View style={styles.sessionActionRow}>
+                    <TouchableOpacity
+                        style={[styles.actionBtn, { backgroundColor: theme.surface }]}
+                        disabled={isReactivating}
+                        onPress={() => updateSessionStatus(
+                            { sessionId: session.id, status: 'scheduled' },
+                            { onSuccess: () => useToastStore.getState().show(t('ui.session_reactivated_toast')) },
+                        )}
+                    >
+                        <Ionicons name="refresh-outline" size={18} color={theme.text} />
+                        <JempText type="button" color={theme.text}>{t('ui.session_reactivate')}</JempText>
+                    </TouchableOpacity>
+                </View>
+            );
+        }
         if (session.status !== 'scheduled') return null;
         return (
             <View style={styles.sessionActionRow}>

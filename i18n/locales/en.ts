@@ -611,6 +611,8 @@ const en = {
     'ui.session_rescheduled': 'Session rescheduled',
     'ui.rest_adjusted': 'Rest times adjusted',
     'ui.session_cancelled_toast': 'Session cancelled',
+    'ui.session_reactivate': 'Reactivate session',
+    'ui.session_reactivated_toast': 'Session back in your plan',
     'ui.sessions_rescheduled_all': 'All {{day}} sessions rescheduled',
     'ui.finish_active_session_first': 'Finish your active session first.',
     'ui.session_reschedule_scope_single': 'Only this session',
