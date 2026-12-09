@@ -12,7 +12,7 @@ import {
 } from '../../../jemp-temporal-worker/src/plan-generation/v2/apply-dosing'
 import type { DosingRule } from '../../../jemp-temporal-worker/src/plan-generation/v2/dosing'
 import {
-  buildLoadInputs, LOAD_BLOCK_TYPES, planSessionLoadUpdates, type SessionLoadRow,
+  buildLoadInputs, isLegacyLoadRow, LOAD_BLOCK_TYPES, planSessionLoadUpdates, type SessionLoadRow,
 } from '../../../jemp-temporal-worker/src/plan-generation/v2/load'
 
 function must<T>(r: { data: T | null; error: { message: string } | null }, what: string): T {
@@ -70,7 +70,8 @@ export async function resolveSessionDosingHandler(req: Request, res: Response): 
             target_rest_seconds: e.target_rest_seconds, resolved_dosing: e.resolved_dosing,
           })
         }
-        if (LOAD_BLOCK_TYPES.has(blockType) && e.resolved_load) {
+        // Altpläne (vor dem 05.12.) haben keinen Schnappschuss, sonst blieben sie 4 Wochen ohne Gewicht
+        if (LOAD_BLOCK_TYPES.has(blockType) && (e.resolved_load || isLegacyLoadRow(e))) {
           loadRows.push({
             id: e.id, exercise_id: e.exercise_id, block_type: blockType, measurement_type: e.exercises.measurement_type,
             target_reps_min: e.target_reps_min, target_reps_max: e.target_reps_max,

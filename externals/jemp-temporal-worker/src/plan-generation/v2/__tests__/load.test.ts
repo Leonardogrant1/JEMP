@@ -94,9 +94,22 @@ describe('planSessionLoadUpdates: Neu-Auflösung beim Öffnen einer Session', ()
   it('von Hand oder per Tausch geänderte Zeilen bleiben', () => {
     expect(planSessionLoadUpdates([row({ target_load_type: 'kg', target_load_value: 55 })], args({ e1: { lastSet: { weight: 100, reps: 5 } } }))).toEqual([])
   })
-  it('Zeilen ohne Schnappschuss (Altpläne) und Übungen außerhalb des Kontexts bleiben', () => {
-    expect(planSessionLoadUpdates([row({ resolved_load: null })], args({ e1: { oneRm: 100 } }))).toEqual([])
+  it('Übungen außerhalb des Kontexts bleiben', () => {
     expect(planSessionLoadUpdates([row()], args({}))).toEqual([])
+  })
+  it('Altplan mit rpe: wird aufgelöst — aus Log oder als Hinweis', () => {
+    const legacy = row({ resolved_load: null, target_load_type: 'rpe', target_load_value: 8 })
+    expect(planSessionLoadUpdates([legacy], args({ e1: { lastSet: { weight: 40, reps: 5 } } }))[0].patch)
+      .toEqual({ target_load_type: 'kg', target_load_value: 40, resolved_load: { type: 'kg', value: 40, source: 'log' } })
+    expect(planSessionLoadUpdates([legacy], args({ e1: {} }))[0].patch.resolved_load).toEqual({ type: 'rpe', value: 7, source: 'hint' })
+  })
+  it('Altplan mit kg vom Modell: nur Log oder 1RM ersetzen die Zahl, der Hinweis nicht', () => {
+    const legacy = row({ resolved_load: null, target_load_type: 'kg', target_load_value: 8 })
+    expect(planSessionLoadUpdates([legacy], args({ e1: {} }))).toEqual([])
+    expect(planSessionLoadUpdates([legacy], args({ e1: { oneRm: 100 } }))[0].patch.target_load_value).toBe(82.5)
+  })
+  it('Altplan ohne Last vom Modell (Körpergewicht) bleibt', () => {
+    expect(planSessionLoadUpdates([row({ resolved_load: null, target_load_type: 'bodyweight', target_load_value: 0 })], args({ e1: { oneRm: 100 } }))).toEqual([])
   })
 })
 

@@ -156,11 +156,18 @@ export type SessionLoadPatch = {
   resolved_load: LoadSnapshot
 }
 
+/** Altplan-Zeile (vor dem 05.12. erzeugt): kein Schnappschuss, aber eine Last
+ *  vom Modell — also eine beladbare Übung. Körpergewicht & Co. bleiben draußen. */
+export const isLegacyLoadRow = (row: Pick<SessionLoadRow, 'resolved_load' | 'target_load_type'>) =>
+  !row.resolved_load && (row.target_load_type === 'rpe' || row.target_load_type === 'kg')
+
 /**
  * Updates für eine noch nicht gestartete Session nach aktuellem Log-Stand.
- * - Zeilen ohne Schnappschuss (Altpläne, Körpergewicht) bleiben.
  * - Zeilen, deren Last vom Schnappschuss abweicht (Tausch, manuell,
  *   Verletzungs-Kappung), bleiben.
+ * - Altpläne ohne Schnappschuss: `rpe` wird immer aufgelöst (dem User nie
+ *   sichtbar), eine kg-Zahl des Modells nur durch Log oder 1RM ersetzt — nie
+ *   durch den Hinweis. Ohne Last vom Modell (Körpergewicht) bleibt die Zeile.
  * - Idempotent: gleicher Stand → keine Updates.
  */
 export function planSessionLoadUpdates(
@@ -170,15 +177,17 @@ export function planSessionLoadUpdates(
   const updates: Array<{ id: string; patch: SessionLoadPatch }> = []
   for (const row of rows) {
     const snap = row.resolved_load
+    const legacy = isLegacyLoadRow(row)
     const exercise = args.exercisesById[row.exercise_id]
-    if (!snap || !exercise || !LOAD_BLOCK_TYPES.has(row.block_type)) continue
-    if (row.target_load_type !== snap.type || (row.target_load_value ?? 0) !== snap.value) continue
+    if ((!snap && !legacy) || !exercise || !LOAD_BLOCK_TYPES.has(row.block_type)) continue
+    if (snap && (row.target_load_type !== snap.type || (row.target_load_value ?? 0) !== snap.value)) continue
     if (row.measurement_type === 'distance' || (row.target_distance_meters ?? 0) > 0) continue
     const next = resolveLoad({
       blockType: row.block_type, repsMin: positive(row.target_reps_min), repsMax: positive(row.target_reps_max),
       exercise, bodyweightKg: args.bodyweightKg,
     })
-    if (next.type === snap.type && next.value === snap.value && next.source === snap.source) continue
+    if (snap && next.type === snap.type && next.value === snap.value && next.source === snap.source) continue
+    if (legacy && row.target_load_type === 'kg' && next.source === 'hint') continue
     updates.push({ id: row.id, patch: { target_load_type: next.type, target_load_value: next.value, resolved_load: next } })
   }
   return updates
