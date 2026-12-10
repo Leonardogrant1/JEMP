@@ -99,6 +99,8 @@ const TAG_GUIDE = `
 - ankle_plantar_load_explosive: explosive Plantarflexionsbelastung (Sprint-Abdruck, Sprünge, explosive Wadenarbeit, Pogos).
 - elbow_extension_loaded: belastete Ellbogenextension unter hoher Last (Skull Crusher, schwere Trizepsextensionen, Dips mit Zusatzlast).
 - spinal_rotation_loaded: belastete Wirbelsäulenrotation (Rotational Slams, beladene Holzfäller-Bewegungen, rotatorische Medizinball-Würfe).
+- knee_extension_loaded: Knie streckt gegen Last, alle knie-dominanten Kraftübungen unabhängig von der Tiefe (Kniebeugen, Ausfallschritte, Step-Ups, Beinpresse, Leg Extension, Wall Sit). NICHT für Sprünge (jumping_landing) und Mobility.
+- spinal_extension_loaded: Lendenwirbelsäule streckt gegen Last oder in Endstellung (Hyperextensions, Reverse Hypers, Superman, Cobra).
 
 Vergib nur echte, übungsdefinierende Risiken — bei den meisten Übungen ist ein leeres Array korrekt. Nutze die Metadaten-Spalten (body_region, strength_pattern, plyo_type, movement_type, is_explosive) als Signal, aber der Name/Slug ist die primäre Quelle (Metadaten sind teils lückenhaft).`
 

@@ -44,7 +44,7 @@ Beispiele für Tag ↔ typische Verletzungsnotiz:
 - sprinting_max_velocity: Sprints/Flying Runs betroffen; Hamstring-Zerrung
 - hamstring_high_speed_load: Nordics/schwere RDL/Sprint betroffen; „no nordics"
 - overhead_pressing: Overhead Press/Push Press betroffen; Schulter-Luxation
-- shoulder_end_range: Behind-neck/tiefe Dips betroffen; Schulter instabil
+- shoulder_end_range: Bankdrücken/Behind-neck/tiefe Dips betroffen; Schulter instabil, „kein Bankdrücken wegen Schulter"
 - wrist_extension_loaded: Push-ups/Front Squat (Rack)/Handstand betroffen; Handgelenk gebrochen/geprellt
 - spinal_flexion_loaded: schwere Sit-ups/Jefferson Curl betroffen; Bandscheibe
 - spinal_compression_heavy: schwerer Back Squat/Deadlift betroffen; LWS, Skoliose
@@ -54,6 +54,8 @@ Beispiele für Tag ↔ typische Verletzungsnotiz:
 - ankle_plantar_load_explosive: Pogos/Sprünge/schweres Wadenheben betroffen; Achillessehne
 - elbow_extension_loaded: Skull Crusher/Dips betroffen; Ellenbogen
 - spinal_rotation_loaded: Rotational Core/Med-Ball-Würfe mit Rotation betroffen; Bandscheibe, LWS
+- knee_extension_loaded: Leg Extension/Wall Sit/Step-Ups/Kniebeugen/Ausfallschritte betroffen; Patellasehne, Jumper's Knee, Osgood-Schlatter, Kniescheibe, Kreuzband-Reha — bei Patellasehne/Jumper's Knee/Osgood/Kreuzband ZUSÄTZLICH jumping_landing
+- spinal_extension_loaded: Hyperextensions/Rückenstrecker/Superman betroffen; Facettengelenke, Spondylolyse, Hohlkreuz-Schmerz
 
 Regeln:
 1. Ordne jedem erkannten Verletzungsinhalt so viele passende Tags zu wie nötig (ein Befund kann mehrere Tags auslösen, z. B. ein Handgelenksbruch kann wrist_extension_loaded UND bei Unterarmbeteiligung auch den Griff-/Zug-Tag auslösen, falls er in der gültigen Liste steht).
@@ -129,8 +131,8 @@ export async function extractInjuryConstraints(
       // API-Default und die Reasoning-Tokens (komplett VOR dem ersten
       // Output-Token) dominierten die Latenz: p90 10,4s / max 11,9s gegen den
       // 12s-Timeout → 24% Ausfälle über 14 Tage (PostHog, 25.11.2026).
-      // 'low' reicht hier: Freitext auf 16 Enum-Slugs mappen, mit 15 Few-Shots
-      // im Prompt. Gegengetestet an 54 Notizen mit user-bestätigten Tags.
+      // 'low' reicht hier: Freitext auf 18 Enum-Slugs mappen, mit 17 Few-Shots
+      // im Prompt (knee_extension_loaded + spinal_extension_loaded seit 10.12.). Gegengetestet an 54 Notizen mit user-bestätigten Tags.
       reasoning_effort: 'low',
     },
     { signal },

@@ -3,16 +3,16 @@ import assert from 'node:assert/strict'
 import type OpenAI from 'openai'
 import { extractInjuryConstraints } from './extract'
 
-// Die 16 echten Slugs aus contraindication_tags (Migrationen 20261101120000 +
-// 20261101130000) — in extract.ts selbst NIE hardcoded (DB ist Quelle der
-// Wahrheit), hier nur als Test-Fixture.
+// Die 18 echten Slugs aus contraindication_tags (Migrationen 20261101120000 +
+// 20261101130000 + 20261210220000) — in extract.ts selbst NIE hardcoded (DB ist
+// Quelle der Wahrheit), hier nur als Test-Fixture.
 const VALID_SLUGS = [
   'deep_knee_flexion_loaded', 'jumping_landing', 'sprinting_max_velocity',
   'hamstring_high_speed_load', 'overhead_pressing', 'shoulder_end_range',
   'wrist_extension_loaded', 'spinal_flexion_loaded', 'spinal_compression_heavy',
   'hip_flexion_loaded_deep', 'adductor_loaded_stretch', 'ankle_lateral_stress',
   'ankle_plantar_load_explosive', 'elbow_extension_loaded', 'spinal_rotation_loaded',
-  'grip_pulling_loaded',
+  'grip_pulling_loaded', 'knee_extension_loaded', 'spinal_extension_loaded',
 ]
 
 // Mock-OpenAI-Client: liefert den injizierten Content als
