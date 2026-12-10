@@ -24,6 +24,7 @@ import { useKeepAwake } from 'expo-keep-awake';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useSessionText } from '@/hooks/use-session-text';
 import {
     ActivityIndicator,
     ScrollView,
@@ -74,6 +75,7 @@ export function LegacyActiveSessionScreen() {
 function ActiveSessionContent({ id, session }: { id: string; session: SessionDetail }) {
     const router = useRouter();
     const { t } = useTranslation();
+    const sessionText = useSessionText();
     const colorScheme = useColorScheme();
     const theme = Colors[(colorScheme ?? 'dark') as 'light' | 'dark'];
 
@@ -202,7 +204,7 @@ function ActiveSessionContent({ id, session }: { id: string; session: SessionDet
     if (showCongrats) {
         return (
             <SessionCongrats
-                sessionName={session.name}
+                sessionName={sessionText.name(session.name)}
                 buttonLabel={t('ui.view_summary')}
                 onPress={() => router.replace(`/session-summary/${id}` as any)}
             />

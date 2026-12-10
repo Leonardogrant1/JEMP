@@ -8,6 +8,7 @@ import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
+import { useSessionText } from '@/hooks/use-session-text';
 import { Pressable, StyleSheet, View } from "react-native";
 import { JempText } from "../jemp-text";
 import { CategoryChip, ModeChip, SessionChip } from "./SessionChip";
@@ -16,6 +17,7 @@ import { StatusBadge } from "./StatusBadge";
 export function SessionCard({ session, modeSlug: propModeSlug, theme }: { session: WorkoutSession; modeSlug?: string | null; theme: any }) {
     const router = useRouter();
     const { t } = useTranslation();
+    const sessionText = useSessionText();
     const { planSessions } = usePlan();
 
     const modeSlug = propModeSlug !== undefined ? propModeSlug : getSessionModeSlug(session, planSessions);
@@ -38,7 +40,7 @@ export function SessionCard({ session, modeSlug: propModeSlug, theme }: { sessio
                 style={StyleSheet.absoluteFill}
             />
             <View style={styles.cardContent}>
-                <JempText type="h1" color="#fff">{session.name}</JempText>
+                <JempText type="h1" color="#fff">{sessionText.name(session.name)}</JempText>
                 <View style={styles.metaRow}>
                     {(() => {
                         const st = (session as any).session_type as string | null;

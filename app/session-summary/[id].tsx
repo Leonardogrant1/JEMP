@@ -23,6 +23,7 @@ import * as Haptics from 'expo-haptics';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useMemo, useState, type ComponentProps, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useSessionText } from '@/hooks/use-session-text';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown, FadeInUp } from 'react-native-reanimated';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -96,6 +97,7 @@ export default function SessionSummaryScreen() {
     const { id, fresh, streakBefore } = useLocalSearchParams<{ id: string; fresh?: string; streakBefore?: string }>();
     const router = useRouter();
     const { t, i18n } = useTranslation();
+    const sessionText = useSessionText();
     const colorScheme = useColorScheme();
     const theme = Colors[(colorScheme ?? 'dark') as 'light' | 'dark'];
 
@@ -169,7 +171,7 @@ export default function SessionSummaryScreen() {
 
     // Story-Karte: die Minuten stehen dort groß, darum nur das Datum darunter
     const shareCard: ShareStoryCardProps = {
-        title: session.name,
+        title: sessionText.name(session.name),
         subline: date ?? '',
         minutes: minutes !== null ? String(minutes) : '–',
         minutesLabel: t('ui.min'),
@@ -194,7 +196,7 @@ export default function SessionSummaryScreen() {
                 showsVerticalScrollIndicator={false}
             >
                 <Animated.View entering={enter(0)} style={styles.titleBlock}>
-                    <JempText type="h1" style={styles.centerText}>{session.name}</JempText>
+                    <JempText type="h1" style={styles.centerText}>{sessionText.name(session.name)}</JempText>
                     {subline !== '' && <JempText type="body-sm" color={theme.textMuted}>{subline}</JempText>}
                 </Animated.View>
 

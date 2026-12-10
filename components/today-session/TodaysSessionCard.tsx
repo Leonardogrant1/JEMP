@@ -19,6 +19,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useSessionText } from '@/hooks/use-session-text';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Reanimated, { FadeInDown, FadeOut } from 'react-native-reanimated';
 
@@ -29,6 +30,7 @@ import Reanimated, { FadeInDown, FadeOut } from 'react-native-reanimated';
 export function TodaysSessionHero({ session }: { session: WorkoutSession }) {
     const router = useRouter();
     const { t } = useTranslation();
+    const sessionText = useSessionText();
     const { planSessions } = usePlan();
     const colorScheme = useColorScheme();
     const theme = Colors[(colorScheme ?? 'dark') as 'light' | 'dark'];
@@ -70,7 +72,7 @@ export function TodaysSessionHero({ session }: { session: WorkoutSession }) {
                                 ? t('ui.current_session')
                                 : t('ui.next_session')}
                     </JempText>
-                    <JempText type="hero" color="#fff">{session.name}</JempText>
+                    <JempText type="hero" color="#fff">{sessionText.name(session.name)}</JempText>
                     <View style={styles.metaRow}>
                         {(() => {
                         const st = (session as any).session_type as string | null;

@@ -13,6 +13,7 @@ import { useFocusEffect, useRouter } from "expo-router";
 import LottieView from "lottie-react-native";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useSessionText } from '@/hooks/use-session-text';
 import { Pressable, StyleSheet, TouchableOpacity, View } from "react-native";
 import Reanimated, {
     Easing,
@@ -87,6 +88,7 @@ function AdherenceBar({ completed, skipped, cancelled, mutedColor }: {
 
 export function PlanCompletedCard({ onGenerate }: PlanCompletedCardProps) {
     const { t, i18n } = useTranslation();
+    const sessionText = useSessionText();
     const colorScheme = useColorScheme();
     const theme = Colors[(colorScheme ?? 'dark') as 'light' | 'dark'];
     const router = useRouter();
@@ -246,7 +248,7 @@ export function PlanCompletedCard({ onGenerate }: PlanCompletedCardProps) {
                     <JempText type="caption" color={GradientMid}>
                         {t('ui.plan_completed_title').toUpperCase()}
                     </JempText>
-                    <JempText type="hero" style={styles.centeredText}>{plan.name}</JempText>
+                    <JempText type="hero" style={styles.centeredText}>{sessionText.name(plan.name)}</JempText>
                     <JempText type="body-sm" color={theme.textMuted} style={styles.centeredText}>
                         {planWeeks !== null
                             ? t('ui.plan_completed_meta', { weeks: planWeeks, sessions: sessions.length })

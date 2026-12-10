@@ -9,6 +9,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
+import { useSessionText } from '@/hooks/use-session-text';
 import { Pressable, StyleSheet, View } from "react-native";
 import { JempText } from "../jemp-text";
 import { CategoryChip, ModeChip, SessionChip } from "./SessionChip";
@@ -22,6 +23,7 @@ export function PlanSessionCard({ planSession, nextSession: propNextSession, the
 }) {
     const router = useRouter();
     const { t } = useTranslation();
+    const sessionText = useSessionText();
     const { sessions } = usePlan();
     const { data: remoteThumbnails } = useSessionThumbnailsQuery();
 
@@ -57,7 +59,7 @@ export function PlanSessionCard({ planSession, nextSession: propNextSession, the
                         {t('ui.plan_template_preview')}
                     </JempText>
                 </View>
-                <JempText type="h1" color="#fff">{planSession.name}</JempText>
+                <JempText type="h1" color="#fff">{sessionText.name(planSession.name)}</JempText>
                 <View style={styles.metaRow}>
                     {planSession.estimated_duration_minutes ? (
                         <SessionChip

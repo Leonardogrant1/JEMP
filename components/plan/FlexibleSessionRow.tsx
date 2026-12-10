@@ -5,6 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { StyleSheet, TouchableOpacity, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
+import { useSessionText } from '@/hooks/use-session-text';
 
 /** Datum → ISO-Wochentag (1=Mo … 7=So) */
 const toDow = (d: Date) => ((d.getDay() + 6) % 7) + 1;
@@ -24,6 +25,7 @@ type Props = {
  */
 export function FlexibleSessionRow({ session, window: allowedDays, theme }: Props) {
     const { t } = useTranslation();
+    const sessionText = useSessionText();
     const router = useRouter();
 
     const todayDow = toDow(new Date());
@@ -42,7 +44,7 @@ export function FlexibleSessionRow({ session, window: allowedDays, theme }: Prop
             <View style={styles.row}>
                 <Ionicons name="checkmark-circle" size={22} color={GradientMid} />
                 <JempText type="body-sm" color={theme.textMuted} style={styles.doneText}>
-                    {session.name}
+                    {sessionText.name(session.name)}
                 </JempText>
                 <JempText type="caption" color={theme.textSubtle}>
                     {t('plan.flexible_done', { day: t(`plan.day_${toDow(scheduledDate)}` as never) })}
@@ -59,7 +61,7 @@ export function FlexibleSessionRow({ session, window: allowedDays, theme }: Prop
         >
             <Ionicons name="ellipse-outline" size={22} color={lastChance ? GradientMid : theme.textSubtle} />
             <View style={styles.titleCol}>
-                <JempText type="body-sm" color={theme.text}>{session.name}</JempText>
+                <JempText type="body-sm" color={theme.text}>{sessionText.name(session.name)}</JempText>
                 <JempText type="caption" color={lastChance ? GradientMid : theme.textMuted}>
                     {lastChance
                         ? t('plan.flexible_last_chance')

@@ -25,6 +25,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useSessionText } from '@/hooks/use-session-text';
 import { Pressable, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import Animated, {
     Extrapolation,
@@ -75,6 +76,7 @@ export default function SessionDetailScreen() {
     const { id } = useLocalSearchParams<{ id: string }>();
     const router = useRouter();
     const { t } = useTranslation();
+    const sessionText = useSessionText();
     const colorScheme = useColorScheme();
     const theme = Colors[(colorScheme ?? 'dark') as 'light' | 'dark'];
     const [menuSwapUrl, setMenuSwapUrl] = useState<string | null>(null);
@@ -191,7 +193,7 @@ export default function SessionDetailScreen() {
                     <JempText type="caption" color={GradientMid} style={styles.heroLabelText}>
                         {t(`session_type.${session.session_type}`).toUpperCase()}
                     </JempText>
-                    <JempText type="h1">{session.name}</JempText>
+                    <JempText type="h1">{sessionText.name(session.name)}</JempText>
                     <View style={styles.heroChips}>
                         {session.estimated_duration_minutes ? (
                             <SessionChip
@@ -210,7 +212,7 @@ export default function SessionDetailScreen() {
 
                 {session.description && (
                     <JempText type="body-sm" color={theme.textMuted} style={styles.heroDesc}>
-                        {session.description}
+                        {sessionText.description(session.description)}
                     </JempText>
                 )}
 

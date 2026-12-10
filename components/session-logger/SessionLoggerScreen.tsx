@@ -28,6 +28,7 @@ import { useKeepAwake } from 'expo-keep-awake';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useSessionText } from '@/hooks/use-session-text';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -78,6 +79,7 @@ export function SessionLoggerScreen() {
 function LoggerContent({ session }: { session: SessionDetail }) {
     const router = useRouter();
     const { t } = useTranslation();
+    const sessionText = useSessionText();
     const colorScheme = useColorScheme();
     const theme = Colors[(colorScheme ?? 'dark') as 'light' | 'dark'];
     const insets = useSafeAreaInsets();
@@ -186,7 +188,7 @@ function LoggerContent({ session }: { session: SessionDetail }) {
     if (showCongrats) {
         return (
             <SessionCongrats
-                sessionName={session.name}
+                sessionName={sessionText.name(session.name)}
                 buttonLabel={t('ui.view_summary')}
                 onPress={() => router.replace(`/session-summary/${session.id}?fresh=1&streakBefore=${streakAtOpen.current}` as any)}
             />
@@ -236,7 +238,7 @@ function LoggerContent({ session }: { session: SessionDetail }) {
 
     return (
         <SafeAreaView style={[styles.root, { backgroundColor: theme.background }]} edges={['top']}>
-            <LoggerHeader name={session.name} onClose={() => router.back()} onFinishPress={onFinishPress} />
+            <LoggerHeader name={sessionText.name(session.name)} onClose={() => router.back()} onFinishPress={onFinishPress} />
 
             <ScrollView
                 ref={scrollRef}
