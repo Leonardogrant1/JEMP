@@ -3,7 +3,7 @@
 //
 // Holt alle Übungen ohne bestehende Contraindication-Tags aus der lokalen
 // Dev-DB (Docker `supabase_db_jemp`), schickt sie in Batches à 20 an
-// gpt-5-mini (strict JSON-Schema, Enum = die Contraindication-Tag-Slugs aus
+// gpt-5.4-mini (strict JSON-Schema, Enum = die Contraindication-Tag-Slugs aus
 // der DB) und schreibt die Tags zurück — Schreibmuster (psql + jsonb_to_
 // recordset) wie in `pull-exercises-from-prod.mjs`.
 //
@@ -28,7 +28,7 @@ import { fileURLToPath } from 'url'
 
 const DB_CONTAINER = 'supabase_db_jemp'
 const BATCH_SIZE = 20
-const MODEL = 'gpt-5-mini'
+const MODEL = 'gpt-5.4-mini'
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 
 const args = process.argv.slice(2)

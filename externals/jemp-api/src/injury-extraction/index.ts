@@ -1,5 +1,5 @@
 // POST /api/injury-extraction — übersetzt eine Freitext-Verletzungsnotiz via
-// gpt-5-mini in Kontraindikations-Tag-Vorschläge (Task 1, Plan B Intake).
+// gpt-5.4-mini in Kontraindikations-Tag-Vorschläge (Task 1, Plan B Intake).
 // Dünner Handler: Auth (Muster src/index.ts:44-56) + Live-Fetch der gültigen
 // Slugs (contraindication_tags, must()-Muster aus swap-route/index.ts:24-27,
 // fail-closed) + Delegation an die reine Logik in extract.ts.

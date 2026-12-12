@@ -304,7 +304,7 @@ export async function generatePlan(
     .filter((de) => de.environment_slug !== "")
 
   const weekPlanCompletion = await openai.chat.completions.create({
-    model: "gpt-5-mini",
+    model: "gpt-5.4-mini",
     messages: [{
       role: "system",
       content: GENERATE_WEEK_PLAN_PROMPT({
@@ -464,7 +464,7 @@ export async function generatePlan(
       const sessionCategorySlugs = [...new Set(si.blockPools.map(p => p.category_slug))]
       const dynamicMainSchema = buildMainSessionSchema(sessionExerciseSlugs, sessionCategorySlugs)
       const mainCompletion = await openai.chat.completions.create({
-        model: "gpt-5-mini",
+        model: "gpt-5.4-mini",
         messages: [{
           role: "system",
           content: GENERATE_MAIN_BLOCKS_PROMPT({
@@ -506,7 +506,7 @@ export async function generatePlan(
       const mainBlocksSlugs = mainSession.blocks.flatMap((b) => b.exercises.map((e) => e.exercise_slug))
 
       const wcCompletion = await openai.chat.completions.create({
-        model: "gpt-5-mini",
+        model: "gpt-5.4-mini",
         reasoning_effort: "low",
         messages: [{
           role: "system",

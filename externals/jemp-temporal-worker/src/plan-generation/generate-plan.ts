@@ -581,7 +581,7 @@ export async function prepareGeneration(
   })
 
   const weekPlanCompletion = await openai.chat.completions.create({
-    model: 'gpt-5-mini',
+    model: 'gpt-5.4-mini',
     messages: [{ role: 'system', content: weekPlanSystemPrompt }],
     reasoning_effort: 'low',
     response_format: zodResponseFormat(dynamicWeekPlanSchema, 'data'),
@@ -712,7 +712,7 @@ export async function prepareGeneration(
     console.warn(`Phase A feasibility: ${initialIssues.length} Verstöße — Retry\n  ${initialIssues.join('\n  ')}`)
     const tRetry = Date.now()
     const retryCompletion = await openai.chat.completions.create({
-      model: 'gpt-5-mini',
+      model: 'gpt-5.4-mini',
       messages: [
         { role: 'system', content: weekPlanSystemPrompt },
         { role: 'assistant', content: JSON.stringify(weekPlan) },
@@ -1404,7 +1404,7 @@ export async function runSessionCD(
       : basePrompt
 
     const mainCompletion = await openai.chat.completions.create({
-      model: 'gpt-5-mini',
+      model: 'gpt-5.4-mini',
       messages: [{ role: 'system', content: prompt }],
       response_format: zodResponseFormat(dynamicMainSchema as any, 'data'),
       max_completion_tokens: 16000,
@@ -1496,7 +1496,7 @@ export async function runSessionCD(
   const mainBlocksSlugs = mainSession.blocks.flatMap((b) => b.exercises.map((e) => e.exercise_slug))
 
   const wcCompletion = await openai.chat.completions.create({
-    model: 'gpt-5-mini',
+    model: 'gpt-5.4-mini',
     reasoning_effort: 'low',
     messages: [{
       role: 'system',

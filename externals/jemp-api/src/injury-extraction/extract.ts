@@ -1,6 +1,6 @@
 // externals/jemp-api/src/injury-extraction/extract.ts
 //
-// Übersetzt eine Freitext-Verletzungsnotiz (de/en) via gpt-5-mini in
+// Übersetzt eine Freitext-Verletzungsnotiz (de/en) via gpt-5.4-mini in
 // strukturierte Kontraindikations-Tag-Vorschläge. Die gültigen Slugs kommen
 // IMMER live aus der DB (contraindication_tags) — niemals hier als Enum
 // hardcoded (Spec-Regel 2026-11-01-injury-constraints-design.md §1).
@@ -18,7 +18,7 @@ export type ExtractionResult = {
   noise: string[]
 }
 
-const MODEL = 'gpt-5-mini'
+const MODEL = 'gpt-5.4-mini'
 
 function emptyResult(): ExtractionResult {
   return { constraints: [], unmapped: [], scheduling: [], noise: [] }
@@ -127,7 +127,7 @@ export async function extractInjuryConstraints(
         { role: 'user', content: trimmed },
       ],
       response_format: buildResponseFormat(validSlugs),
-      // gpt-5-mini ist ein Reasoning-Modell; ohne diesen Parameter greift der
+      // gpt-5.4-mini ist ein Reasoning-Modell; ohne diesen Parameter greift der
       // API-Default und die Reasoning-Tokens (komplett VOR dem ersten
       // Output-Token) dominierten die Latenz: p90 10,4s / max 11,9s gegen den
       // 12s-Timeout → 24% Ausfälle über 14 Tage (PostHog, 25.11.2026).

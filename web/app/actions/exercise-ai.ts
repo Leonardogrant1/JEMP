@@ -126,7 +126,7 @@ export async function prefillExercise(name: string, roughDescription: string): P
     method: 'POST',
     headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      model: 'gpt-5-mini',
+      model: 'gpt-5.4-mini',
       response_format: { type: 'json_schema', json_schema: { name: 'exercise_prefill', strict: true, schema } },
       messages: [
         {

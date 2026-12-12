@@ -678,7 +678,7 @@ export async function runSessionV2(
       // QA 11.10.: mini auf low ignorierte weiche Prompt-Regeln (Einheiten,
       // Block-Größen) — medium ist der größte Adhärenz-Sprung pro Euro; die
       // harten Regeln sichert weiterhin der Validator.
-      model: 'gpt-5-mini',
+      model: 'gpt-5.4-mini',
       messages: [{ role: 'user', content: prompt }],
       reasoning_effort: 'medium',
       response_format: zodResponseFormat(schema, 'data'),
