@@ -38,11 +38,11 @@ import { RstAssessment } from '@/components/assessments/rst-assessment';
 import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-    ActivityIndicator, Keyboard, Pressable,
+    ActivityIndicator, Keyboard, Platform, Pressable,
     StyleSheet, TextInput, View,
 } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 function lerpColor(a: string, b: string, t: number): string {
     const parse = (hex: string) => [
@@ -70,6 +70,9 @@ export default function AssessmentScreen() {
     const colorScheme = useColorScheme();
     const theme = Colors[(colorScheme ?? 'dark') as 'light' | 'dark'];
     const { profile } = useCurrentUser();
+    // Android: Navigationsleiste liegt im Edge-to-Edge-Layout über dem Inhalt → echten Inset + Luft
+    const insets = useSafeAreaInsets();
+    const bottomPad = Math.max(insets.bottom, 20) + (Platform.OS === 'android' ? 16 : 0);
 
     const { data, isLoading } = useUserAssessmentQuery(id);
     const { data: lastResult } = useLastAssessmentResultQuery(profile?.id, data?.assessment?.id);
@@ -150,7 +153,7 @@ export default function AssessmentScreen() {
                         <Skeleton height={220} borderRadius={14} />
                     </View>
                 </View>
-                <View style={[styles.bottomBar, { backgroundColor: theme.background }]}>
+                <View style={[styles.bottomBar, { paddingBottom: bottomPad, backgroundColor: theme.background }]}>
                     <Skeleton height={52} borderRadius={100} />
                 </View>
             </SafeAreaView>
@@ -369,7 +372,7 @@ export default function AssessmentScreen() {
                 damit er NIE Responder wird und Slider-/Maßband-Gesten unberührt
                 lässt. */}
             <KeyboardAvoidingView behavior="padding" style={styles.root}>
-            <View style={styles.scroll} onStartShouldSetResponder={() => { Keyboard.dismiss(); return false; }}>
+            <View style={[styles.scroll, { paddingBottom: 86 + bottomPad }]} onStartShouldSetResponder={() => { Keyboard.dismiss(); return false; }}>
                 {/* Header */}
                 <View style={styles.header}>
                     <Pressable onPress={() => router.back()} hitSlop={12}>
@@ -864,7 +867,7 @@ export default function AssessmentScreen() {
             />
 
             {/* CTA */}
-            <View ref={saveRef} collapsable={false} style={[styles.bottomBar, { backgroundColor: theme.background }]}>
+            <View ref={saveRef} collapsable={false} style={[styles.bottomBar, { paddingBottom: bottomPad, backgroundColor: theme.background }]}>
                 <Pressable
                     style={styles.submitBtn}
                     onPress={() => router.push('/assessment-confirm')}
@@ -1122,7 +1125,6 @@ const styles = StyleSheet.create({
         left: 0,
         right: 0,
         paddingHorizontal: 20,
-        paddingBottom: 34,
         paddingTop: 12,
     },
     submitBtn: { borderRadius: 100, overflow: 'hidden' },

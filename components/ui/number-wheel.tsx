@@ -2,7 +2,7 @@ import { Colors, Fonts } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import * as Haptics from 'expo-haptics';
 import { useMemo, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, { SharedValue, runOnJS, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 
 const ITEM_HEIGHT = 44;
@@ -86,19 +86,33 @@ export function NumberWheel({ initialValue, min, max, step = 1, extendable = tru
         }
     };
 
-    const scrollHandler = useAnimatedScrollHandler(e => {
-        scrollY.value = e.contentOffset.y;
-        const idx = Math.min(Math.max(Math.round(e.contentOffset.y / ITEM_HEIGHT), 0), count - 1);
-        if (idx !== lastIdx.value) {
-            lastIdx.value = idx;
-            runOnJS(emit)(min + idx * step);
-        }
-        // Fenster nur in QUANT-Schritten verschieben — sonst re-rendert jede Zeile
-        const desiredStart = Math.max(0, Math.floor((idx - WINDOW) / QUANT) * QUANT);
-        if (desiredStart !== windowStartSV.value) {
-            windowStartSV.value = desiredStart;
-            runOnJS(setWindowStart)(desiredStart);
-        }
+    // Android rastet bei langsamem Loslassen nicht immer ein → auf die nächste Zeile ziehen
+    const settle = (y: number) => {
+        const target = Math.min(Math.max(Math.round(y / ITEM_HEIGHT), 0), count - 1) * ITEM_HEIGHT;
+        if (Math.abs(y - target) > 0.5) listRef.current?.scrollTo({ y: target, animated: true });
+    };
+
+    const scrollHandler = useAnimatedScrollHandler({
+        onMomentumEnd: e => {
+            runOnJS(settle)(e.contentOffset.y);
+        },
+        onEndDrag: e => {
+            if (Platform.OS === 'android' && Math.abs(e.velocity?.y ?? 0) < 0.05) runOnJS(settle)(e.contentOffset.y);
+        },
+        onScroll: e => {
+            scrollY.value = e.contentOffset.y;
+            const idx = Math.min(Math.max(Math.round(e.contentOffset.y / ITEM_HEIGHT), 0), count - 1);
+            if (idx !== lastIdx.value) {
+                lastIdx.value = idx;
+                runOnJS(emit)(min + idx * step);
+            }
+            // Fenster nur in QUANT-Schritten verschieben — sonst re-rendert jede Zeile
+            const desiredStart = Math.max(0, Math.floor((idx - WINDOW) / QUANT) * QUANT);
+            if (desiredStart !== windowStartSV.value) {
+                windowStartSV.value = desiredStart;
+                runOnJS(setWindowStart)(desiredStart);
+            }
+        },
     });
 
     // Plain ScrollView statt FlatList: Wheels leben oft in vertikalen
@@ -128,7 +142,11 @@ export function NumberWheel({ initialValue, min, max, step = 1, extendable = tru
                     if (positioned.current) return;
                     positioned.current = true;
                     listRef.current?.scrollTo({ y: initialIdx * ITEM_HEIGHT, animated: false });
-                    requestAnimationFrame(() => setRevealed(true));
+                    // Android ignoriert den ersten scrollTo teils, solange das Layout nicht steht → nach einem Frame wiederholen
+                    requestAnimationFrame(() => {
+                        listRef.current?.scrollTo({ y: initialIdx * ITEM_HEIGHT, animated: false });
+                        setRevealed(true);
+                    });
                 }}
             >
                 <View style={{ height: windowStart * ITEM_HEIGHT }} />
@@ -161,5 +179,8 @@ const styles = StyleSheet.create({
         fontFamily: Fonts.satoshiBold,
         fontSize: 26,
         letterSpacing: -0.5,
+        // Android: Schrift-Innenabstand verschiebt die Zahl sonst aus dem Mittelbalken
+        includeFontPadding: false,
+        textAlignVertical: 'center',
     },
 });

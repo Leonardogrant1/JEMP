@@ -401,7 +401,8 @@ export function ChatEngine({
                     <ScrollView
                         ref={scrollRef}
                         style={styles.flex}
-                        contentContainerStyle={styles.transcript}
+                        // Ohne Dock reicht der Verlauf bis an den Rand → Tipp-Blase nicht unter die Android-Navigationsleiste
+                        contentContainerStyle={[styles.transcript, !dockOpen && { paddingBottom: Math.max(insets.bottom, 12) + 12 }]}
                         keyboardShouldPersistTaps="handled"
                         showsVerticalScrollIndicator={false}
                         onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: true })}
