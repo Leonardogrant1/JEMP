@@ -10,15 +10,16 @@ const BODYWEIGHT_CONFIG = {
         norms:    { male: { mean: 35, std: 15 }, female: { mean: 20, std: 10 } },
         normsWeighted: { male: { mean: 1.3, std: 0.25 }, female: { mean: 1.15, std: 0.2 } },
     },
+    // Gewichtete Normen 14.12. entschärft: +50 % KG als Durchschnitt war Fortgeschrittenen-Niveau
     pullup: {
         weightMultiplier: 1.3,
         norms:    { male: { mean: 12, std: 6  }, female: { mean: 4,  std: 4  } },
-        normsWeighted: { male: { mean: 1.5, std: 0.3  }, female: { mean: 1.1, std: 0.25 } },
+        normsWeighted: { male: { mean: 1.25, std: 0.2 }, female: { mean: 1.05, std: 0.15 } },
     },
     dips: {
         weightMultiplier: 1.15,
         norms:    { male: { mean: 15, std: 7  }, female: { mean: 6,  std: 3  } },
-        normsWeighted: { male: { mean: 1.4, std: 0.3  }, female: { mean: 1.2, std: 0.25 } },
+        normsWeighted: { male: { mean: 1.3, std: 0.25 }, female: { mean: 1.1, std: 0.2 } },
     },
 };
 
@@ -73,17 +74,20 @@ const ONE_RM_NORMS = {
         male:   { mean: 1.8,  std: 0.4  },
         female: { mean: 1.4,  std: 0.35 },
     },
+    // 14.12.: auf Kniebeugen-Niveau gesenkt — 1,7 × KG war schon Athleten-Schnitt
+    // (158 kg bei 78 kg KG ergab nur 69, die gleiche Last im Squat ~87)
     romanian_deadlift: {
-        male:   { mean: 1.7,  std: 0.35 },
-        female: { mean: 1.2,  std: 0.3  },
+        male:   { mean: 1.35, std: 0.3  },
+        female: { mean: 0.95, std: 0.25 },
     },
     bench_press: {
         male:   { mean: 0.9,  std: 0.3  },
         female: { mean: 0.6,  std: 0.22 },
     },
+    // Gesamtlast / KG; 14.12.: +25 % KG statt +50 % als Durchschnitt
     weighted_pullups: {
-        male:   { mean: 1.5,  std: 0.3  },
-        female: { mean: 1.1,  std: 0.25 },
+        male:   { mean: 1.25, std: 0.2  },
+        female: { mean: 1.05, std: 0.15 },
     },
 };
 

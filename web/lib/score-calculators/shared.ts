@@ -23,6 +23,15 @@ export function ageFactor(age: number, category?: 'lower_body_plyometrics'): num
     return 0.68;
 }
 
+/**
+ * Altersfaktor für Zeit-Tests (Sprint, COD, RST): halber Effekt des Plyo-Faktors.
+ * Zeiten lassen mit dem Alter deutlich weniger nach als Sprungkraft — mit dem
+ * vollen Faktor landete ein 40-Jähriger mit Durchschnittszeit bei 84 (14.12.).
+ */
+export function timeAgeFactor(age: number): number {
+    return 1 - (1 - ageFactor(age, 'lower_body_plyometrics')) / 2;
+}
+
 export function toLevel(z: number): number {
     const clamped = Math.max(-3, Math.min(3, z));
     const normalized = (clamped + 3) / 6;

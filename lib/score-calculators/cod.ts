@@ -1,9 +1,10 @@
-import { ageFactor, toLevel } from './shared';
+import { timeAgeFactor, toLevel } from './shared';
 
 // 505-Norm wörtlich aus lower-body-plyometrics.ts umgezogen (Phase 5, Spec §4.4).
+// 14.12. kalibriert: Mitte 2,50 s (2,40 s war Athleten-Schnitt), Streuung enger
 const NORMS = {
-    male:   { mean: 2.40, std: 0.20 },
-    female: { mean: 2.65, std: 0.22 },
+    male:   { mean: 2.50, std: 0.16 },
+    female: { mean: 2.75, std: 0.18 },
 };
 
 // Zusatz-Tests (08.10.): 5-10-5 (Teamsport-Lateral-Standard) und Hexagon
@@ -27,7 +28,7 @@ export function codTestLevel(
     gender: 'male' | 'female',
     test: CodTest,
 ): number {
-    const ageAdjusted   = timeSeconds * ageFactor(age, 'lower_body_plyometrics');
+    const ageAdjusted   = timeSeconds * timeAgeFactor(age);
     const { mean, std } = TEST_NORMS[test][gender];
     const z             = (mean - ageAdjusted) / std;
     return toLevel(z);
@@ -39,7 +40,7 @@ export function codLevel(
     age: number,
     gender: 'male' | 'female',
 ): number {
-    const ageAdjusted   = timeSeconds * ageFactor(age, 'lower_body_plyometrics');
+    const ageAdjusted   = timeSeconds * timeAgeFactor(age);
     const { mean, std } = NORMS[gender];
     const z             = (mean - ageAdjusted) / std;
     return toLevel(z);

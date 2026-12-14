@@ -1,4 +1,4 @@
-import { jumpLevel, bodyweightStrengthLevel, oneRmLevel, lowerBodyPlyometricsLevel, upperBodyPlyometricsLevel, mobilityEaseLevel, sprintLevel, codLevel, codTestLevel, cooperLevel } from './index';
+import { jumpLevel, bodyweightStrengthLevel, oneRmLevel, lowerBodyPlyometricsLevel, upperBodyPlyometricsLevel, mobilityEaseLevel, kneeToWallLevel, clapLadderLevel, sprintLevel, codLevel, codTestLevel, cooperLevel } from './index';
 import type { JumpExercise, BodyweightExercise, OneRmExercise, LowerBodyPlyometricsExercise, UpperBodyPlyometricsExercise, SprintExercise, CodTest } from './index';
 import { calculateAge } from '@/types/user-data';
 
@@ -16,6 +16,8 @@ type ScoreEntry =
     | { type: 'lower_plyo'; exercise: LowerBodyPlyometricsExercise }
     | { type: 'upper_plyo'; exercise: UpperBodyPlyometricsExercise }
     | { type: 'mobility' }
+    | { type: 'knee_to_wall' }
+    | { type: 'clap_ladder' }
     | { type: 'sprint';     exercise: SprintExercise }
     | { type: 'cod' }
     | { type: 'cod_test';  test: CodTest }
@@ -51,7 +53,10 @@ const ASSESSMENT_SCORE_MAP: Record<string, ScoreEntry> = {
     mb_rotational_throw:        { type: 'upper_plyo', exercise: 'mb_rotational_throw_cm' },
     mb_overhead_throw:          { type: 'upper_plyo', exercise: 'mb_overhead_throw_cm' },
     clap_pushups:               { type: 'upper_plyo', exercise: 'clap_push_ups' },
+    clap_pushup_ladder:         { type: 'clap_ladder' },
     // Mobility — 1–10 ease rating
+    // Mobility — gemessen (cm)
+    knee_to_wall:               { type: 'knee_to_wall' },
     deep_squat_hold:            { type: 'mobility' },
     pigeon_pose:                { type: 'mobility' },
     hip_90_90_switch:           { type: 'mobility' },
@@ -67,6 +72,15 @@ const ASSESSMENT_SCORE_MAP: Record<string, ScoreEntry> = {
     ankle_dorsiflexion:         { type: 'mobility' },
 };
 
+/** Alter in vollen Jahren an einem Stichtag (wie calculateAge, nur nicht „heute“). */
+export function ageAt(birthday: string, date: Date): number {
+    const birth = new Date(birthday);
+    let age = date.getFullYear() - birth.getFullYear();
+    const m = date.getMonth() - birth.getMonth();
+    if (m < 0 || (m === 0 && date.getDate() < birth.getDate())) age--;
+    return age;
+}
+
 /**
  * Returns a 1-100 level score for an assessment result.
  * Returns null if no calculator is mapped for this slug.
@@ -75,12 +89,14 @@ export function calculateAssessmentScore(
     assessmentSlug: string,
     value: number,
     profile: AssessmentUserProfile,
+    /** Stichtag fürs Alter (Neuberechnung alter Ergebnisse); Default heute */
+    asOf?: Date,
 ): number | null {
     const entry = ASSESSMENT_SCORE_MAP[assessmentSlug];
     if (!entry) return null;
 
     const { gender, weight_kg, height_cm, birth_date } = profile;
-    const age = calculateAge(birth_date);
+    const age = asOf ? ageAt(birth_date, asOf) : calculateAge(birth_date);
 
     switch (entry.type) {
         case 'jump':
@@ -98,6 +114,10 @@ export function calculateAssessmentScore(
             return upperBodyPlyometricsLevel(value, weight_kg, age, gender, entry.exercise);
         case 'mobility':
             return mobilityEaseLevel(value);
+        case 'knee_to_wall':
+            return kneeToWallLevel(value, gender);
+        case 'clap_ladder':
+            return clapLadderLevel(value, gender);
         case 'sprint':
             return sprintLevel(value, weight_kg, age, gender, entry.exercise);
         case 'cod':

@@ -8,14 +8,14 @@ const profile = { gender: 'male' as const, weight_kg: 75, height_cm: 180, birth_
 
 describe('sprint/cod split (Kontinuität: gleiche Normen, gleiche Scores)', () => {
     it('sprintLevel liefert die alten lbp-Werte', () => {
-        // Norm 10m male: mean 1.80 / std 0.15 → exakt mean = Level 50-ish
-        const mid = sprintLevel(1.80, 75, 25, 'male', '10m_sprint');
+        // Norm 10m male: mean 1.85 / std 0.15 (seit 14.12.) → exakt mean = Level 50-ish
+        const mid = sprintLevel(1.85, 75, 25, 'male', '10m_sprint');
         expect(mid).toBeGreaterThanOrEqual(45);
         expect(mid).toBeLessThanOrEqual(55);
         expect(sprintLevel(1.60, 75, 25, 'male', '10m_sprint')).toBeGreaterThan(mid);
     });
     it('codLevel bewertet die 505 wie zuvor', () => {
-        const mid = codLevel(2.40, 75, 25, 'male');
+        const mid = codLevel(2.50, 75, 25, 'male'); // Norm seit 14.12.
         expect(mid).toBeGreaterThanOrEqual(45);
         expect(mid).toBeLessThanOrEqual(55);
     });

@@ -1,4 +1,4 @@
-import { ageFactor, toLevel } from './shared';
+import { ageFactor, timeAgeFactor, toLevel } from './shared';
 
 // Repeated Sprint Test (Spec §4.4): Drop-off % UND Absolutzeit kombiniert —
 // reiner Drop-off würde Langsamkeit strukturell belohnen (wer weit unter
@@ -16,8 +16,12 @@ export function rstConditioningLevel(times: number[], age: number, gender: 'male
     const last2  = (times[times.length - 2] + times[times.length - 1]) / 2;
     const dropOffPct = ((last2 - first2) / first2) * 100;
     const meanTime = times.reduce((a, b) => a + b, 0) / times.length;
+    return rstLevelFromSummary(dropOffPct, meanTime, age, gender);
+}
 
-    const factor = ageFactor(age, 'lower_body_plyometrics');
+/** Gleiche Bewertung aus den gespeicherten Kennzahlen (Drop-off %, Durchschnittszeit) — für Neuberechnungen. */
+export function rstLevelFromSummary(dropOffPct: number, meanTime: number, age: number, gender: 'male' | 'female'): number {
+    const factor = timeAgeFactor(age);
     const zDrop = (RST_DROP.mean - dropOffPct) / RST_DROP.std;
     const { mean, std } = RST_MEAN_TIME[gender];
     const zMean = (mean - meanTime * factor) / std;

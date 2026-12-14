@@ -45,3 +45,16 @@ export function upperBodyPlyometricsLevel(
     const z             = (ageAdjusted - mean) / std;
     return toLevel(z);
 }
+
+// Klatsch-Liegestütz-Leiter (14.12.): schwerste Variante, die 3-mal sauber klappt.
+// Gespeichert als Rating 2/4/6/8/10 (Stufe 1–5). Einfacher Klatscher ≈ solider
+// Freizeitsportler; bei Frauen ist jede Stufe seltener → höher bewertet.
+const CLAP_LADDER_SCORES = {
+    male:   [20, 40, 60, 80, 95],
+    female: [30, 55, 75, 90, 100],
+};
+
+export function clapLadderLevel(rating: number, gender: 'male' | 'female'): number {
+    const stage = Math.min(5, Math.max(1, Math.round(rating / 2)));
+    return CLAP_LADDER_SCORES[gender][stage - 1];
+}
