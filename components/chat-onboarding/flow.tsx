@@ -70,6 +70,8 @@ function levelNode(slug: LevelSlug): AskNode {
         id: `level_${slug}`,
         kind: 'ask',
         chapter: 2,
+        // Andere Fragen hängen nicht an der Einschätzung → nach Korrektur direkt weiter
+        edit: 'resume',
         // Nur Kategorien, die für den Sport sichtbar sind (Relevanz > 0, aktiv)
         skip: (_s, rt) => !visibleCategorySlugs(rt.data).has(slug),
         coach: (_s, t) => [t(`chat_onboarding.level_question_${slug}`)],
@@ -102,6 +104,7 @@ export const CHAT_FLOW: ChatNode[] = [
     // ── Kapitel 1 · Dein Sport ───────────────────────────────────────────
     {
         id: 'name', kind: 'ask', chapter: 1,
+        edit: 'resume',
         // Name von Apple/Google → keine Frage, der Sport-Knoten begrüßt mit Namen
         skip: hasProviderName,
         // Der Coach hat sich schon in der Tracking-Blase vorgestellt
@@ -134,6 +137,7 @@ export const CHAT_FLOW: ChatNode[] = [
     },
     {
         id: 'phase', kind: 'ask', chapter: 1,
+        edit: 'resume',
         skip: (s) => phaseQuestionFor(s) === 'none',
         coach: (s, t) => [phaseQuestionFor(s) === 'season'
             ? t('chat_onboarding.phase_season_question')
@@ -195,6 +199,7 @@ export const CHAT_FLOW: ChatNode[] = [
     },
     {
         id: 'sprint_distance', kind: 'ask', chapter: 2,
+        edit: 'resume',
         skip: (s) => !hasSprintPillar(s),
         coach: (_s, t) => [t('chat_onboarding.sprint_distance_question')],
         render: (ctx) => <SprintDistanceAnswer ctx={ctx} />,
@@ -241,6 +246,7 @@ export const CHAT_FLOW: ChatNode[] = [
     // ── Kapitel 3 · Über dich ────────────────────────────────────────────
     {
         id: 'gender', kind: 'ask', chapter: 3,
+        edit: 'resume',
         coach: (s, t) => [
             s.first_name
                 ? t('chat_onboarding.gender_intro', { name: s.first_name })
@@ -251,6 +257,7 @@ export const CHAT_FLOW: ChatNode[] = [
     },
     {
         id: 'attribution', kind: 'ask', chapter: 3,
+        edit: 'resume',
         coach: (_s, t) => [t('chat_onboarding.attribution_question')],
         render: (ctx) => <AttributionAnswer ctx={ctx} />,
     },
@@ -258,29 +265,34 @@ export const CHAT_FLOW: ChatNode[] = [
     // ── Kapitel 4 · Dein Körper (+ Erinnerungen und Bewertung, kein 5. Kapitel) ──
     {
         id: 'birthday', kind: 'ask', chapter: 4,
+        edit: 'resume',
         coach: (_s, t) => [t('chat_onboarding.birthday_question')],
         render: (ctx) => <BirthdayAnswer ctx={ctx} />,
         dock: { scroll: false },
     },
     {
         id: 'height', kind: 'ask', chapter: 4,
+        edit: 'resume',
         coach: (_s, t) => [t('chat_onboarding.height_question')],
         render: (ctx) => <HeightAnswer ctx={ctx} />,
         dock: { scroll: false },
     },
     {
         id: 'weight', kind: 'ask', chapter: 4,
+        edit: 'resume',
         coach: (_s, t) => [t('chat_onboarding.weight_question')],
         render: (ctx) => <WeightAnswer ctx={ctx} />,
         dock: { scroll: false },
     },
     {
         id: 'notifications', kind: 'ask', chapter: 4,
+        edit: false,
         coach: (_s, t) => [t('chat_onboarding.notifications_question')],
         render: (ctx) => <NotificationsAnswer ctx={ctx} />,
     },
     {
         id: 'rating', kind: 'ask', chapter: 4,
+        edit: false,
         coach: (_s, t) => [t('onboarding.rating_social'), t('chat_onboarding.rating_ask')],
         render: (ctx) => <RatingAnswer ctx={ctx} />,
     },

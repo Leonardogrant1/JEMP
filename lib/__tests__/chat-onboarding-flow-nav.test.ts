@@ -5,6 +5,7 @@ import {
     chapterProgress,
     resetDownstreamOfSport,
     isValidFirstName,
+    visibleIdsBetween,
     type NodeMeta,
 } from '@/lib/chat-onboarding/flow-nav';
 import type { OnboardingState } from '@/stores/onboarding-store';
@@ -85,5 +86,18 @@ describe('isValidFirstName', () => {
     });
     it('accepts trimmed names of length >= 2', () => {
         expect(isValidFirstName(' Leo ')).toBe(true);
+    });
+});
+
+describe('visibleIdsBetween', () => {
+    it('lists visible nodes after from up to and including to', () => {
+        expect(visibleIdsBetween(nodes, 1, 4, state)).toEqual(['c', 'd']);
+    });
+    it('is empty when to is the next node or before from', () => {
+        expect(visibleIdsBetween(nodes, 3, 3, state)).toEqual([]);
+    });
+    it('changes when a node becomes visible (edit must not resume then)', () => {
+        const opened = nodes.map((n) => (n.id === 'b' ? { ...n, skip: () => false } : n));
+        expect(visibleIdsBetween(opened, 1, 4, state)).not.toEqual(visibleIdsBetween(nodes, 1, 4, state));
     });
 });

@@ -77,6 +77,12 @@ type NodeBase = {
     id: string;
     chapter: Chapter;
     skip?: FlowSkip;
+    /**
+     * Antwort im Verlauf antippen zum Ändern (Onboarding):
+     * 'resume' = spätere Fragen hängen nicht davon ab → nach der Korrektur dort weiter, wo der User war;
+     * undefined = ab hier nochmal fragen (vorausgefüllt); false = nicht änderbar (System-Abfragen).
+     */
+    edit?: 'resume' | false;
 };
 
 /** sensitive: Nutzer-Blase mit PII/Gesundheitsdaten — von Session-Replays ausgenommen. */

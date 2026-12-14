@@ -8,7 +8,7 @@ import { OnboardingControlContext } from '@/components/onboarding/onboarding-con
 import { NoCapture } from '@/components/ui/no-capture';
 import { Colors } from '@/constants/theme';
 import { useFinishOnboarding } from '@/hooks/use-finish-onboarding';
-import { backTargetIndex, nextIndex, type NodeMeta } from '@/lib/chat-onboarding/flow-nav';
+import { backTargetIndex, nextIndex, visibleIdsBetween, type NodeMeta } from '@/lib/chat-onboarding/flow-nav';
 import { bindToVisit, commitOnce, createAnswerClaim } from '@/lib/chat-onboarding/visit-guard';
 import { trackerManager } from '@/lib/tracking/tracker-manager';
 import { useOnboardingStore, type OnboardingState } from '@/stores/onboarding-store';
@@ -16,7 +16,7 @@ import * as Haptics from 'expo-haptics';
 import type { TFunction } from 'i18next';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, BackHandler, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -33,6 +33,17 @@ type Entry = {
     from: 'coach' | 'user';
     text: string;
     sensitive?: boolean;
+};
+
+/** Laufende Korrektur über „Antwort antippen“: wohin danach und was dazwischen im Verlauf stand. */
+type EditSession = {
+    node: number;
+    resumeTo: number;
+    /** Sichtbare Knoten zwischen Korrektur und Rücksprung — ändern sie sich, wird nochmal gefragt. */
+    between: string[];
+    sportId: string | null;
+    /** Verlauf der Knoten zwischen Korrektur und Rücksprung, wird beim Fortsetzen wieder eingesetzt. */
+    saved: Entry[];
 };
 
 // Tipp-Dauer abhängig von der Textlänge (Spec: ca. 500–900 ms)
@@ -140,8 +151,11 @@ export function ChatEngine({
     const preContinueRef = useRef(false);
     const onDisabledPressRef = useRef<(() => void) | null>(null);
     const scrollRef = useRef<ScrollView>(null);
+    const transcriptRef = useRef<Entry[]>([]);
+    const editRef = useRef<EditSession | null>(null);
 
     useEffect(() => { dataRef.current = data; }, [data]);
+    useEffect(() => { transcriptRef.current = transcript; }, [transcript]);
 
     const node = flow[Math.min(index, flow.length - 1)];
     const rt: ChatRuntime = useMemo(() => ({ local, data }), [local, data]);
@@ -203,6 +217,7 @@ export function ChatEngine({
     }
 
     function advanceFrom(i: number) {
+        if (resumeAfterEdit(i)) return;
         const next = nextIndex(toMetas(flow, currentRuntime()), i, useOnboardingStore.getState());
         if (next >= flow.length) {
             finishOnboarding();
@@ -222,8 +237,50 @@ export function ChatEngine({
         return backTargetIndex(toMetas(flow, rtNow), i, s);
     }
 
+    // ── Antwort antippen zum Ändern (nur Onboarding) ─────────────────────
+
+    function canEdit(nodeIdx: number): boolean {
+        const n = flow[nodeIdx];
+        return variant === 'chat' && n?.kind === 'ask' && n.chapter !== null && n.edit !== false
+            && nodeIdx < indexRef.current && !editRef.current
+            && !preContinueRef.current && !isFinishingRef.current;
+    }
+
+    function editAt(nodeIdx: number) {
+        if (!canEdit(nodeIdx)) return;
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        const resumeTo = indexRef.current;
+        const s = useOnboardingStore.getState();
+        const session: EditSession = {
+            node: nodeIdx,
+            resumeTo,
+            between: visibleIdsBetween(toMetas(flow, currentRuntime()), nodeIdx, resumeTo, s),
+            sportId: s.sport_id,
+            saved: transcriptRef.current.filter((e) => e.node > nodeIdx && e.node < resumeTo),
+        };
+        trackerManager.track('chat_onboarding_answer_edit', { node: flow[nodeIdx].id, from_node: flow[resumeTo].id, onboarding_variant: variant });
+        goTo(nodeIdx, false);
+        editRef.current = session;
+    }
+
+    /** Nach der Korrektur zurück zur Frage, an der der User war — nur wenn nichts dazwischen davon abhängt. */
+    function resumeAfterEdit(i: number): boolean {
+        const session = editRef.current;
+        if (!session || session.node !== i) return false;
+        editRef.current = null;
+        const s = useOnboardingStore.getState();
+        const unchanged = flow[i].edit === 'resume'
+            && s.sport_id === session.sportId
+            && visibleIdsBetween(toMetas(flow, currentRuntime()), i, session.resumeTo, s).join('|') === session.between.join('|');
+        if (!unchanged) return false;
+        setTranscript((tr) => [...tr, ...session.saved]);
+        enterNode(session.resumeTo, true);
+        return true;
+    }
+
     function back() {
         if (preContinueRef.current || isFinishingRef.current) return;
+        editRef.current = null;
         const target = backTargetOf(indexRef.current, currentRuntime(), useOnboardingStore.getState());
         if (target >= 0) goTo(target, false);
     }
@@ -270,7 +327,9 @@ export function ChatEngine({
 
     function jumpTo(nodeId: string) {
         const target = flow.findIndex((n) => n.id === nodeId);
-        if (target >= 0) goTo(target, true);
+        if (target < 0) return;
+        editRef.current = null;
+        goTo(target, true);
     }
 
     // Alle Aktionen an den Besuch gebunden, in dem das Widget gerendert wurde
@@ -341,6 +400,27 @@ export function ChatEngine({
         setVisionDescription,
     };
 
+    // Android-Zurück-Taste = Zurück-Pfeil; ohne Ziel schließt der Plan-Chat, sonst Standardverhalten
+    const hardwareBackRef = useRef<() => boolean>(() => false);
+    hardwareBackRef.current = () => {
+        if (isFinishingRef.current || preContinueRef.current) return true;
+        const i = indexRef.current;
+        if (flow[i]?.chapter == null) return false;
+        if (backTargetOf(i, currentRuntime(), useOnboardingStore.getState()) >= 0) {
+            back();
+            return true;
+        }
+        if (onClose) {
+            onClose();
+            return true;
+        }
+        return false;
+    };
+    useEffect(() => {
+        const sub = BackHandler.addEventListener('hardwareBackPress', () => hardwareBackRef.current());
+        return () => sub.remove();
+    }, []);
+
     // ── Render ───────────────────────────────────────────────────────────
 
     const backTarget = backTargetOf(index, rt, store);
@@ -386,10 +466,23 @@ export function ChatEngine({
     }
 
     // Avatar nur an der ersten Blase einer Coach-Folge
+    // Hinweis einmal unter der ersten änderbaren Antwort
+    const editable = (e: Entry) => e.from === 'user' && variant === 'chat' && flow[e.node]?.kind === 'ask'
+        && flow[e.node].chapter !== null && flow[e.node].edit !== false && e.node < index;
+    const hintKey = transcript.find(editable)?.key;
     const bubbles = transcript.map((e, i) => {
         const prev = transcript[i - 1];
         const showAvatar = e.from === 'coach' && (!prev || prev.from !== 'coach');
-        const bubble = <ChatBubble key={e.key} from={e.from} text={e.text} showAvatar={showAvatar} />;
+        const bubble = (
+            <ChatBubble
+                key={e.key}
+                from={e.from}
+                text={e.text}
+                showAvatar={showAvatar}
+                onPress={editable(e) && !isFinishing ? () => editAt(e.node) : undefined}
+                hint={e.key === hintKey ? t('chat_onboarding.edit_hint') : undefined}
+            />
+        );
         return e.sensitive ? <NoCapture key={e.key}>{bubble}</NoCapture> : bubble;
     });
 

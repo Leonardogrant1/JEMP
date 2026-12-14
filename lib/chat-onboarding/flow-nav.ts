@@ -33,6 +33,15 @@ export function backTargetIndex(nodes: NodeMeta[], from: number, s: OnboardingSt
     return target >= 0 && nodes[target].chapter !== null ? target : -1;
 }
 
+/** IDs der sichtbaren Knoten zwischen from (exklusiv) und to (inklusiv) — Vergleich vor/nach einer Korrektur. */
+export function visibleIdsBetween(nodes: NodeMeta[], from: number, to: number, s: OnboardingState): string[] {
+    const ids: string[] = [];
+    for (let i = from + 1; i <= Math.min(to, nodes.length - 1); i++) {
+        if (!isSkipped(nodes[i], s)) ids.push(nodes[i].id);
+    }
+    return ids;
+}
+
 /** Position innerhalb des Kapitels des Knotens, 0..1. */
 export function chapterProgress(nodes: NodeMeta[], index: number): { chapter: Chapter; fraction: number } {
     const chapter = nodes[index]?.chapter ?? null;

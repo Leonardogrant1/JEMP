@@ -1288,6 +1288,8 @@ const en = {
     'swap.blocked_logged': 'Sets already logged — swapping is no longer possible.',
 
     // ── Chat-Onboarding (generische Widget-Labels) ───────────────────────
+    'chat_onboarding.edit_hint': 'Tap an answer to change it',
+    'chat_onboarding.edit_a11y': 'Change answer',
     'chat_onboarding.back': 'Back',
     'chat_onboarding.close': 'Close',
     'chat_onboarding.typing': 'Coach is typing',

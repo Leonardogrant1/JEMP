@@ -1290,6 +1290,8 @@ const de: Record<TranslationKeys, string> = {
     'swap.blocked_logged': 'Bereits Sätze geloggt — Tausch nicht mehr möglich.',
 
     // ── Chat-Onboarding (generische Widget-Labels) ───────────────────────
+    'chat_onboarding.edit_hint': 'Tippe auf eine Antwort, um sie zu ändern',
+    'chat_onboarding.edit_a11y': 'Antwort ändern',
     'chat_onboarding.back': 'Zurück',
     'chat_onboarding.close': 'Schließen',
     'chat_onboarding.typing': 'Coach schreibt',

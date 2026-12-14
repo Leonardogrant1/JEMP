@@ -1,5 +1,6 @@
 import { JempText } from '@/components/jemp-text';
 import { Colors, GRADIENT } from '@/constants/theme';
+import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
@@ -36,7 +37,7 @@ export function ChapterProgress({ chapter, fraction, title, onBack, onClose, seg
                         accessibilityRole="button"
                         accessibilityLabel={t('chat_onboarding.back')}
                     >
-                        <Text style={styles.backArrow}>‹</Text>
+                        <Ionicons name="chevron-back" size={26} color={Colors.dark.text} />
                     </TouchableOpacity>
                 ) : (
                     <View style={styles.backButton} />
@@ -91,12 +92,6 @@ const styles = StyleSheet.create({
         width: 28,
         alignItems: 'center',
         justifyContent: 'center',
-    },
-    backArrow: {
-        color: 'white',
-        fontSize: 36,
-        lineHeight: 36,
-        marginTop: -4,
     },
     closeIcon: {
         color: 'white',
