@@ -9,7 +9,7 @@ import type { FinalWorkout, PlacedDay } from '../week-layout'
 import { COMPACT_SESSION_THRESHOLD_MINUTES } from '../week-layout-constants'
 import type { PlannedSessionLike } from './build-speed-session'
 import { buildConditioningFinisherBlock } from './build-simple-sessions'
-import { trainingSessionTitle } from './session-title'
+import { trainingSessionDescription, trainingSessionTitle } from './session-title'
 import { V2_SESSION_PROMPT } from './v2-prompts'
 import { applyDosingRules, RULE_DOSED_BLOCK_TYPES, type DosingContext } from './apply-dosing'
 import type { DosingMode } from './dosing'
@@ -745,11 +745,12 @@ export async function runSessionV2(
   // der Finisher-Insertion — ein per Enum-Bruch durchgerutschter verbotener
   // Slug darf die Session nie erreichen (Review Focus 4).
   const strippedSlugs = stripForbiddenExercises(blocks, new Set(input.forbiddenSlugs ?? []))
+  let injuryNote: string | null = null
   if (strippedSlugs.length > 0) {
     console.warn(`runSessionV2 day ${day.day_of_week}: stripped forbidden slug(s) despite enum constraint + retries: ${strippedSlugs.join(', ')}`)
-    const note = `Hinweis: ${strippedSlugs.join(', ')} wegen deiner Verletzungs-Angabe aus dieser Session entfernt.`
-    ;(lastSession as any).description = [(lastSession as any).description, note].filter(Boolean).join(' ')
+    injuryNote = `Hinweis: ${strippedSlugs.join(', ')} wegen deiner Verletzungs-Angabe aus dieser Session entfernt.`
   }
+  let hasFinisher = false
   if (day.carries_conditioning_finisher) {
     const cooldownIdx = blocks.findIndex((b: any) => b.block_type === 'cooldown')
     const insertAt = cooldownIdx === -1 ? blocks.length : cooldownIdx
@@ -757,6 +758,7 @@ export async function runSessionV2(
       input.conditioningFinisherPool, insertAt,
       input.conditioningFinisherFormat ?? 'intensive', input.conditioningFinisherOffset ?? 0)
     if (finisher) {
+      hasFinisher = true
       blocks.splice(insertAt, 0, finisher)
       blocks.forEach((b: any, i: number) => { b.order_index = i })
     } else {
@@ -770,6 +772,10 @@ export async function runSessionV2(
     // Sportart und Tag-Nummer ein. Fokus-Titel (10.10.) aus den GEPLANTEN
     // Blöcken — nur die tragen patterns/variant, die Output-Blöcke nicht.
     name: trainingSessionTitle(workout.blocks as any, day),
+    // Unterzeile (12.12.) ebenfalls deterministisch statt LLM-Jargon; der
+    // Verletzungs-Hinweis in eigener Zeile, damit die App Zeile 1 übersetzen kann.
+    description: [trainingSessionDescription(workout.blocks as any, { conditioning: hasFinisher }), injuryNote]
+      .filter(Boolean).join('\n'),
     // Deterministisch statt vom LLM gewählt: Spielwoche = reduced.
     mode_slug: day.dose === 'maintenance' ? 'reduced' : 'full',
     blocks,

@@ -4,7 +4,27 @@
 // übersetzt; unbekannte Texte (alte LLM-Namen) bleiben, wie sie sind. Pure.
 // Neue Titel im Worker → hier ergänzen.
 
+// Titel bis 12.12.: „Beintag" versprach reine Beine, obwohl jede Session
+// Ganzkörper ist. Bestehende Pläne (4 Wochen) zeigen sofort die Schwerpunkt-Titel.
+const LEGACY_TITLES: Record<string, string> = {
+    'Beintag — Hüftzug': 'Schwerpunkt Beine',
+    'Beintag — Kniebeuge': 'Schwerpunkt Beine',
+    'Beintag': 'Schwerpunkt Beine',
+    'Oberkörper — Zug': 'Schwerpunkt Oberkörper',
+    'Oberkörper — Drücken': 'Schwerpunkt Oberkörper',
+    'Oberkörper-Tag': 'Schwerpunkt Oberkörper',
+    'Explosiv-Tag — Unterkörper': 'Schwerpunkt Sprungkraft',
+    'Explosiv-Tag — Oberkörper': 'Schwerpunkt Sprungkraft',
+    'Explosiv-Tag — Ganzkörper': 'Schwerpunkt Sprungkraft',
+    'Kraft-Tag — alles schwer': 'Schwerpunkt Ganzkörper',
+};
+
 const PARTS_EN: Record<string, string> = {
+    'Schwerpunkt Beine': 'Leg Focus',
+    'Schwerpunkt Oberkörper': 'Upper Body Focus',
+    'Schwerpunkt Sprungkraft': 'Explosive Focus',
+    'Schwerpunkt Ganzkörper': 'Full Body Focus',
+    'Lockerer Tag': 'Easy Day',
     'Explosiv-Tag': 'Explosive Day',
     'Kraft-Tag': 'Strength Day',
     'alles schwer': 'All Heavy',
@@ -27,6 +47,26 @@ const PARTS_EN: Record<string, string> = {
     'Athletik-Woche': 'Athletic Week',
 };
 
+// Bausteine der Unterzeile (session-title.ts im Worker): „Sprünge · Hüftzug schwer · Drücken + Ziehen"
+const BUILDING_BLOCKS_EN: Record<string, string> = {
+    'Sprünge': 'Jumps',
+    'Kniebeuge': 'Squat',
+    'Hüftzug': 'Hinge',
+    'Drücken': 'Push',
+    'Ziehen': 'Pull',
+    'Beine': 'Legs',
+    'Oberkörper': 'Upper Body',
+    'Rumpf': 'Core',
+    'Kondition': 'Conditioning',
+};
+
+function translateBuildingBlock(part: string): string | undefined {
+    const heavy = part.endsWith(' schwer');
+    const names = (heavy ? part.slice(0, -' schwer'.length) : part).split(' + ').map(n => BUILDING_BLOCKS_EN[n]);
+    if (!names.every(Boolean)) return undefined;
+    return (heavy ? 'Heavy ' : '') + names.join(' + ');
+}
+
 const DESCRIPTIONS_EN: Record<string, string> = {
     'Beweglichkeit und Regeneration — ruhiger Reiz am Ruhetag.':
         'Mobility and recovery — a light stimulus on your rest day.',
@@ -45,15 +85,21 @@ const DESCRIPTIONS_EN: Record<string, string> = {
 const isGerman = (language: string) => language.toLowerCase().startsWith('de');
 
 /** „Beintag — Hüftzug" → „Leg Day — Hinge"; nur wenn JEDER Teil bekannt ist. */
-export function localizeSessionName(name: string, language: string): string {
+export function localizeSessionName(rawName: string, language: string): string {
+    const name = LEGACY_TITLES[rawName] ?? rawName;
     if (isGerman(language)) return name;
     const parts = name.split(' — ');
     const translated = parts.map(p => PARTS_EN[p]);
     return translated.every(Boolean) ? translated.join(' — ') : name;
 }
 
-/** Feste Worker-Beschreibungen übersetzen; freie Texte bleiben. */
+/** Feste Worker-Beschreibungen und die Bausteine-Zeile übersetzen; freie Texte bleiben. */
 export function localizeSessionDescription(description: string, language: string): string {
     if (isGerman(language)) return description;
-    return DESCRIPTIONS_EN[description] ?? description;
+    if (DESCRIPTIONS_EN[description]) return DESCRIPTIONS_EN[description];
+    // Zeile 1 = Bausteine, weitere Zeilen (Verletzungs-Hinweis) bleiben
+    const [first, ...rest] = description.split('\n');
+    const parts = first.split(' · ').map(translateBuildingBlock);
+    if (!parts.every(Boolean)) return description;
+    return [parts.join(' · '), ...rest].join('\n');
 }
