@@ -48,7 +48,7 @@ export function OnboardingProgressWrapper({ steps }: Props) {
 
     const [visionDescription, setVisionDescription] = useState('');
     const inFlightRef = useRef(false);
-    const { finishOnboarding: finish, isFinishing, isFinishingRef } = useFinishOnboarding();
+    const { finishOnboarding: finish, isFinishing, isFinishingRef } = useFinishOnboarding('classic');
     const isBusy = isLoading || isFinishing;
 
     const step = steps[currentIndex];

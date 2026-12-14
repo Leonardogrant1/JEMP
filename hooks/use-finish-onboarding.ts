@@ -1,3 +1,4 @@
+import { trackerManager } from '@/lib/tracking/tracker-manager';
 import { useAuth } from '@/providers/auth-provider';
 import { useCurrentUser } from '@/providers/current-user-provider';
 import { paywallOpenRef, useSuperwallFunctions } from '@/services/purchases/superwall/useSuperwall';
@@ -11,7 +12,7 @@ import { Alert } from 'react-native';
 
 // Profil speichern → Paywall → /tutorial. Geteilt zwischen classic- und chat-Onboarding.
 // `isFinishingRef` ist die synchrone Variante von `isFinishing` für Re-Entry-Guards.
-export function useFinishOnboarding() {
+export function useFinishOnboarding(variant: 'classic' | 'chat') {
     const { t } = useTranslation();
     const [isFinishing, setIsFinishing] = useState(false);
     const inFlightRef = useRef(false);
@@ -36,6 +37,8 @@ export function useFinishOnboarding() {
                     .eq('id', session.user.id);
                 if (error) throw error;
             }
+            // Gemeinsames Abschluss-Event beider Varianten (A/B-Experiment chat-onboarding)
+            trackerManager.track('onboarding_completed', { onboarding_variant: variant });
             const referralCode = onboardingData.referral_code;
 
             const navigate = async () => {

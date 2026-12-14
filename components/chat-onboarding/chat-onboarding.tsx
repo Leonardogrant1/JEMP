@@ -107,7 +107,7 @@ export type FinishControls = {
 
 /** Onboarding: die Engine mit CHAT_FLOW; Abschluss über useFinishOnboarding. */
 export function ChatOnboarding() {
-    const { finishOnboarding } = useFinishOnboarding();
+    const { finishOnboarding } = useFinishOnboarding('chat');
     return <ChatEngine flow={CHAT_FLOW} variant="chat" onFinish={finishOnboarding} />;
 }
 
