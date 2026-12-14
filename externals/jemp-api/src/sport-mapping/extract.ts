@@ -20,7 +20,8 @@ export const ATHLETIC_GROUPS = [
 ] as const
 export type AthleticGroup = (typeof ATHLETIC_GROUPS)[number]
 export type SportMappingLanguage = 'de' | 'en'
-export type SportRow = { slug: string; athletic_group: string }
+// name_i18n: Anzeigenamen — Slugs allein sind mehrdeutig (football = American Football, soccer = Fußball)
+export type SportRow = { slug: string; athletic_group: string; name_i18n?: Record<string, string> | null }
 export type SportMappingResult = { sport_slug: string | null; athletic_group: AthleticGroup | null }
 
 const MODEL = 'gpt-5.4-mini'
@@ -37,11 +38,14 @@ const GROUP_DESCRIPTIONS: Record<AthleticGroup, string> = {
 }
 
 function buildSystemPrompt(sports: SportRow[], language: SportMappingLanguage): string {
-  const list = sports.map((s) => `${s.slug} (${s.athletic_group})`).join(', ')
+  const list = sports.map((s) => {
+    const names = [...new Set(Object.values(s.name_i18n ?? {}).filter(Boolean))]
+    return names.length > 0 ? `${s.slug} = ${names.join(' / ')} (${s.athletic_group})` : `${s.slug} (${s.athletic_group})`
+  }).join('\n')
   const groups = ATHLETIC_GROUPS.map((g) => `- ${g}: ${GROUP_DESCRIPTIONS[g]}`).join('\n')
   return `You map a sport the user typed into a training app's onboarding to one sport slug from a fixed list and/or one athletic group. The text may be in any language (the app language is ${language === 'de' ? 'German' : 'English'}), may contain typos and abbreviations (e.g. "BJJ", "MT").
 
-Valid sports (slug (group)):
+Valid sports (slug = display names (group)) — match against the display names, not the slug:
 ${list}
 
 Athletic groups:
@@ -51,7 +55,9 @@ Rules:
 1. If the text clearly names one of the listed sports, return its slug and that sport's group.
 2. If it is clearly a sport but NOT in the list, return sport_slug null and the best-fitting athletic group (use the group descriptions above).
 3. If it is not a sport at all (nonsense, a name, small talk), return both null.
-4. Never invent slugs; sport_slug must be one of the list or null.`
+4. Never invent slugs; sport_slug must be one of the list or null.
+5. "Fußball" / "Fussball" / association football is soccer. "American football", "Ami-Football", "NFL" are American Football.
+6. Leagues and positions count as their sport (e.g. "NFL" → American football, "NBA" → basketball).`
 }
 
 function buildResponseFormat(sports: SportRow[]) {

@@ -33,7 +33,7 @@ export async function sportMappingHandler(req: Request, res: Response): Promise<
     // Fallback-Zeilen (group_*) und 'other' sind nie als sport_slug wählbar.
     const sportsRes = await supabase
       .from('sports')
-      .select('slug, athletic_group')
+      .select('slug, athletic_group, name_i18n')
       .eq('is_group_fallback', false)
       .neq('slug', 'other')
     const sports = must(sportsRes, 'sports') as SportRow[]
