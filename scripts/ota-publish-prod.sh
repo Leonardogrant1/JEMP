@@ -39,7 +39,7 @@ done
 npx eas-cli env:pull --environment production --non-interactive
 PULLED=1
 rm -rf dist
-npx expo export --platform ios --platform android
+npx expo export --clear --platform ios --platform android
 
 # --- 3. Gate: Bundle-Inhalt prüfen -------------------------------------------
 if grep -rE "$BAD_PATTERN" dist/ >/dev/null 2>&1; then
