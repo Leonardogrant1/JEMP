@@ -5,6 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { StyleSheet, View } from 'react-native';
 import Svg, { Defs, LinearGradient as SvgGradient, Path, Stop } from 'react-native-svg';
+import { smoothLinePath } from '@/lib/smooth-path';
 
 // Story-Karte des Fortschritt-Tabs: Score mit Tier und Zuwachs, Verlauf als
 // statische Kurve (die animierte Sparkline würde beim Abgreifen mitten in der
@@ -34,12 +35,7 @@ function chartPaths(values: number[]) {
         x: (i / (values.length - 1)) * CHART_W,
         y: 4 + (1 - (v - min) / (max - min || 1)) * (CHART_H - 8),
     }));
-    const line = pts.reduce((acc, p, i) => {
-        if (i === 0) return `M ${p.x} ${p.y}`;
-        const prev = pts[i - 1];
-        const dx = (p.x - prev.x) / 3;
-        return `${acc} C ${prev.x + dx} ${prev.y}, ${p.x - dx} ${p.y}, ${p.x} ${p.y}`;
-    }, '');
+    const line = smoothLinePath(pts, 10);
     return { line, area: `${line} L ${CHART_W} ${CHART_H} L 0 ${CHART_H} Z` };
 }
 

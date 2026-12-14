@@ -11,6 +11,7 @@ import Reanimated, {
     withTiming,
 } from "react-native-reanimated";
 import Svg, { Defs, Line, LinearGradient, Path, Stop } from "react-native-svg";
+import { smoothLinePath } from "@/lib/smooth-path";
 
 const PAD_TOP = 4;
 
@@ -42,13 +43,7 @@ export function Sparkline({ data, height = 40, negative, delay = 0, bounded = tr
             y: PAD_TOP + (1 - (d.score - minScore) / range) * innerH,
         }));
 
-        const line = pts.reduce((acc, p, i) => {
-            if (i === 0) return `M ${p.x} ${p.y}`;
-            const prev = pts[i - 1];
-            const cp1x = prev.x + (p.x - prev.x) / 3;
-            const cp2x = p.x - (p.x - prev.x) / 3;
-            return `${acc} C ${cp1x} ${prev.y}, ${cp2x} ${p.y}, ${p.x} ${p.y}`;
-        }, '');
+        const line = smoothLinePath(pts, 8);
 
         const area = `${line} L ${pts[pts.length - 1].x} ${height} L ${pts[0].x} ${height} Z`;
 

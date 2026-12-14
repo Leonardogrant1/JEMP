@@ -11,6 +11,7 @@ import Reanimated, {
 } from "react-native-reanimated";
 import Svg, { Defs, LinearGradient, Path, Stop } from "react-native-svg";
 import { JempText } from "../jemp-text";
+import { smoothLinePath } from "@/lib/smooth-path";
 
 interface TrajectoryChartProps {
     data: CategoryHistoryPoint[];
@@ -34,13 +35,7 @@ export function TrajectoryChart({ data, emptyLabel }: TrajectoryChartProps) {
             y: CHART_PAD_TOP + (1 - (d.score - minScore) / range) * innerH,
         }));
 
-        const line = pts.reduce((acc, p, i) => {
-            if (i === 0) return `M ${p.x} ${p.y}`;
-            const prev = pts[i - 1];
-            const cp1x = prev.x + (p.x - prev.x) / 3;
-            const cp2x = p.x - (p.x - prev.x) / 3;
-            return `${acc} C ${cp1x} ${prev.y}, ${cp2x} ${p.y}, ${p.x} ${p.y}`;
-        }, '');
+        const line = smoothLinePath(pts, 14);
 
         const area = `${line} L ${pts[pts.length - 1].x} ${CHART_HEIGHT} L ${pts[0].x} ${CHART_HEIGHT} Z`;
 
