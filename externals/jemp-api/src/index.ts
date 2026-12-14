@@ -5,6 +5,7 @@ import express from 'express';
 import helmet from 'helmet';
 import { checkPlanGenerationAccess, fetchRevenueCatSubscriber } from './plan-generation-route/check-access';
 import { injuryExtractionHandler } from './injury-extraction';
+import { sportMappingHandler } from './sport-mapping';
 import { versionCheckHandler } from './routes/version-check-route';
 import storeInfoRouter from './store-info-route';
 import { swapAlternativesHandler } from './swap-route';
@@ -123,6 +124,9 @@ app.post('/api/sessions/:sessionId/resolve-dosing', resolveSessionDosingHandler)
 
 // POST /api/injury-extraction (Task 1, Plan B Intake 2026-11-01).
 app.post('/api/injury-extraction', injuryExtractionHandler);
+
+// POST /api/sport-mapping (Chat-Onboarding 2026-12-13, Spec §8.3).
+app.post('/api/sport-mapping', sportMappingHandler);
 
 app.listen(PORT, () => {
     console.log(`jemp-api listening on port ${PORT}`);
