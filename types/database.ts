@@ -32,6 +32,10 @@ export type UserProfile = {
   preferred_workout_days: number[]
   preferred_session_duration: SessionDuration | null
   schedule_notes: string | null
+  season_phase: 'off_season' | 'pre_season' | 'in_season' | null
+  competition_date: string | null
+  training_experience: 'beginner' | 'intermediate' | 'experienced' | null
+  sport_free_text: string | null
   sprints_covered_by_club: boolean
   sprint_distance: 'under_20m' | '20_40m' | 'over_40m' | null
   preferred_day_durations: Array<{ day_of_week: number; minutes: number }> | null
