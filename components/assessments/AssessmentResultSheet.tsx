@@ -14,10 +14,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
  * letzten Mal, „Ergebnis teilen" (öffnet die Story-Vorschau) oder „Fertig".
  * Optik = exercise-actions-menu (Slide + Backdrop-Fade, Einstieg über onShow).
  */
-export function AssessmentResultSheet({ visible, value, improvement, onShare, onDone }: {
+export function AssessmentResultSheet({ visible, value, improvement, unlockedExercises = 0, onShare, onDone }: {
     visible: boolean;
     value: string;
     improvement: string | null;
+    /** Durch den Level-Anstieg neu verfügbare Übungen der Kategorie */
+    unlockedExercises?: number;
     onShare: () => void;
     onDone: () => void;
 }) {
@@ -52,6 +54,20 @@ export function AssessmentResultSheet({ visible, value, improvement, onShare, on
                                     )}
                                 </View>
 
+                                {unlockedExercises > 0 && (
+                                    <View style={[styles.unlocked, { backgroundColor: theme.cardElevated, borderColor: theme.borderCard }]}>
+                                        <Ionicons name="lock-open" size={18} color={GradientMid} />
+                                        <View style={styles.unlockedText}>
+                                            <JempText type="body-l" color={theme.text}>
+                                                {unlockedExercises === 1
+                                                    ? t('assessment_share.unlocked_one')
+                                                    : t('assessment_share.unlocked_other', { count: unlockedExercises })}
+                                            </JempText>
+                                            <JempText type="body-sm" color={theme.textMuted}>{t('assessment_share.unlocked_hint')}</JempText>
+                                        </View>
+                                    </View>
+                                )}
+
                                 <ShareButton
                                     label={t('assessment_share.share' as any)}
                                     onPress={() => close(onShare)}
@@ -85,4 +101,9 @@ const styles = StyleSheet.create({
         height: 32, borderRadius: 16, paddingHorizontal: 12, backgroundColor: `${GradientMid}26`,
     },
     done: { alignSelf: 'center', paddingVertical: 4 },
+    unlocked: {
+        flexDirection: 'row', alignItems: 'center', gap: 12,
+        borderRadius: 14, borderWidth: 1, paddingHorizontal: 14, paddingVertical: 12,
+    },
+    unlockedText: { flex: 1, gap: 2 },
 });

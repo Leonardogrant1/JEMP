@@ -1,7 +1,9 @@
 import { JempText } from '@/components/jemp-text';
 import { NoCapture } from '@/components/ui/no-capture';
 import { Colors, GradientMid } from '@/constants/theme';
+import { useChatPlanEnabled } from '@/hooks/use-chat-plan-enabled';
 import { useColorScheme } from '@/hooks/use-color-scheme';
+import { useOpenNewPlan } from '@/hooks/use-open-new-plan';
 import type { InjuryConflict, InjuryConstraint } from '@/lib/injury-constraints';
 import { fetchActiveConstraints } from '@/lib/injury-constraints';
 import { usePlan } from '@/providers/plan-provider';
@@ -64,6 +66,8 @@ export default function InjuryPlanInfoScreen() {
     const { height: windowHeight } = useWindowDimensions();
     const { plan } = usePlan();
     const { openWithPlacement } = useSuperwallFunctions();
+    const chatPlanEnabled = useChatPlanEnabled();
+    const openNewPlan = useOpenNewPlan();
 
     const [loading, setLoading] = useState(true);
     const [activeConstraints, setActiveConstraints] = useState<InjuryConstraint[]>([]);
@@ -109,6 +113,7 @@ export default function InjuryPlanInfoScreen() {
         const errorMessage = t('ui.plan_generate_start_error');
         closeThen(async () => {
             router.back();
+            if (chatPlanEnabled === true) { await openNewPlan({ hasPlan: true }); return; }
             const trigger = () => openWithPlacement('generate_plan', () => router.push('/generate-plan'));
             let gatePassed: boolean;
             try {

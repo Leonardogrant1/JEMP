@@ -8,6 +8,7 @@ import { PlanSessionCard } from '@/components/plan/PlanSessionCard';
 import { SessionCard } from '@/components/plan/SessionCard';
 import { SessionPager } from '@/components/plan/SessionPager';
 import { StatsCard } from '@/components/plan/StatsCard';
+import { SpotlightGuide } from '@/components/guide/spotlight-guide';
 import { WeekStrip } from '@/components/plan/WeekStrip';
 import { useTabBarInset } from '@/components/tab-bar';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -18,22 +19,21 @@ import { Ionicons } from '@expo/vector-icons';
 import { getISOWeek, getPreviewSession, getWeekDays, toDateStr } from '@/helpers/date-helpers';
 import { getDayVariant, isPlanCompleted, toDatabaseDow } from '@/helpers/session-helpers';
 import { useColorScheme } from '@/hooks/use-color-scheme';
-import { hasCompletePlanSettings } from '@/lib/plan-settings-complete';
+import { useGuide } from '@/hooks/use-guide';
+import { useCompletedSessionCountQuery } from '@/queries/use-completed-session-count-query';
 import { trackerManager } from '@/lib/tracking/tracker-manager';
-import { startPlanGeneration } from '@/lib/start-plan-generation';
+import { useOpenNewPlan } from '@/hooks/use-open-new-plan';
 import { useEquipmentSanityCheck } from '@/hooks/use-equipment-sanity-check';
 import { useNewEquipmentPrompt } from '@/hooks/use-new-equipment-prompt';
 import { useUpdateSessionStatus } from '@/mutations/use-update-session-status';
 import { useCurrentUser } from '@/providers/current-user-provider';
 import { type PlanSession, type WorkoutSession, usePlan } from '@/providers/plan-provider';
-import { useSuperwallFunctions } from '@/services/purchases/superwall/useSuperwall';
 import { useDevToolsStore } from '@/stores/dev-tools-store';
-import { ensureInjuryGate } from '@/stores/injury-gate-store';
 import { usePlanGenerationStore } from '@/stores/plan-generation-store';
 import { useToastStore } from '@/stores/toast-store';
 import { LinearGradient } from 'expo-linear-gradient';
-import { router } from 'expo-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, TouchableOpacity, View } from 'react-native';
 import Reanimated, { Easing, FadeInDown } from 'react-native-reanimated';
@@ -48,7 +48,7 @@ export default function PlanScreen() {
     const { plan, sessions, calendarSessions, planSessions, isLoading, streak, refresh } = usePlan();
     const { mutate: updateSessionStatus, isPending: isReactivating } = useUpdateSessionStatus();
     const { profile } = useCurrentUser();
-    const { openWithPlacement } = useSuperwallFunctions();
+    const openNewPlan = useOpenNewPlan();
 
     const subscribe = usePlanGenerationStore(s => s.subscribe);
     const unsubscribe = usePlanGenerationStore(s => s.unsubscribe);
@@ -227,62 +227,33 @@ export default function PlanScreen() {
         return <RestDayCard variant={selectedDayVariant} sport={profile?.sport} />;
     }
 
-    // Statt direkt zu generieren führt der Weg durch den Plan-Wizard
-    // (/generate-plan) — der speichert Einstellungen und triggert das Backend.
-    // Rest-Gate VOR der Paywall: ensureInjuryGate pusht ggf. '/injury-gate'
-    // und ruft den hier übergebenen Trigger erst nach erfolgreichem Abschluss.
-    async function openPlanWizard() {
-        const trigger = () => openWithPlacement('generate_plan', () => router.push('/generate-plan'));
-        let gatePassed: boolean;
-        try {
-            gatePassed = await ensureInjuryGate(router, trigger);
-        } catch {
-            // Fail-closed: ensureInjuryGate wirft statt stillschweigend
-            // "kein Gate nötig" anzunehmen — ohne diesen Catch wäre das eine
-            // unhandled rejection ohne jede Rückmeldung an den User.
-            useToastStore.getState().show(t('ui.plan_generate_start_error'));
-            return;
-        }
-        if (!gatePassed) return;
-        trigger();
-    }
-
-    // Routing je nach Datenlage:
-    // - Einstellungen unvollständig → Wizard (egal ob schon ein Plan existierte)
-    // - komplett, aber noch nie ein Plan → Generierung direkt starten
-    // - komplett und Plan existiert(e) → /new-plan-Sheet mit der Wahl
-    const decidingRef = useRef(false);
-    async function handleGeneratePress() {
-        if (!profile) { openPlanWizard(); return; }
-        if (decidingRef.current) return;
-        decidingRef.current = true;
-        try {
-            const complete = await hasCompletePlanSettings(profile);
-            if (!complete) { openPlanWizard(); return; }
-            if (plan) { router.push('/new-plan'); return; }
-            const trigger = () => openWithPlacement('generate_plan', () => {
-                startPlanGeneration().catch(() => {
-                    useToastStore.getState().show(t('ui.plan_generate_start_error'));
-                });
-            });
-            let gatePassed: boolean;
-            try {
-                gatePassed = await ensureInjuryGate(router, trigger);
-            } catch {
-                useToastStore.getState().show(t('ui.plan_generate_start_error'));
-                return;
-            }
-            if (!gatePassed) return;
-            trigger();
-        } finally {
-            decidingRef.current = false;
-        }
+    // Einstieg „Plan erstellen": Routing (Chat/Wizard/Direktstart/Sheet) lebt in
+    // useOpenNewPlan — Flag aus = bisheriges Verhalten.
+    function handleGeneratePress() {
+        return openNewPlan({ hasPlan: !!plan });
     }
 
     const forcePlanEmpty = useDevToolsStore(s => s.forcePlanEmpty);
     const devForceEmpty = __DEV__ && forcePlanEmpty;
     const showGenerationScreen = isGenerating || isError;
     const tabBarInset = useTabBarInset();
+
+    // Erst-Erklärung, sobald ein Plan da ist (nur bis zur ersten absolvierten Einheit)
+    const [isFocused, setIsFocused] = useState(false);
+    useFocusEffect(useCallback(() => {
+        setIsFocused(true);
+        return () => setIsFocused(false);
+    }, []));
+    const { data: completedSessions } = useCompletedSessionCountQuery();
+    const statsRef = useRef<View>(null);
+    const weekRef = useRef<View>(null);
+    const dayRef = useRef<View>(null);
+    const newPlanRef = useRef<View>(null);
+    const guide = useGuide('plan', {
+        ready: !isLoading && !!plan && !planExpired && !showGenerationScreen,
+        focused: isFocused,
+        audience: completedSessions == null ? null : completedSessions === 0,
+    });
 
     return (
         <SafeAreaView style={[styles.root, { backgroundColor: theme.background }]} edges={['top']}>
@@ -303,7 +274,9 @@ export default function PlanScreen() {
                                     hitSlop={8}
                                     style={styles.newPlanBtn}
                                 >
-                                    <Ionicons name="sparkles" size={22} color={GradientMid} />
+                                    <View ref={newPlanRef} collapsable={false}>
+                                        <Ionicons name="sparkles" size={22} color={GradientMid} />
+                                    </View>
                                 </Pressable>
                             )}
                         </View>
@@ -332,10 +305,12 @@ export default function PlanScreen() {
                         <PlanCompletedCard onGenerate={handleGeneratePress} />
                     ) : (
                         <>
-                            <StatsCard />
+                            <View ref={statsRef} collapsable={false}>
+                                <StatsCard />
+                            </View>
 
                             {/* Week strip — Monat + KW sitzen horizontal direkt über den Tagen */}
-                            <View style={styles.weekBlock}>
+                            <View ref={weekRef} collapsable={false} style={styles.weekBlock}>
                                 <View style={styles.weekInfoRow}>
                                     <JempText type="body-sm" color={theme.textMuted}>{month} {today.getFullYear()}</JempText>
                                     <JempText type="body-sm" gradient color={theme.primary}>Week {weekNumber}</JempText>
@@ -357,6 +332,7 @@ export default function PlanScreen() {
                             <Reanimated.View
                                 key={selectedDayStr}
                                 entering={FadeInDown.duration(250).easing(Easing.out(Easing.cubic))}
+                                ref={dayRef}
                                 style={styles.dayContent}
                             >
                                 {renderSelectedDayContent()}
@@ -368,6 +344,20 @@ export default function PlanScreen() {
                     )}
                 </View>
             )}
+
+            {guide.visible ? (
+                <SpotlightGuide
+                    guide="plan"
+                    steps={[
+                        { id: 'intro', text: t('guide.plan_intro') },
+                        { id: 'stats', text: t('guide.plan_stats'), target: statsRef },
+                        { id: 'week', text: t('guide.plan_week'), target: weekRef },
+                        { id: 'day', text: t('guide.plan_day'), target: dayRef },
+                        { id: 'new_plan', text: t('guide.plan_new_plan'), target: newPlanRef },
+                    ]}
+                    onDone={() => guide.done()}
+                />
+            ) : null}
 
         </SafeAreaView>
     );

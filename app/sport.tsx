@@ -1,4 +1,5 @@
 import { JempText } from '@/components/jemp-text';
+import { isListedSport } from '@/constants/athletic-groups';
 import { Colors, Cyan, GRADIENT } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useCurrentUser } from '@/providers/current-user-provider';
@@ -57,7 +58,8 @@ export default function SportScreen() {
             .from('sports')
             .select('id, slug, group_name, name_i18n')
             .then(({ data }) => {
-                if (data) setSports(data as Sport[]);
+                // Ohne is_group_fallback-Filter: läuft auch vor der Migration
+                if (data) setSports((data as Sport[]).filter(s => isListedSport(s.slug)));
             });
     }, []);
 

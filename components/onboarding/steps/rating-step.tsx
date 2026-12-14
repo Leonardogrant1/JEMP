@@ -2,13 +2,12 @@ import { JempText } from '@/components/jemp-text';
 import { StepScaffold } from '@/components/onboarding/step-scaffold';
 import { Colors } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
+import { useDelayedStoreReview } from '@/hooks/use-delayed-store-review';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import LaurelLeft from '@/assets/icons/laurel_left.svg';
 import LaurelRight from '@/assets/icons/laurel_right.svg';
-import * as StoreReview from 'expo-store-review';
 import { useTranslation } from 'react-i18next';
-import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 
@@ -44,14 +43,7 @@ export function RatingStep() {
     const theme = Colors[(colorScheme ?? 'dark') as 'light' | 'dark'];
 
     // Kurz verzögert, damit die Kulisse erst sichtbar aufbaut
-    useEffect(() => {
-        const timer = setTimeout(async () => {
-            if (await StoreReview.isAvailableAsync()) {
-                await StoreReview.requestReview();
-            }
-        }, 900);
-        return () => clearTimeout(timer);
-    }, []);
+    useDelayedStoreReview();
 
     return (
         <StepScaffold title={t('onboarding.rating_title')}>

@@ -7,6 +7,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { BlurView } from "expo-blur";
 import { LinearGradient } from "expo-linear-gradient";
 import { useTranslation } from "react-i18next";
+import type { RefObject } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { JempText } from "../jemp-text";
 import { ShareHintBubble, ShareHintPulse } from "./share-hint";
@@ -23,9 +24,10 @@ interface ProgressHeroCardProps {
     tier?: { label: string; color: string } | null; // overall tier subline, e.g. "Apex"
     onShare?: () => void; // Teilen-Icon oben rechts — nur mit Score
     shareHint?: { onDismiss: () => void } | null; // Einmal-Hinweis am Teilen-Icon
+    shareRef?: RefObject<View | null>; // Spotlight-Ziel der Erst-Erklärung
 }
 
-export function ProgressHeroCard({ label, score, trend, chartData, emptyLabel, ctaLabel, onCtaPress, tier, onShare, shareHint }: ProgressHeroCardProps) {
+export function ProgressHeroCard({ label, score, trend, chartData, emptyLabel, ctaLabel, onCtaPress, tier, onShare, shareHint, shareRef }: ProgressHeroCardProps) {
     const colorScheme = useColorScheme();
     const isDark = (colorScheme ?? 'dark') === 'dark';
     const theme = Colors[isDark ? 'dark' : 'light'];
@@ -46,7 +48,7 @@ export function ProgressHeroCard({ label, score, trend, chartData, emptyLabel, c
                 style={[styles.glassFill, { backgroundColor: glassOverlay }]}
             />
             {onShare && score !== null && (
-                <View style={styles.shareAnchor}>
+                <View ref={shareRef} collapsable={false} style={styles.shareAnchor}>
                     {shareHint && <ShareHintPulse />}
                     <Pressable
                         onPress={onShare}

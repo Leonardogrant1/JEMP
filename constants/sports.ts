@@ -1,12 +1,17 @@
 export type SportItem = { slug: string; label: string };
 
 /** Kampfsport-Slugs — bestimmt u. a. „Kampf" statt „Spiel" im Wochenplan */
-export const COMBAT_SPORT_SLUGS = new Set(['boxing', 'mma', 'wrestling', 'judo', 'bjj', 'kickboxing', 'karate', 'taekwondo']);
+export const COMBAT_SPORT_SLUGS = new Set(['boxing', 'mma', 'wrestling', 'judo', 'bjj', 'kickboxing', 'karate', 'taekwondo',
+    'muay_thai', 'sambo', 'combat_sambo', 'pankration', 'kudo',
+    'group_combat_striking', 'group_combat_hybrid', 'group_combat_grappling',
+]);
 
 /** Sportarten mit Gegner-Paarungen — bekommen „Spiel" und „Turnier" im Wochenplan */
 export const MATCH_SPORT_SLUGS = new Set([
     'football', 'basketball', 'volleyball', 'handball', 'rugby', 'hockey', 'soccer',
     'tennis', 'badminton', 'squash',
+    'ice_hockey', 'padel', 'table_tennis', 'baseball',
+    'group_sprint_field', 'group_jump_court', 'group_racket_throw',
 ]);
 
 export type SportKind = 'combat' | 'match' | 'individual';

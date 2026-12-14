@@ -4,6 +4,7 @@ import { StepScaffold } from '@/components/onboarding/step-scaffold';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ENV_ICONS } from '@/constants/environment-icons';
 import { Colors, GradientMid } from '@/constants/theme';
+import { defaultEquipmentEnvironments } from '@/lib/chat-onboarding/equipment-environments';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useOnboardingStore } from '@/stores/onboarding-store';
 import { supabase } from '@/services/supabase/client';
@@ -90,7 +91,7 @@ export function EquipmentEnvironmentStep() {
 
             if (ambiguousIds.length === 0) {
                 // Nothing ambiguous — auto-assign everything and done
-                const autoMappings = buildAutoMappings(eqToEnvs);
+                const autoMappings = defaultEquipmentEnvironments(envEqRes.data ?? [], equipmentIds, environmentIds);
                 setStore({ equipmentEnvironments: autoMappings });
                 setLoading(false);
                 return;
@@ -125,7 +126,8 @@ export function EquipmentEnvironmentStep() {
             setSelections(initSelections);
 
             // Auto-assign unambiguous equipment and merge with user selections on save
-            const autoMappings = buildAutoMappings(eqToEnvs, ambiguousIds);
+            const autoMappings = defaultEquipmentEnvironments(envEqRes.data ?? [], equipmentIds, environmentIds)
+                .filter(m => !ambiguousIds.includes(m.equipment_id));
             syncToStore(initSelections, autoMappings);
 
             setLoading(false);
@@ -136,21 +138,6 @@ export function EquipmentEnvironmentStep() {
         }
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
-
-    /** Auto-mappings for equipment with exactly 1 compatible env (no choice needed) */
-    function buildAutoMappings(
-        eqToEnvs: Map<string, Set<string>>,
-        excludeIds: string[] = [],
-    ) {
-        const result: { equipment_id: string; environment_id: string }[] = [];
-        for (const [eqId, envIds] of eqToEnvs) {
-            if (excludeIds.includes(eqId)) continue;
-            for (const envId of envIds) {
-                result.push({ equipment_id: eqId, environment_id: envId });
-            }
-        }
-        return result;
-    }
 
     function syncToStore(
         currentSelections: Map<string, Set<string>>,

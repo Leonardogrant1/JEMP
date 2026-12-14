@@ -1,6 +1,7 @@
 import { JempText } from '@/components/jemp-text';
 import { Colors, GradientMid } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
+import { chatOnlyProfileFields } from '@/lib/chat-onboarding/profile-fields';
 import { computeLoadProfile } from '@/lib/load-profile';
 import { useOnboardingControl } from '@/components/onboarding/onboarding-control-context';
 import { useAuth } from '@/providers/auth-provider';
@@ -117,6 +118,7 @@ export function PersonalizationStep() {
             const {
                 set, reset,
                 sport_slug,
+                athletic_group,
                 targetedCategories,
                 pillarLevels,
                 sprintClubAnswered,
@@ -130,8 +132,18 @@ export function PersonalizationStep() {
                 weekly_schedule,
                 name_source,
                 attribution_source,
+                season_phase,
+                competition_date,
+                training_experience,
+                sport_free_text,
                 ...profileData
             } = onboardingData;
+
+            // Chat-only-Felder nur mitschicken, wenn gesetzt — der klassische Flow
+            // schreibt damit exakt die alten Spalten und hängt nicht an der Migration
+            const chatOnlyFields = chatOnlyProfileFields({
+                season_phase, competition_date, training_experience, sport_free_text,
+            });
 
             const { load_score, load_profile } = computeLoadProfile(weekly_schedule?.sessions ?? []);
 
@@ -139,6 +151,7 @@ export function PersonalizationStep() {
                 .from('user_profiles')
                 .update({
                     ...profileData,
+                    ...chatOnlyFields,
                     weekly_schedule: weekly_schedule as any,
                     load_score,
                     load_profile,
@@ -147,13 +160,21 @@ export function PersonalizationStep() {
                 .eq('id', session.user.id);
             if (profileError) throw profileError;
 
-            await Promise.all([
+            // Zuordnung VOR den Geräten und nacheinander löschen: parallel kollidierte
+            // der Kaskaden-Delete von user_equipments mit dem direkten Delete der
+            // Zuordnung (Deadlock, 14.12.) — der abgebrochene Delete blieb unbemerkt,
+            // alte Geräte blieben stehen und der Insert scheiterte an Duplikaten.
+            const { error: eqEnvDelErr } = await (supabase as any).from('user_equipment_environments').delete().eq('user_id', session.user.id);
+            if (eqEnvDelErr) throw eqEnvDelErr;
+            const { error: eqDelErr } = await supabase.from('user_equipments').delete().eq('user_id', session.user.id);
+            if (eqDelErr) throw eqDelErr;
+            const deletes = await Promise.all([
                 supabase.from('user_targeted_categories').delete().eq('user_id', session.user.id),
                 supabase.from('user_category_levels').delete().eq('user_id', session.user.id),
                 supabase.from('user_environments').delete().eq('user_id', session.user.id),
-                supabase.from('user_equipments').delete().eq('user_id', session.user.id),
-                (supabase as any).from('user_equipment_environments').delete().eq('user_id', session.user.id),
             ]);
+            const deleteError = deletes.find((r) => r.error)?.error;
+            if (deleteError) throw deleteError;
 
             // §6.5-Aktivierung: Wizard-geschriebene Säulen-Stufen schalten den
             // User auf den v2-Generator. targeted_categories wird vom neuen

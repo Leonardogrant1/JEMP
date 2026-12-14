@@ -10,6 +10,8 @@ export const queryKeys = {
     sessionRecords: (sessionId: string | undefined) => ['session-records', sessionId] as const,
     exerciseBests: (sessionId: string | undefined) => ['exercise-bests', sessionId] as const,
     userAssessments: (userId: string | undefined) => ['assessments', userId] as const,
+    // Unter 'assessments', damit bestehende Invalidierungen ihn mit auffrischen
+    hasCompletedAssessment: (userId: string | undefined) => ['assessments', userId, 'has-completed'] as const,
     userCategoryLevels: (userId: string | undefined) => ['category-levels', userId] as const,
     userCategoryHistory: (userId: string | undefined, since: string | undefined) => ['category-history', userId, since] as const,
     userAchievements: (userId: string | undefined) => ['user-achievements', userId] as const,

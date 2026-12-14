@@ -9,6 +9,7 @@ export const UNIT_LABELS: Record<string, { en: string; de: string }> = {
 // Tape measure upper bound per assessment slug, in cm.
 // Generously above elite level (norm mean + ~5 std) so nobody hits the end.
 export const TAPE_MAX_CM: Record<string, number> = {
+    knee_to_wall: 30,
     vertical_jump: 150,
     box_jump: 200,
     broad_jump: 400,

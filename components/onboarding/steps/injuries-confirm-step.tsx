@@ -75,7 +75,7 @@ export function InjuriesConfirmStep() {
             return;
         }
 
-        trackerManager.track('injury_extraction_started', {});
+        trackerManager.track('injury_extraction_started', { onboarding_variant: 'classic' });
         Promise.all([requestExtraction(notes), fetchContraindicationTags()])
             .then(([extraction, allTags]) => {
                 if (myEpoch !== epoch) return; // stale: ein neuerer Mount hat confirmState bereits resettet
@@ -84,6 +84,7 @@ export function InjuriesConfirmStep() {
                 trackerManager.track('injury_extraction_completed', {
                     constraint_count: extraction.constraints.length,
                     unmapped_count: extraction.unmapped.length,
+                    onboarding_variant: 'classic',
                 });
                 setCanContinue(true);
             })
@@ -94,6 +95,7 @@ export function InjuriesConfirmStep() {
                 setExtractionFailed(true);
                 trackerManager.track('injury_extraction_failed', {
                     error: err instanceof Error ? err.message : String(err),
+                    onboarding_variant: 'classic',
                 });
                 markExtractionFailed().catch((markErr) => {
                     devError('InjuriesConfirmStep: markExtractionFailed failed', markErr);

@@ -19,6 +19,13 @@ export const LOAD_COLORS: Record<(typeof LOAD_LEVELS)[number], string> = {
     high: '#f97316',
 };
 
+/** Farbe einer Sport-Tag-Intensität (1–10), Ampel passend zu den Hints: bis 4 locker, 5–7 moderat, ab 8 hart. */
+export function intensityColor(value: number): string {
+    if (value <= 4) return LOAD_COLORS.low;
+    if (value <= 7) return LOAD_COLORS.medium;
+    return LOAD_COLORS.high;
+}
+
 /**
  * Wochenbelastungs-Anzeige unter der Sport-Wochen-Liste: Level + Score,
  * animierter 3-Segment-Balken in Ampelfarben, Disclaimer bei „Hoch" und

@@ -2,6 +2,7 @@ import { JempText } from '@/components/jemp-text';
 import { AssessmentRow } from '@/components/progress/assessment-row';
 import { CategoryStatGrid } from '@/components/progress/category-stat-grid';
 import { ProgressHeroCard } from '@/components/progress/progress-hero-card';
+import { SpotlightGuide } from '@/components/guide/spotlight-guide';
 import { ProgressStoryCard, type ProgressStoryRow } from '@/components/progress/ProgressStoryCard';
 import { ShareStoryModal } from '@/components/share/ShareStoryModal';
 import { useTabBarInset } from '@/components/tab-bar';
@@ -14,6 +15,7 @@ import { computeTrend, timeFrameToSince } from '@/helpers/progress-helpers';
 import { displayMetricValue } from '@/helpers/units';
 import { useUnitSystem } from '@/hooks/use-unit-system';
 import { useColorScheme } from '@/hooks/use-color-scheme';
+import { useGuide } from '@/hooks/use-guide';
 import { useOverallScore } from '@/hooks/use-overall-score';
 import { useCurrentUser } from '@/providers/current-user-provider';
 import { useCategoryAssessmentsQuery } from '@/queries/use-category-assessments-query';
@@ -28,8 +30,8 @@ import { TimeFrame } from '@/types/progress-types';
 import { devLog } from '@/utils/dev-log';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useRouter } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
     Pressable, ScrollView,
@@ -52,7 +54,6 @@ export default function ProgressScreen() {
     const [timeFrame, setTimeFrame] = useState<TimeFrame>('3M');
     const [shareOpen, setShareOpen] = useState(false);
     const unitSystem = useUnitSystem();
-    const shareHintPending = useShareHintStore((s) => s.hydrated && !s.progressHintSeen);
     const setShareHintSeen = useShareHintStore((s) => s.setProgressHintSeen);
     const hideSparklineData = useDevToolsStore(s => s.hideSparklineData);
     const hideHistory = __DEV__ && hideSparklineData;
@@ -68,6 +69,26 @@ export default function ProgressScreen() {
         since,
     );
     const isLoading = levelsLoading || historyLoading;
+
+    // Erst-Erklärung ersetzt den Teilen-Hinweis: gleiche Zielgruppe (Hinweis noch
+    // nicht gesehen), der letzte Schritt zeigt aufs Teilen-Icon
+    const shareHintHydrated = useShareHintStore((s) => s.hydrated);
+    const shareHintSeen = useShareHintStore((s) => s.progressHintSeen);
+    const [isFocused, setIsFocused] = useState(false);
+    useFocusEffect(useCallback(() => {
+        setIsFocused(true);
+        return () => setIsFocused(false);
+    }, []));
+    const heroRef = useRef<View>(null);
+    const timeframeRef = useRef<View>(null);
+    const gridRef = useRef<View>(null);
+    const shareRef = useRef<View>(null);
+    const guide = useGuide('progress', {
+        ready: !isLoading,
+        focused: isFocused && !shareOpen,
+        audience: shareHintHydrated ? !shareHintSeen : null,
+    });
+    const shareHintPending = shareHintHydrated && !shareHintSeen && !guide.eligible;
 
     const chartData = useMemo(() => {
         if (!historyData) return [];
@@ -155,7 +176,7 @@ export default function ProgressScreen() {
                             </Reanimated.View>
                         )}
                     </View>
-                    <View style={[styles.timeToggle, { backgroundColor: theme.surface }]}>
+                    <View ref={timeframeRef} collapsable={false} style={[styles.timeToggle, { backgroundColor: theme.surface }]}>
                         {TIME_FRAMES.map(tf => {
                             const active = tf === timeFrame;
                             return (
@@ -201,7 +222,9 @@ export default function ProgressScreen() {
                 </View>
             ) : (
                 <ScrollView contentContainerStyle={[styles.scroll, { paddingBottom: tabBarInset }]} showsVerticalScrollIndicator={false}>
+                    <View ref={heroRef} collapsable={false}>
                     <ProgressHeroCard
+                        shareRef={shareRef}
                         label={heroLabel}
                         score={heroScore}
                         trend={hideHistory ? null : trend}
@@ -224,6 +247,7 @@ export default function ProgressScreen() {
                             },
                         } : null}
                     />
+                    </View>
 
                     {selectedStatus && selectedStatus !== 'measured' && (
                         <Pressable
@@ -236,6 +260,7 @@ export default function ProgressScreen() {
                         </Pressable>
                     )}
                     {selectedCategory === 'all' && (
+                        <View ref={gridRef} collapsable={false}>
                         <CategoryStatGrid
                             levels={categoryLevels ?? {}}
                             trends={hideHistory ? {} : categoryTrends}
@@ -245,6 +270,7 @@ export default function ProgressScreen() {
                             selected={selectedCategory}
                             onSelect={setSelectedCategory}
                         />
+                        </View>
                     )}
 
                     {/* Assessments — only when a specific category is selected */}
@@ -277,6 +303,24 @@ export default function ProgressScreen() {
                     )}
                 </ScrollView>
             )}
+
+            {guide.visible ? (
+                <SpotlightGuide
+                    guide="progress"
+                    steps={[
+                        { id: 'intro', text: t('guide.progress_intro') },
+                        { id: 'hero', text: t('guide.progress_hero'), target: heroRef },
+                        { id: 'timeframe', text: t('guide.progress_timeframe'), target: timeframeRef },
+                        { id: 'grid', text: t('guide.progress_grid'), target: gridRef },
+                        { id: 'share', text: t('guide.progress_share'), target: shareRef },
+                    ]}
+                    onDone={() => {
+                        guide.done();
+                        // Teilen-Hinweis ist damit erledigt (letzter Schritt zeigt aufs Icon)
+                        setShareHintSeen();
+                    }}
+                />
+            ) : null}
 
             {heroScore !== null && (
                 <ShareStoryModal

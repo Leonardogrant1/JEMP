@@ -1,6 +1,7 @@
 import { calculateAssessmentScore, AssessmentUserProfile } from '@/lib/score-calculators/assessment-score';
 import { rstConditioningLevel } from '@/lib/score-calculators/conditioning';
 import { rstDerive, shouldFeedSprintScore } from '@/lib/rst';
+import { fetchNewlyUnlockedCount } from '@/lib/unlocked-exercises';
 import { calculateAge } from '@/types/user-data';
 import { queryKeys } from '@/queries/query-keys';
 import { supabase } from '@/services/supabase/client';
@@ -30,7 +31,7 @@ async function completeAssessment({
     userAssessmentId, assessmentId, userId, metricId, value,
     assessmentSlug, categoryId, userProfile,
     rstTimes, sourceType, skipSnapshot,
-}: CompleteAssessmentParams): Promise<{ newUnlocks: AchievementDef[] }> {
+}: CompleteAssessmentParams): Promise<{ newUnlocks: AchievementDef[]; unlockedExercises: number }> {
     let score = calculateAssessmentScore(assessmentSlug, value, userProfile);
     let entryValue = value;
 
@@ -119,7 +120,17 @@ async function completeAssessment({
     if (metricError) throw metricError;
 
     // 2. Recalculate category level before marking complete (so this assessment isn't in the query)
+    // Alter/neuer Wert für „X neue Übungen freigeschaltet“ im Ergebnis
+    let levelChange: { oldLevel: number; newLevel: number } | null = null;
     if (score !== null) {
+        const { data: previousLevel, error: previousLevelError } = await supabase
+            .from('user_category_levels')
+            .select('level_score')
+            .eq('user_id', userId)
+            .eq('category_id', categoryId)
+            .maybeSingle();
+        if (previousLevelError) throw previousLevelError;
+
         const { data: entries, error: scoresError } = await supabase
             .from('metric_entries')
             .select(`
@@ -127,7 +138,7 @@ async function completeAssessment({
                 user_assessment:user_assessments!inner (
                     assessment_id,
                     completed_at,
-                    assessment:assessments!inner ( category_id )
+                    assessment:assessments!inner ( category_id, is_active )
                 )
             `)
             .eq('user_id', userId)
@@ -142,6 +153,8 @@ async function completeAssessment({
         for (const me of entries ?? []) {
             const ua = me.user_assessment as any;
             if (!ua || ua.assessment?.category_id !== categoryId) continue;
+            // Ausgemusterte Tests (14.12.) bleiben Historie, zählen aber nicht mehr zum Level
+            if (ua.assessment?.is_active === false) continue;
             const s = me.score as number;
             const existing = latestByAssessment.get(ua.assessment_id);
             if (!existing || ua.completed_at > existing.completedAt) {
@@ -163,6 +176,7 @@ async function completeAssessment({
                 { onConflict: 'user_id,category_id' },
             );
         if (upsertError) throw upsertError;
+        if (previousLevel) levelChange = { oldLevel: previousLevel.level_score, newLevel: avgScore };
 
         // Snapshot current levels into history so the chart updates immediately
         if (!skipSnapshot) {
@@ -220,7 +234,17 @@ async function completeAssessment({
         newUnlocks = [];
     }
 
-    return { newUnlocks };
+    // 5. Neu freigeschaltete Übungen der Kategorie (non-fatal, nur Anzeige)
+    let unlockedExercises = 0;
+    if (levelChange) {
+        try {
+            unlockedExercises = await fetchNewlyUnlockedCount(userId, categoryId, levelChange.oldLevel, levelChange.newLevel);
+        } catch (e) {
+            console.warn('[assessment] unlocked exercises count failed', e);
+        }
+    }
+
+    return { newUnlocks, unlockedExercises };
 }
 
 export function useCompleteAssessment() {

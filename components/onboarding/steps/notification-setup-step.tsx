@@ -2,10 +2,9 @@ import { JempText } from '@/components/jemp-text';
 import { useOnboardingControl } from '@/components/onboarding/onboarding-control-context';
 import { Colors, GRADIENT } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
-import { trackerManager } from '@/lib/tracking/tracker-manager';
+import { onboardingEvents } from '@/lib/onboarding-events';
 import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
-import * as Notifications from 'expo-notifications';
 import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -36,12 +35,7 @@ export function NotificationSetupStep() {
         busyRef.current = true;
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
         try {
-            const result = await Notifications.requestPermissionsAsync();
-            const status = result.granted ? 'granted' : 'denied';
-            trackerManager.track('notification_permission', {
-                status,
-                $set: { notification_status: status },
-            });
+            await onboardingEvents.notificationPermission('classic');
         } finally {
             busyRef.current = false;
             nextStep();

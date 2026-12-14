@@ -4,21 +4,16 @@ import { StepScaffold } from '@/components/onboarding/step-scaffold';
 import { NumberWheel } from '@/components/ui/number-wheel';
 import { Colors, GradientMid } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
+import {
+    cmToFtIn, DEFAULT_HEIGHT_CM, DEFAULT_WEIGHT_KG, ftInToCm, HEIGHT_CM_RANGE, HEIGHT_FT_RANGE,
+    HEIGHT_IN_RANGE, kgToLb, lbToKg, WEIGHT_KG_RANGE, WEIGHT_LB_RANGE,
+} from '@/lib/body-units';
 import { useOnboardingStore } from '@/stores/onboarding-store';
 import * as Haptics from 'expo-haptics';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Switch, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useTranslation } from 'react-i18next';
-
-// cm ↔ ft/in und kg ↔ lb — gespeichert wird immer metrisch
-function cmToFtIn(cm: number): { ft: number; inch: number } {
-    const totalIn = Math.round(cm / 2.54);
-    return { ft: Math.floor(totalIn / 12), inch: totalIn % 12 };
-}
-const ftInToCm = (ft: number, inch: number) => Math.round((ft * 12 + inch) * 2.54);
-const kgToLb = (kg: number) => Math.round(kg * 2.2046);
-const lbToKg = (lb: number) => Math.round(lb / 2.2046);
 
 export function BodyStep() {
     const { t } = useTranslation();
@@ -27,8 +22,8 @@ export function BodyStep() {
     const storedHeight = useOnboardingStore((s) => s.height_in_cm);
     const storedUnitSystem = useOnboardingStore((s) => s.unit_system);
     const setStore = useOnboardingStore((s) => s.set);
-    const [weightKg, setWeightKg] = useState(storedWeight ?? 75);
-    const [heightCm, setHeightCm] = useState(storedHeight ?? 175);
+    const [weightKg, setWeightKg] = useState(storedWeight ?? DEFAULT_WEIGHT_KG);
+    const [heightCm, setHeightCm] = useState(storedHeight ?? DEFAULT_HEIGHT_CM);
     // Ein System für alle Werte — persistiert als App-weite Anzeige-Präferenz
     const imperial = storedUnitSystem === 'imperial';
     const colorScheme = useColorScheme();
@@ -90,8 +85,8 @@ export function BodyStep() {
                             <View style={styles.wheel}>
                                 <NumberWheel
                                     initialValue={ft}
-                                    min={3}
-                                    max={7}
+                                    min={HEIGHT_FT_RANGE.min}
+                                    max={HEIGHT_FT_RANGE.max}
                                     extendable={false}
                                     formatLabel={(v) => `${v} ft`}
                                     onChange={(v) => updateHeight(ftInToCm(v, inch))}
@@ -100,8 +95,8 @@ export function BodyStep() {
                             <View style={styles.wheel}>
                                 <NumberWheel
                                     initialValue={inch}
-                                    min={0}
-                                    max={11}
+                                    min={HEIGHT_IN_RANGE.min}
+                                    max={HEIGHT_IN_RANGE.max}
                                     extendable={false}
                                     formatLabel={(v) => `${v} in`}
                                     onChange={(v) => updateHeight(ftInToCm(ft, v))}
@@ -112,8 +107,8 @@ export function BodyStep() {
                         <View style={styles.wheelFull} key="metric-height">
                             <NumberWheel
                                 initialValue={heightCm}
-                                min={120}
-                                max={220}
+                                min={HEIGHT_CM_RANGE.min}
+                                max={HEIGHT_CM_RANGE.max}
                                 extendable={false}
                                 formatLabel={(v) => `${v} cm`}
                                 onChange={updateHeight}
@@ -128,8 +123,8 @@ export function BodyStep() {
                         <View style={styles.wheelFull} key="imperial-weight">
                             <NumberWheel
                                 initialValue={kgToLb(weightKg)}
-                                min={70}
-                                max={440}
+                                min={WEIGHT_LB_RANGE.min}
+                                max={WEIGHT_LB_RANGE.max}
                                 extendable={false}
                                 formatLabel={(v) => `${v} lb`}
                                 onChange={(v) => updateWeight(lbToKg(v))}
@@ -139,8 +134,8 @@ export function BodyStep() {
                         <View style={styles.wheelFull} key="metric-weight">
                             <NumberWheel
                                 initialValue={weightKg}
-                                min={35}
-                                max={200}
+                                min={WEIGHT_KG_RANGE.min}
+                                max={WEIGHT_KG_RANGE.max}
                                 extendable={false}
                                 formatLabel={(v) => `${v} kg`}
                                 onChange={updateWeight}

@@ -1,6 +1,7 @@
 import { JempText } from '@/components/jemp-text';
 import { useOnboardingControl } from '@/components/onboarding/onboarding-control-context';
 import { SelectableChip } from '@/components/ui/selectable-chip';
+import { isListedSport } from '@/constants/athletic-groups';
 import { Colors } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useOnboardingStore } from '@/stores/onboarding-store';
@@ -45,7 +46,8 @@ export function SportStep() {
             .from('sports')
             .select('id, slug, group_name, name_i18n')
             .then(({ data }) => {
-                if (data) setSports(data as Sport[]);
+                // Ohne is_group_fallback-Filter: läuft auch vor der Migration
+                if (data) setSports((data as Sport[]).filter(s => isListedSport(s.slug)));
             });
     }, []);
 

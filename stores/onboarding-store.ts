@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { Gender, SessionDuration, UserProfile } from '@/types/database';
 import type { PillarLevel } from '@/lib/pillar-budget';
 import { WeeklySchedule } from '@/types/user-data';
+import type { AthleticGroup } from '@/constants/athletic-groups';
 
 type ProfileData = Pick<
     UserProfile,
@@ -20,6 +21,10 @@ type ProfileData = Pick<
     | 'sprints_covered_by_club'
     | 'sprint_distance'
     | 'preferred_day_durations'
+    | 'season_phase'
+    | 'competition_date'
+    | 'training_experience'
+    | 'sport_free_text'
 >;
 
 export type TargetedCategory = {
@@ -47,6 +52,8 @@ export type EquipmentEnvironment = {
 
 type OnboardingStore = ProfileData & {
     sport_slug: string | null;
+    // Nur für den Chat-Onboarding-Flow — wird nicht ins Profil geschrieben
+    athletic_group: AthleticGroup | null;
     targetedCategories: TargetedCategory[];
     pillarLevels: PillarLevel[];
     sprintClubAnswered: boolean;
@@ -70,6 +77,7 @@ type OnboardingStore = ProfileData & {
     name_source: 'apple' | 'google' | null;
     set: (data: Partial<ProfileData & {
         sport_slug: string | null;
+        athletic_group: AthleticGroup | null;
         targetedCategories: TargetedCategory[];
         pillarLevels: PillarLevel[];
         sprintClubAnswered: boolean;
@@ -88,7 +96,9 @@ type OnboardingStore = ProfileData & {
     reset: () => void;
 };
 
-const initialState: Omit<OnboardingStore, 'set' | 'reset'> = {
+export type OnboardingState = Omit<OnboardingStore, 'set' | 'reset'>;
+
+const initialState: OnboardingState = {
     first_name: null,
     last_name: null,
     birth_date: null,
@@ -98,6 +108,11 @@ const initialState: Omit<OnboardingStore, 'set' | 'reset'> = {
     sprint_distance: null,
     preferred_day_durations: null,
     sport_slug: null,
+    athletic_group: null,
+    season_phase: null,
+    competition_date: null,
+    training_experience: null,
+    sport_free_text: null,
     height_in_cm: null,
     weight_in_kg: null,
     preferred_workout_days: [],

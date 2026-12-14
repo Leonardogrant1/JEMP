@@ -1,3 +1,4 @@
+import { SpotlightGuide, type GuideResult } from '@/components/guide/spotlight-guide';
 import { EmptyAssessmentsCard } from '@/components/assessments/EmptyAssessmentsCard';
 import { JempText } from '@/components/jemp-text';
 import { useTabBarInset } from '@/components/tab-bar';
@@ -10,15 +11,17 @@ import { useUserCategoryLevelsQuery } from '@/queries/use-user-category-levels-q
 import { Colors, Cyan, Electric, GradientMid } from '@/constants/theme';
 import { displayMetricValue } from '@/helpers/units';
 import { useColorScheme } from '@/hooks/use-color-scheme';
+import { useGuide } from '@/hooks/use-guide';
 import { useUnitSystem } from '@/hooks/use-unit-system';
 import { useCurrentUser } from '@/providers/current-user-provider';
+import { useHasCompletedAssessmentQuery } from '@/queries/use-has-completed-assessment-query';
 import { useHasHadPlanQuery } from '@/queries/use-has-had-plan-query';
 import { useUserAssessmentsQuery } from '@/queries/use-user-assessments-query';
 import { useAssessmentsUiStore } from '@/stores/assessments-ui-store';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { Easing, Extrapolation, interpolate, runOnJS, useAnimatedReaction, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
@@ -127,6 +130,24 @@ export default function AssessmentsScreen() {
         setPendingSnapshot(current);
     }, [isLoading, userAssessments]);
 
+    // Erst-Erklärung (einmal pro User, nur ohne je abgeschlossenen Test):
+    // Einleitung, dann Fortschritt, Chips und erster offener Test im Spotlight
+    const { data: hasAnyCompleted } = useHasCompletedAssessmentQuery(profile?.id);
+    const progressRef = useRef<View>(null);
+    const chipsRef = useRef<View>(null);
+    const firstTestRef = useRef<View>(null);
+    const firstTest = activeItems[0];
+    const guide = useGuide('assessments', {
+        ready: !isLoading && hasAssessments && !!firstTest,
+        focused: isFocused && completedCategory == null,
+        audience: hasAnyCompleted == null ? null : !hasAnyCompleted,
+    });
+
+    function handleGuideDone(result: GuideResult) {
+        guide.done();
+        if (result === 'finished' && firstTest) router.push(`/assessment/${firstTest.id}` as never);
+    }
+
     // Percent label counts up in sync with the bar by reading the same shared value
     const [displayPercent, setDisplayPercent] = useState(0);
     useAnimatedReaction(
@@ -218,7 +239,7 @@ export default function AssessmentsScreen() {
 
                     {/* Sticky block: (collapsing) progress bar + chips */}
                     <View style={{ backgroundColor: theme.background }}>
-                        <Animated.View style={[styles.progressCard, progressCardStyle]}>
+                        <Animated.View ref={progressRef} collapsable={false} style={[styles.progressCard, progressCardStyle]}>
                             <Animated.View style={[styles.progressHeader, progressHeaderStyle]}>
                                 <JempText type="body-sm" color={GradientMid}>
                                     {t('ui.assessments_progress_count', { completed, total })}
@@ -239,6 +260,7 @@ export default function AssessmentsScreen() {
                             </Animated.View>
                         </Animated.View>
 
+                        <View ref={chipsRef} collapsable={false}>
                         <ScrollView
                             horizontal
                             showsHorizontalScrollIndicator={false}
@@ -285,13 +307,15 @@ export default function AssessmentsScreen() {
                                 );
                             })}
                         </ScrollView>
+                        </View>
                         <Animated.View style={[styles.stickyEdge, { backgroundColor: theme.borderDivider }, stickyEdgeStyle]} />
                     </View>
 
                     <View style={[styles.scroll, styles.section]}>
-                        {activeItems.map(ua => (
+                        {activeItems.map((ua, i) => (
                             <Pressable
                                 key={ua.id}
+                                ref={i === 0 ? firstTestRef : undefined}
                                 style={[styles.card, { backgroundColor: theme.surface }]}
                                 onPress={() => router.push(`/assessment/${ua.id}` as never)}
                             >
@@ -336,6 +360,27 @@ export default function AssessmentsScreen() {
                     </View>
                 </Animated.ScrollView>
             )}
+
+            {guide.visible && firstTest ? (
+                <SpotlightGuide
+                    guide="assessments"
+                    steps={[
+                        { id: 'intro', text: t('ui.assessments_guide_intro') },
+                        { id: 'progress', text: t('ui.assessments_guide_progress'), target: progressRef },
+                        { id: 'chips', text: t('ui.assessments_guide_chips'), target: chipsRef },
+                        {
+                            id: 'first_test',
+                            text: t('ui.assessments_guide_first_test', {
+                                name: (firstTest.assessment.name_i18n as Record<string, string> | null)?.[locale] ?? firstTest.assessment.name,
+                            }),
+                            target: firstTestRef,
+                        },
+                    ]}
+                    finalLabel={t('ui.assessments_guide_start')}
+                    finalSecondaryLabel={t('ui.assessments_guide_later')}
+                    onDone={handleGuideDone}
+                />
+            ) : null}
 
             <JempDialog
                 visible={completedCategory != null && isFocused}

@@ -10,7 +10,8 @@ import { Platform, StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 
 // Kanäle mit Marken-Icons; labelKey nur wo übersetzt werden muss
-const SOURCES: { value: string; icon: keyof typeof Ionicons.glyphMap; label?: string; labelKey?: string }[] = [
+// (auch vom Chat-Onboarding genutzt — gleiche Optionen in beiden Varianten)
+export const ATTRIBUTION_SOURCES: { value: string; icon: keyof typeof Ionicons.glyphMap; label?: string; labelKey?: string }[] = [
     { value: 'tiktok', icon: 'logo-tiktok', label: 'TikTok' },
     { value: 'instagram', icon: 'logo-instagram', label: 'Instagram' },
     { value: 'youtube', icon: 'logo-youtube', label: 'YouTube' },
@@ -40,6 +41,7 @@ export function AttributionStep() {
         // bei mehrfachem Umwählen zählt so automatisch die letzte Auswahl
         trackerManager.track('onboarding_attribution_selected', {
             source: value,
+            onboarding_variant: 'classic',
             $set: { attribution_source: value },
         });
     }
@@ -47,7 +49,7 @@ export function AttributionStep() {
     return (
         <StepScaffold title={t('onboarding.attribution_title')} subtitle={t('onboarding.attribution_subtitle')} centerContent>
             <View style={styles.options}>
-                {SOURCES.map((source, i) => (
+                {ATTRIBUTION_SOURCES.map((source, i) => (
                     <Animated.View
                         key={source.value}
                         entering={FadeInDown.delay(Math.min(360 + i * 80, 760)).duration(500).springify()}

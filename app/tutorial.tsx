@@ -1,23 +1,24 @@
+import Logo from '@/assets/icons/logo.svg';
 import { JempText } from '@/components/jemp-text';
 import { CategoryChip, ModeChip, SessionChip } from '@/components/plan/SessionChip';
 import { ProgressHeroCard } from '@/components/progress/progress-hero-card';
-import { Sparkline } from '@/components/progress/sparkline';
-import { TrendBadge } from '@/components/progress/trend-badge';
 import { CATEGORY_SVG_ICONS } from '@/constants/category-icons';
 import { getCategoryLabelShort } from '@/constants/category-labels';
 import { DAY_NAMES, MONTHS } from '@/constants/date-constants';
 import { Colors, Cyan, Electric, GradientMid } from '@/constants/theme';
 import { getISOWeek, getWeekDays } from '@/helpers/date-helpers';
 import { trackerManager } from '@/lib/tracking/tracker-manager';
+import { useCurrentUser } from '@/providers/current-user-provider';
 import { useTutorialStore } from '@/stores/tutorial-store';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
+import { useVideoPlayer, VideoView } from 'expo-video';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
-import Animated, { FadeIn, FadeInDown, FadeOut, LinearTransition, ZoomIn } from 'react-native-reanimated';
+import Animated, { Easing, FadeInDown, LinearTransition } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 // Die Mocks spiegeln die echten Redesign-Komponenten (WeekStrip-Thumb,
@@ -107,93 +108,37 @@ function PlanMock() {
     );
 }
 
-// ─── Slide 2: Assessments ─────────────────────────────────────────────────────
+// ─── Teste dich ─────────────────────────────────────────────────────
 
-const StrengthIcon = CATEGORY_SVG_ICONS.strength;
-const JumpsIcon = CATEGORY_SVG_ICONS.jumps;
+// Aufsteigende Fake-Historie im echten CategoryHistoryPoint-Format
+const HERO_HISTORY = [58, 61, 60, 64, 67, 71, 74].map((score, i, all) => ({
+    score,
+    recordedAt: new Date(today.getTime() - (all.length - 1 - i) * 7 * 86400000).toISOString(),
+}));
 
+// Test → Fortschritt → Freischaltung: erledigter Test, Progress-Karte wie im
+// Fortschritt-Tab, darunter der Freischalt-Hinweis
 function AssessmentsMock() {
     const { t } = useTranslation();
     return (
         <View style={mock.assessContainer}>
-            {/* Kategorie-Chips wie im Assessments-Tab */}
-            <View style={mock.chipRow}>
+            <View style={[mock.assessCard, { backgroundColor: theme.surface }]}>
                 <LinearGradient
                     colors={[Cyan[500], Electric[500]]}
                     start={{ x: 0, y: 0 }}
                     end={{ x: 1, y: 1 }}
-                    style={mock.chip}
+                    style={mock.circleFilled}
                 >
-                    {StrengthIcon && <StrengthIcon width={14} height={14} color="#fff" />}
-                    <JempText type="body-sm" color="#fff">{t('category.strength_short')}</JempText>
-                    <View style={[mock.chipCount, { backgroundColor: 'rgba(255,255,255,0.25)' }]}>
-                        <JempText type="body-sm" color="#fff">3</JempText>
-                    </View>
+                    <Ionicons name="checkmark" size={14} color="#fff" />
                 </LinearGradient>
-                <View style={[mock.chip, { backgroundColor: theme.surface }]}>
-                    {JumpsIcon && <JumpsIcon width={14} height={14} color={theme.textMuted} />}
-                    <JempText type="body-sm" color={theme.textMuted}>{t('category.jumps_short')}</JempText>
-                    <View style={[mock.chipCount, { backgroundColor: theme.background }]}>
-                        <JempText type="body-sm" color={theme.textMuted}>2</JempText>
-                    </View>
+                <View style={mock.assessText}>
+                    <JempText type="body-l" color={theme.text}>Vertical Jump</JempText>
+                    <JempText type="body-sm" color={theme.textSubtle}>
+                        {t('ui.assessment_result', { value: '42 cm' })}
+                    </JempText>
                 </View>
             </View>
 
-            {/* Assessment-Cards: eine erledigt, zwei offen */}
-            <View style={mock.assessList}>
-                <View style={[mock.assessCard, { backgroundColor: theme.surface }]}>
-                    <LinearGradient
-                        colors={[Cyan[500], Electric[500]]}
-                        start={{ x: 0, y: 0 }}
-                        end={{ x: 1, y: 1 }}
-                        style={mock.circleFilled}
-                    >
-                        <Ionicons name="checkmark" size={14} color="#fff" />
-                    </LinearGradient>
-                    <View style={mock.assessText}>
-                        <JempText type="body-l" color={theme.text}>Vertical Jump</JempText>
-                        <JempText type="body-sm" color={theme.textSubtle}>
-                            {t('ui.assessment_result', { value: '42 cm' })}
-                        </JempText>
-                    </View>
-                </View>
-                {[t('tutorial.mock_assessment_1'), t('tutorial.mock_assessment_2')].map((name) => (
-                    <View key={name} style={[mock.assessCard, { backgroundColor: theme.surface }]}>
-                        <View style={[mock.circle, { borderColor: theme.borderStrong }]} />
-                        <View style={mock.assessText}>
-                            <JempText type="body-l" color={theme.textMuted}>{name}</JempText>
-                            <JempText type="body-sm" color={theme.textSubtle}>
-                                {t('ui.assessment_not_attempted')}
-                            </JempText>
-                        </View>
-                        <Ionicons name="chevron-forward" size={16} color={theme.textMuted} />
-                    </View>
-                ))}
-            </View>
-        </View>
-    );
-}
-
-// ─── Slide 3: Progress ────────────────────────────────────────────────────────
-
-// Aufsteigende Fake-Historie im echten CategoryHistoryPoint-Format
-function toHistory(scores: number[]) {
-    return scores.map((score, i) => ({
-        score,
-        recordedAt: new Date(today.getTime() - (scores.length - 1 - i) * 7 * 86400000).toISOString(),
-    }));
-}
-
-const HERO_HISTORY = toHistory([58, 61, 60, 64, 67, 71, 74]);
-const STAT_TILES = [
-    { slug: 'strength', value: 68, trend: 8, history: toHistory([52, 55, 60, 58, 63, 68]) },
-    { slug: 'mobility', value: 81, trend: 15, history: toHistory([61, 66, 70, 74, 78, 81]) },
-];
-
-function ProgressMock() {
-    const { t } = useTranslation();
-    return (
-        <View style={mock.progressContainer}>
             <ProgressHeroCard
                 label={t('category.overall')}
                 score={74}
@@ -201,139 +146,178 @@ function ProgressMock() {
                 chartData={HERO_HISTORY}
                 emptyLabel=""
             />
-            {/* Stat-Tiles in CategoryStatGrid-Optik */}
-            <View style={mock.statRow}>
-                {STAT_TILES.map(({ slug, value, trend, history }) => {
+
+            {/* Freischalt-Hinweis: Test bestanden → neue Übungen */}
+            <View style={mock.unlockPill}>
+                <Ionicons name="lock-open" size={14} color={GradientMid} />
+                <JempText type="body-sm" color={theme.text}>{t('tutorial.assess.mock_unlocked')}</JempText>
+                <JempText type="body-sm" gradient color={theme.primary}>+3</JempText>
+            </View>
+        </View>
+    );
+}
+
+// ─── Willkommen ───────────────────────────────────────────────────────────────
+
+// Startscreen-Video randlos hinter dem oberen Teil der Folie; läuft nur,
+// solange die Willkommens-Folie sichtbar ist, und blendet nach unten aus
+function WelcomeBackdrop({ active }: { active: boolean }) {
+    const player = useVideoPlayer(require('@/assets/videos/start-screen.mp4'), p => {
+        p.loop = true;
+        p.muted = true;
+    });
+
+    useEffect(() => {
+        if (active) player.play();
+        else player.pause();
+    }, [active, player]);
+
+    return (
+        <View style={mock.backdrop} pointerEvents="none">
+            <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="cover" nativeControls={false} />
+            <LinearGradient
+                colors={['rgba(0,0,0,0.35)', 'rgba(0,0,0,0.55)', theme.background]}
+                locations={[0, 0.6, 1]}
+                style={StyleSheet.absoluteFill}
+            />
+        </View>
+    );
+}
+
+function WelcomeMock() {
+    return (
+        <View style={mock.welcomeContainer}>
+            <Animated.View entering={FadeInDown.delay(200).duration(800).easing(Easing.out(Easing.cubic))} style={mock.welcomeLogo}>
+                <Logo width={96} height={96} />
+            </Animated.View>
+        </View>
+    );
+}
+
+
+// ─── Wo JEMP unterstützt ──────────────────────────────────────────────────────
+
+const SUPPORT_CATEGORIES = ['strength', 'jumps', 'sprints', 'cod', 'conditioning', 'mobility'];
+
+function SupportMock() {
+    const { t } = useTranslation();
+    return (
+        <View style={mock.supportContainer}>
+            <View style={mock.categoryGrid}>
+                {SUPPORT_CATEGORIES.map((slug) => {
                     const Icon = CATEGORY_SVG_ICONS[slug];
                     return (
-                        <View key={slug} style={[mock.statTile, { backgroundColor: theme.surface }]}>
-                            <View style={mock.statContent}>
-                                <View style={mock.statLabelRow}>
-                                    {Icon && <Icon width={14} height={14} color={theme.textMuted} />}
-                                    <JempText type="caption" color={theme.textMuted} style={mock.statLabel} numberOfLines={1}>
-                                        {getCategoryLabelShort(slug, t)}
-                                    </JempText>
-                                </View>
-                                <View style={mock.statValueRow}>
-                                    <JempText type="h1" style={mock.statValue}>{String(value)}</JempText>
-                                    <TrendBadge trend={trend} />
-                                </View>
+                        <View key={slug} style={[mock.categoryTile, { backgroundColor: theme.surface }]}>
+                            <View style={mock.categoryIconWrap}>
+                                {Icon && <Icon width={20} height={20} color={GradientMid} />}
                             </View>
-                            <View style={mock.statSparkWrap}>
-                                <Sparkline data={history} negative={false} delay={0} />
-                            </View>
+                            <JempText type="body-sm" color={theme.text} numberOfLines={1}>
+                                {getCategoryLabelShort(slug, t)}
+                            </JempText>
                         </View>
                     );
                 })}
             </View>
+            {/* Team-Karte: Absender des Versprechens */}
+            <View style={[mock.teamCard, { backgroundColor: theme.surface }]}>
+                {/* Logo auf neutralem Grund, nicht auf dem Blau-Verlauf (Leonardo 14.12.) */}
+                <View style={mock.teamBadge}>
+                    <Logo width={22} height={22} />
+                </View>
+                <View style={mock.teamText}>
+                    <JempText type="body-l" color={theme.text}>{t('tutorial.support.team_title')}</JempText>
+                    <JempText type="body-sm" color={theme.textSubtle}>{t('tutorial.support.team_sub')}</JempText>
+                </View>
+                <Ionicons name="heart" size={18} color={GradientMid} />
+            </View>
         </View>
     );
 }
 
-// ─── Slide 4: 4-Wochen-Zyklus ─────────────────────────────────────────────────
+// ─── So funktioniert JEMP ─────────────────────────────────────────────────────
 
-const WEEK_STEP_MS = 650;
-const FIRST_WEEK_MS = 600;
-const RESET_HOLD_MS = 1300;
-const START_LEVEL = 7;
+const HOW_EXERCISES = [
+    { key: 'tutorial.how.mock_exercise_1', image: require('@/assets/stock_images/vertical_jumps.jpg'), meta: '4 × 5' },
+    { key: 'tutorial.how.mock_exercise_2', image: require('@/assets/stock_images/squat_patterns.jpg'), meta: '3 × 8' },
+    { key: 'tutorial.how.mock_exercise_3', image: require('@/assets/stock_images/medicine_ball.jpg'), meta: '3 × 6' },
+] as const;
 
-function WeekPill({ week, lit }: { week: number; lit: boolean }) {
-    const isLast = week === 4;
+function HowMock() {
+    const { t } = useTranslation();
     return (
-        <View style={[mock.weekPill, { backgroundColor: theme.surface }]}>
-            {lit && (
-                <Animated.View entering={FadeIn.duration(220)} exiting={FadeOut.duration(180)} style={StyleSheet.absoluteFill}>
-                    <LinearGradient
-                        colors={[Cyan[500], Electric[500]]}
-                        start={{ x: 0, y: 0 }}
-                        end={{ x: 1, y: 1 }}
-                        style={StyleSheet.absoluteFill}
-                    />
-                </Animated.View>
-            )}
-            {lit && <Ionicons name={isLast ? 'sparkles' : 'checkmark'} size={13} color="#fff" />}
-            <JempText type="button" color={lit ? '#fff' : theme.textMuted}>W{week}</JempText>
-        </View>
-    );
-}
-
-function CycleMock() {
-    // Loop: Wochen leuchten nacheinander auf, die XP-Bar rückt synchron pro
-    // Woche ein Viertel weiter; mit W4 landet sie am Ende und das Level poppt.
-    // Alles über Layout-Animationen (LinearTransition) — keine Shared Values;
-    // der Bar-Reset läuft über key-Remount, sonst würde er rückwärts animieren.
-    const [cycle, setCycle] = useState(0);
-    const [weekCount, setWeekCount] = useState(0);
-
-    useEffect(() => {
-        const timers = [1, 2, 3, 4].map((week) =>
-            setTimeout(() => setWeekCount(week), FIRST_WEEK_MS + (week - 1) * WEEK_STEP_MS)
-        );
-        timers.push(setTimeout(() => {
-            setWeekCount(0);
-            setCycle(c => c + 1);
-        }, FIRST_WEEK_MS + 3 * WEEK_STEP_MS + RESET_HOLD_MS));
-        return () => timers.forEach(clearTimeout);
-    }, [cycle]);
-
-    // Mit W4 springt das Level; der Zyklus-Reset kompensiert (+1 auf cycle,
-    // weekCount zurück auf 0) — die Zahl bleibt dabei stehen, kein Re-Pop
-    const level = START_LEVEL + cycle + (weekCount === 4 ? 1 : 0);
-    const leveledUp = weekCount === 4;
-
-    return (
-        <View style={mock.cycleContainer}>
-            <View style={[mock.levelCard, { backgroundColor: theme.surface }]}>
-                <View style={mock.levelRow}>
-                    <JempText type="caption" color={theme.textMuted} style={mock.levelLabel}>
-                        LEVEL
-                    </JempText>
-                    <View style={mock.levelValueRow}>
-                        <Animated.View key={level} entering={ZoomIn.duration(320).springify()}>
-                            <JempText type="h1" gradient style={mock.levelNumber}>{String(level)}</JempText>
-                        </Animated.View>
-                        {leveledUp && (
-                            <Animated.View
-                                entering={ZoomIn.delay(100).duration(300).springify()}
-                                exiting={FadeOut.duration(180)}
+        <View style={[mock.howCard, { backgroundColor: theme.surface }]}>
+            <View style={mock.howHeader}>
+                <JempText type="body-l" color={theme.text}>{t('tutorial.how.mock_title')}</JempText>
+                <SessionChip
+                    icon={<Ionicons name="library-outline" size={12} color={GradientMid} />}
+                    label={t('tutorial.how.mock_library')}
+                />
+            </View>
+            {HOW_EXERCISES.map(({ key, image, meta }, i) => {
+                // Mittlere Übung zeigt den Tausch-Button aktiv
+                const swapping = i === 1;
+                return (
+                    <View key={key} style={[mock.howRow, swapping && mock.howRowActive]}>
+                        <Image source={image} style={mock.howThumb} contentFit="cover" />
+                        <View style={mock.howRowText}>
+                            <JempText type="body-l" color={theme.text} numberOfLines={1}>{t(key)}</JempText>
+                            <View style={mock.howMetaRow}>
+                                <JempText type="body-sm" color={theme.textSubtle}>{meta}</JempText>
+                                <View style={mock.levelPill}>
+                                    <Ionicons name="checkmark-circle" size={11} color={GradientMid} />
+                                    <JempText type="caption" color={theme.textMuted} style={mock.levelPillText}>
+                                        {t('tutorial.how.mock_level')}
+                                    </JempText>
+                                </View>
+                            </View>
+                        </View>
+                        {swapping ? (
+                            <LinearGradient
+                                colors={[Cyan[500], Electric[500]]}
+                                start={{ x: 0, y: 0 }}
+                                end={{ x: 1, y: 0 }}
+                                style={mock.swapBtn}
                             >
-                                <Ionicons name="sparkles" size={16} color={GradientMid} />
-                            </Animated.View>
+                                <Ionicons name="swap-horizontal" size={13} color="#fff" />
+                                <JempText type="caption" color="#fff" style={mock.swapText}>{t('tutorial.how.mock_swap')}</JempText>
+                            </LinearGradient>
+                        ) : (
+                            <Ionicons name="swap-horizontal" size={16} color={theme.textSubtle} />
                         )}
                     </View>
-                </View>
-                <View style={mock.xpTrack}>
-                    <Animated.View
-                        key={cycle}
-                        layout={LinearTransition.duration(420)}
-                        style={[mock.xpFill, { width: `${(weekCount / 4) * 100}%` }]}
-                    >
-                        <LinearGradient
-                            colors={[Cyan[500], Electric[500]]}
-                            start={{ x: 0, y: 0 }}
-                            end={{ x: 1, y: 0 }}
-                            style={StyleSheet.absoluteFill}
-                        />
-                    </Animated.View>
-                </View>
-            </View>
-
-            <View style={mock.weekPillRow}>
-                {[1, 2, 3, 4].map((week) => (
-                    <WeekPill key={week} week={week} lit={weekCount >= week} />
-                ))}
-            </View>
+                );
+            })}
         </View>
     );
 }
 
 // ─── Slides ───────────────────────────────────────────────────────────────────
 
-const SLIDES = [
-    { Mock: PlanMock, titleKey: 'tutorial.slide1.title', bodyKey: 'tutorial.slide1.body' },
-    { Mock: AssessmentsMock, titleKey: 'tutorial.slide2.title', bodyKey: 'tutorial.slide2.body' },
-    { Mock: ProgressMock, titleKey: 'tutorial.slide3.title', bodyKey: 'tutorial.slide3.body' },
-    { Mock: CycleMock, titleKey: 'tutorial.slide4.title', bodyKey: 'tutorial.slide4.body' },
+type Slide = {
+    id: string;
+    Mock: () => React.JSX.Element;
+    titleKey: string;
+    bodyKey?: string;
+    /** Stichpunkte statt Fließtext (So funktioniert JEMP) */
+    points?: { icon: keyof typeof Ionicons.glyphMap; key: string }[];
+};
+
+const SLIDES: Slide[] = [
+    { id: 'welcome', Mock: WelcomeMock, titleKey: 'tutorial.welcome.title', bodyKey: 'tutorial.welcome.body' },
+    { id: 'support', Mock: SupportMock, titleKey: 'tutorial.support.title', bodyKey: 'tutorial.support.body' },
+    {
+        id: 'how',
+        Mock: HowMock,
+        titleKey: 'tutorial.how.title',
+        points: [
+            { icon: 'calendar-outline', key: 'tutorial.how.point_plan' },
+            { icon: 'speedometer-outline', key: 'tutorial.how.point_level' },
+            { icon: 'swap-horizontal', key: 'tutorial.how.point_swap' },
+            { icon: 'library-outline', key: 'tutorial.how.point_library' },
+        ],
+    },
+    { id: 'assess', Mock: AssessmentsMock, titleKey: 'tutorial.assess.title', bodyKey: 'tutorial.assess.body' },
+    { id: 'ready', Mock: PlanMock, titleKey: 'tutorial.ready.title', bodyKey: 'tutorial.ready.body' },
 ];
 
 // ─── Screen ───────────────────────────────────────────────────────────────────
@@ -343,15 +327,45 @@ export default function TutorialScreen() {
     const insets = useSafeAreaInsets();
     const { width } = useWindowDimensions();
     const { setHasSeenTutorial } = useTutorialStore();
+    const { profile } = useCurrentUser();
     const [currentIndex, setCurrentIndex] = useState(0);
     const pagerRef = useRef<ScrollView>(null);
 
     const isLast = currentIndex === SLIDES.length - 1;
+    const firstName = profile?.first_name?.trim();
+
+    function slideTitle(slide: Slide) {
+        if (slide.id === 'welcome') {
+            return firstName
+                ? t('tutorial.welcome.title', { name: firstName })
+                : t('tutorial.welcome.title_anon');
+        }
+        return t(slide.titleKey as any);
+    }
+
+    // Letzte Folie fragt „Bereit für deinen ersten Plan?“ → direkt in den Plan-Tab,
+    // dort startet der User die Generierung über die Empty-State-Karte
+    // Ein Event pro Folie (auch beim Wischen), ohne Doppel bei Hin und Zurück
+    const seenRef = useRef(new Set<string>());
+    useEffect(() => {
+        const slide = SLIDES[currentIndex];
+        if (!slide || seenRef.current.has(slide.id)) return;
+        seenRef.current.add(slide.id);
+        trackerManager.track('tutorial_slide_viewed', {
+            slide: slide.id,
+            slide_index: currentIndex,
+            slide_count: SLIDES.length,
+        });
+    }, [currentIndex]);
 
     function finish() {
         setHasSeenTutorial(true);
-        trackerManager.track('tutorial_completed');
-        router.replace('/(tabs)');
+        trackerManager.track('tutorial_completed', {
+            slides_seen: seenRef.current.size,
+            slide_count: SLIDES.length,
+            destination: 'plan',
+        });
+        router.replace('/(tabs)/plan');
     }
 
     function advance() {
@@ -374,24 +388,42 @@ export default function TutorialScreen() {
                     setCurrentIndex(Math.round(e.nativeEvent.contentOffset.x / width));
                 }}
             >
-                {SLIDES.map(({ Mock, titleKey, bodyKey }, i) => (
-                    <View key={titleKey} style={[styles.page, { width, paddingTop: insets.top + 12 }]}>
-                        <Animated.View
-                            entering={FadeInDown.delay(i === 0 ? 120 : 0).duration(400)}
-                            style={styles.previewArea}
-                        >
-                            <Mock />
-                        </Animated.View>
-                        <View style={styles.textBlock}>
-                            <JempText type="h1" color="#fff" style={styles.title}>
-                                {t(titleKey as any)}
-                            </JempText>
-                            <JempText type="body-l" color={theme.textMuted} style={styles.body}>
-                                {t(bodyKey as any)}
-                            </JempText>
+                {SLIDES.map((slide, i) => {
+                    const { Mock, bodyKey, points } = slide;
+                    return (
+                        <View key={slide.id} style={[styles.page, { width, paddingTop: insets.top + 12 }]}>
+                            {slide.id === 'welcome' ? <WelcomeBackdrop active={currentIndex === 0} /> : null}
+                            <Animated.View
+                                entering={slide.id === 'welcome' ? undefined : FadeInDown.delay(i === 0 ? 120 : 0).duration(400)}
+                                style={styles.previewArea}
+                            >
+                                <Mock />
+                            </Animated.View>
+                            <View style={styles.textBlock}>
+                                <JempText type="h1" color="#fff" style={styles.title}>
+                                    {slideTitle(slide)}
+                                </JempText>
+                                {bodyKey ? (
+                                    <JempText type="body-l" color={theme.textMuted} style={styles.body}>
+                                        {t(bodyKey as any)}
+                                    </JempText>
+                                ) : null}
+                                {points ? (
+                                    <View style={styles.points}>
+                                        {points.map(({ icon, key }) => (
+                                            <View key={key} style={styles.pointRow}>
+                                                <Ionicons name={icon} size={18} color={GradientMid} style={styles.pointIcon} />
+                                                <JempText type="body-l" color={theme.textMuted} style={styles.pointText}>
+                                                    {t(key as any)}
+                                                </JempText>
+                                            </View>
+                                        ))}
+                                    </View>
+                                ) : null}
+                            </View>
                         </View>
-                    </View>
-                ))}
+                    );
+                })}
             </ScrollView>
 
             {/* Footer: Dots + CTA, für alle Slides fix */}
@@ -413,7 +445,7 @@ export default function TutorialScreen() {
                         style={styles.buttonGradient}
                     >
                         <JempText type="button" color="#fff">
-                            {isLast ? t('tutorial.cta_start' as any) : t('tutorial.cta_continue' as any)}
+                            {isLast ? t('tutorial.cta_ready') : t('tutorial.cta_continue')}
                         </JempText>
                     </LinearGradient>
                 </Pressable>
@@ -445,6 +477,21 @@ const styles = StyleSheet.create({
         letterSpacing: -0.5,
     },
     body: {
+        lineHeight: 24,
+    },
+    points: {
+        gap: 10,
+    },
+    pointRow: {
+        flexDirection: 'row',
+        alignItems: 'flex-start',
+        gap: 12,
+    },
+    pointIcon: {
+        marginTop: 3,
+    },
+    pointText: {
+        flex: 1,
         lineHeight: 24,
     },
     footer: {
@@ -536,31 +583,7 @@ const mock = StyleSheet.create({
 
     // Assessments
     assessContainer: {
-        gap: 16,
-    },
-    chipRow: {
-        flexDirection: 'row',
-        gap: 8,
-    },
-    chip: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 6,
-        borderRadius: 100,
-        paddingLeft: 14,
-        paddingRight: 6,
-        paddingVertical: 6,
-    },
-    chipCount: {
-        minWidth: 24,
-        height: 24,
-        borderRadius: 12,
-        alignItems: 'center',
-        justifyContent: 'center',
-        paddingHorizontal: 6,
-    },
-    assessList: {
-        gap: 8,
+        gap: 12,
     },
     assessCard: {
         flexDirection: 'row',
@@ -569,12 +592,6 @@ const mock = StyleSheet.create({
         borderRadius: 14,
         paddingHorizontal: 16,
         paddingVertical: 14,
-    },
-    circle: {
-        width: 22,
-        height: 22,
-        borderRadius: 11,
-        borderWidth: 1.5,
     },
     circleFilled: {
         width: 22,
@@ -588,84 +605,144 @@ const mock = StyleSheet.create({
         gap: 1,
     },
 
-    // Progress
-    progressContainer: {
-        gap: 12,
-    },
-    statRow: {
+    unlockPill: {
         flexDirection: 'row',
-        gap: 12,
-    },
-    statTile: {
-        flex: 1,
-        borderRadius: 16,
+        alignItems: 'center',
+        alignSelf: 'center',
+        gap: 8,
+        borderRadius: 100,
+        paddingHorizontal: 14,
+        paddingVertical: 8,
         borderWidth: 1,
         borderColor: 'rgba(255,255,255,0.12)',
-        paddingBottom: 6,
+        backgroundColor: theme.surface,
     },
-    statContent: {
-        paddingHorizontal: 12,
-        paddingTop: 12,
-        gap: 4,
-    },
-    statLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-    statLabel: { fontSize: 11, letterSpacing: 0.3, flexShrink: 1 },
-    statValueRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-    statValue: { fontSize: 24, lineHeight: 30, letterSpacing: -0.5 },
-    statSparkWrap: { marginTop: 'auto', paddingTop: 8 },
 
-    // Zyklus
-    cycleContainer: {
-        alignSelf: 'stretch',
+    // Willkommen
+    backdrop: {
+        position: 'absolute',
+        top: 0,
+        left: 0,
+        right: 0,
+        height: '68%',
+    },
+    welcomeContainer: {
+        height: 260,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    // Frei auf dem Video, nur ein dunkler Schatten für Kontrast
+    welcomeLogo: {
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.5,
+        shadowRadius: 16,
+    },
+
+    // Unterstützung
+    supportContainer: {
         gap: 12,
     },
-    levelCard: {
-        borderRadius: 20,
-        padding: 20,
-        gap: 16,
+    categoryGrid: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        gap: 8,
     },
-    levelRow: {
+    categoryTile: {
+        width: '31.5%',
+        flexGrow: 1,
+        borderRadius: 14,
+        paddingVertical: 14,
+        alignItems: 'center',
+        gap: 8,
+    },
+    categoryIconWrap: {
+        width: 40,
+        height: 40,
+        borderRadius: 20,
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: 'rgba(255,255,255,0.06)',
+    },
+    teamCard: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 12,
+        borderRadius: 16,
+        padding: 14,
+        borderWidth: 1,
+        borderColor: 'rgba(255,255,255,0.12)',
+    },
+    teamBadge: {
+        width: 40,
+        height: 40,
+        borderRadius: 20,
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: theme.background,
+        borderWidth: 1,
+        borderColor: 'rgba(255,255,255,0.12)',
+    },
+    teamText: {
+        flex: 1,
+        gap: 1,
+    },
+
+    // So funktioniert JEMP
+    howCard: {
+        borderRadius: 20,
+        padding: 14,
+        gap: 8,
+        borderWidth: 1,
+        borderColor: 'rgba(255,255,255,0.12)',
+    },
+    howHeader: {
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
+        paddingHorizontal: 2,
+        paddingBottom: 2,
     },
-    levelLabel: {
-        letterSpacing: 1.5,
-    },
-    levelValueRow: {
+    howRow: {
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 8,
+        gap: 12,
+        borderRadius: 14,
+        padding: 8,
+        borderWidth: 1,
+        borderColor: 'transparent',
     },
-    levelNumber: {
-        fontSize: 40,
-        lineHeight: 46,
-        letterSpacing: -1,
+    howRowActive: {
+        borderColor: GradientMid,
+        backgroundColor: 'rgba(255,255,255,0.04)',
     },
-    xpTrack: {
-        height: 10,
-        borderRadius: 5,
-        backgroundColor: 'rgba(255,255,255,0.08)',
-        overflow: 'hidden',
-    },
-    xpFill: {
-        height: '100%',
-        borderRadius: 5,
-        overflow: 'hidden',
-    },
-    weekPillRow: {
-        flexDirection: 'row',
-        gap: 8,
-        alignSelf: 'stretch',
-    },
-    weekPill: {
-        flex: 1,
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: 5,
+    howThumb: {
+        width: 44,
         height: 44,
-        borderRadius: 12,
-        overflow: 'hidden',
+        borderRadius: 10,
     },
+    howRowText: {
+        flex: 1,
+        gap: 2,
+    },
+    howMetaRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+    },
+    levelPill: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 3,
+    },
+    levelPillText: { fontSize: 11, lineHeight: 14 },
+    swapBtn: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 4,
+        borderRadius: 100,
+        paddingHorizontal: 10,
+        paddingVertical: 6,
+    },
+    swapText: { fontSize: 11, lineHeight: 14 },
 });

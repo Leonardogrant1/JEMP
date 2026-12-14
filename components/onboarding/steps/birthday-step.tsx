@@ -4,30 +4,16 @@ import { StepScaffold } from '@/components/onboarding/step-scaffold';
 import { NumberWheel } from '@/components/ui/number-wheel';
 import { Colors } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
+import {
+    BIRTH_MIN_YEAR, birthMaxYear, birthPartsFromIso, isAtLeast13, isValidDate, toIsoDate,
+} from '@/lib/birth-date';
 import { useOnboardingStore } from '@/stores/onboarding-store';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useTranslation } from 'react-i18next';
 
-const MIN_YEAR = 1950;
-const MAX_YEAR = new Date().getFullYear();
-
-function isValidDate(day: number, month: number, year: number): boolean {
-    const date = new Date(year, month - 1, day);
-    return (
-        date.getFullYear() === year &&
-        date.getMonth() === month - 1 &&
-        date.getDate() === day
-    );
-}
-
-function isAtLeast13(day: number, month: number, year: number): boolean {
-    const birth = new Date(year, month - 1, day);
-    const cutoff = new Date();
-    cutoff.setFullYear(cutoff.getFullYear() - 13);
-    return birth <= cutoff;
-}
+const MAX_YEAR = birthMaxYear();
 
 export function BirthdayStep() {
     const { t, i18n } = useTranslation();
@@ -42,17 +28,16 @@ export function BirthdayStep() {
     const colorScheme = useColorScheme();
     const theme = Colors[(colorScheme ?? 'dark') as 'light' | 'dark'];
 
-    const [day, setDay] = useState(() => storedBirthDate ? parseInt(storedBirthDate.split('-')[2], 10) : 15);
-    const [month, setMonth] = useState(() => storedBirthDate ? parseInt(storedBirthDate.split('-')[1], 10) : 6);
-    const [year, setYear] = useState(() => storedBirthDate ? parseInt(storedBirthDate.split('-')[0], 10) : 2000);
+    const [day, setDay] = useState(() => birthPartsFromIso(storedBirthDate).day);
+    const [month, setMonth] = useState(() => birthPartsFromIso(storedBirthDate).month);
+    const [year, setYear] = useState(() => birthPartsFromIso(storedBirthDate).year);
 
     function validate(d: number, m: number, y: number) {
         if (!isValidDate(d, m, y) || !isAtLeast13(d, m, y)) {
             setCanContinue(false);
             return;
         }
-        const iso = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-        setStore({ birth_date: iso });
+        setStore({ birth_date: toIsoDate({ day: d, month: m, year: y }) });
         setCanContinue(true);
     }
 
@@ -110,7 +95,7 @@ export function BirthdayStep() {
                     </JempText>
                     <NumberWheel
                         initialValue={year}
-                        min={MIN_YEAR}
+                        min={BIRTH_MIN_YEAR}
                         max={MAX_YEAR}
                         extendable={false}
                         onChange={handleYear}

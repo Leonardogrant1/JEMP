@@ -7,14 +7,18 @@ import { JempDialog } from '@/components/ui/jemp-dialog';
 import { NumpadSheetView } from '@/components/ui/numpad-sheet';
 import { Skeleton } from '@/components/ui/skeleton';
 import { SuccessOverlay } from '@/components/ui/success-overlay';
+import { SpotlightGuide } from '@/components/guide/spotlight-guide';
 import { VideoDialog } from '@/components/ui/video-dialog';
 import { assessmentVideoUrl } from '@/helpers/assessment-storage';
 import { TapeMeasure } from '@/components/ui/tape-measure';
 import { useModalResultStore } from '@/stores/modal-result-store';
+import { ChoiceCards } from '@/components/chat-onboarding/widgets/choice-cards';
+import { ANCHOR_RATINGS, hasAnchors } from '@/constants/assessment-anchors';
 import { AchievementDef } from '@/constants/achievements';
 import { TAPE_DEFAULT_MAX_CM, TAPE_MAX_CM, UNIT_LABELS } from '@/constants/assessment-constants';
 import { Colors, Cyan, Electric, GradientMid } from '@/constants/theme';
 import { displayMetricValue, estimateOneRepMax, kgToLbs, UnitSystem } from '@/helpers/units';
+import { useGuide } from '@/hooks/use-guide';
 import { useUnitSystem } from '@/hooks/use-unit-system';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useStopwatch } from '@/hooks/use-stopwatch';
@@ -22,6 +26,7 @@ import { trackerManager } from '@/lib/tracking/tracker-manager';
 import { useCompleteAssessment } from '@/mutations/use-complete-assessment';
 import { useCurrentUser } from '@/providers/current-user-provider';
 import { useLastAssessmentResultQuery } from '@/queries/use-last-assessment-result-query';
+import { useHasCompletedAssessmentQuery } from '@/queries/use-has-completed-assessment-query';
 import { useUserAssessmentQuery } from '@/queries/use-user-assessment-query';
 import { useSuperwallFunctions } from '@/services/purchases/superwall/useSuperwall';
 import { Ionicons } from '@expo/vector-icons';
@@ -30,7 +35,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { CooperCountdown } from '@/components/assessments/cooper-countdown';
 import { RstAssessment } from '@/components/assessments/rst-assessment';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
     ActivityIndicator, Keyboard, Pressable,
@@ -71,6 +76,8 @@ export default function AssessmentScreen() {
     const completeAssessment = useCompleteAssessment();
     const { openWithPlacement } = useSuperwallFunctions();
     const [rating, setRating] = useState(5);
+    // Stufen-Karten (Mobility): erst nach einer Auswahl speicherbar
+    const [anchorPicked, setAnchorPicked] = useState(false);
     const [mode, setMode] = useState<'manual' | 'timer' | 'video'>('manual');
     const [repMode, setRepMode] = useState<'1rm' | '5rm'>('5rm');
     const [tapeCm, setTapeCm] = useState(0);
@@ -89,7 +96,7 @@ export default function AssessmentScreen() {
     const [celebrationUnlocks, setCelebrationUnlocks] = useState<AchievementDef[] | null>(null);
     const [showVideo, setShowVideo] = useState(false);
     // Nach dem Speichern: Ergebnis-Sheet, von dort optional die Story-Vorschau
-    const [savedResult, setSavedResult] = useState<{ value: string; improvement: string | null } | null>(null);
+    const [savedResult, setSavedResult] = useState<{ value: string; improvement: string | null; unlockedExercises: number } | null>(null);
     const [resultStage, setResultStage] = useState<'sheet' | 'share' | null>(null);
     const { assessmentConfirmed, setAssessmentConfirmed, measuredJumpCm, setMeasuredJumpCm } = useModalResultStore();
 
@@ -109,6 +116,18 @@ export default function AssessmentScreen() {
         }
     }, [measuredJumpCm]));
     const stopwatch = useStopwatch();
+
+    // Erst-Erklärung beim ersten Test (nur User ohne je abgeschlossenen Test)
+    const { data: hasAnyCompleted } = useHasCompletedAssessmentQuery(profile?.id);
+    const howtoRef = useRef<View>(null);
+    const inputRef = useRef<View>(null);
+    const saveRef = useRef<View>(null);
+    const guide = useGuide('assessment_detail', {
+        ready: !isLoading && !!data && data.assessment?.slug !== 'repeated_sprint_test',
+        focused: !showInfo && !showVideo && !showSuccess && !showOneRmWarning && numpad == null
+            && resultStage == null && celebrationUnlocks == null && !completeAssessment.isPending,
+        audience: hasAnyCompleted == null ? null : !hasAnyCompleted,
+    });
 
     if (isLoading) {
         return (
@@ -191,7 +210,16 @@ export default function AssessmentScreen() {
         const amount = isRatingBased ? String(Math.abs(diff)) : formatMetricValue(Math.abs(diff));
         return t('assessment_share.improvement' as any, { value: `${diff > 0 ? '+' : '−'}${amount}` });
     };
-    const rememberResult = (value: number) => setSavedResult({ value: formatMetricValue(value), improvement: improvementText(value) });
+    const rememberResult = (value: number, unlockedExercises: number) => {
+        setSavedResult({ value: formatMetricValue(value), improvement: improvementText(value), unlockedExercises });
+        if (unlockedExercises > 0) {
+            trackerManager.track('assessment_exercises_unlocked', {
+                assessment_slug: assessment.slug,
+                category_id: assessment.category_id,
+                count: unlockedExercises,
+            });
+        }
+    };
 
     const weightDisplay = weightValue;
     const weightKgValue = weightUnit === 'kg' ? weightDisplay : Math.round((weightDisplay / 2.2046) * 10) / 10;
@@ -241,7 +269,8 @@ export default function AssessmentScreen() {
         ? estimateOneRepMax(parseFloat(rawSubmitValue.replace(',', '.')), 5, pullupBodyweight)
         : null;
 
-    const canSubmit = (isRatingBased || !!submitValue) && !completeAssessment.isPending;
+    const usesAnchors = isRatingBased && hasAnchors(assessment.slug);
+    const canSubmit = ((isRatingBased && (!usesAnchors || anchorPicked)) || !!submitValue) && !completeAssessment.isPending;
 
     // Live diff vs the previous result for this assessment (if there is one)
     const currentValue = isRatingBased ? rating : rawSubmitValue ? parseFloat(rawSubmitValue) : null;
@@ -284,7 +313,7 @@ export default function AssessmentScreen() {
                         assessment_slug: assessment.slug,
                         category_id: assessment.category_id,
                     });
-                    rememberResult(rating);
+                    rememberResult(rating, result.unlockedExercises);
                     if (result.newUnlocks.length > 0) setCelebrationUnlocks(result.newUnlocks);
                     else setShowSuccess(true);
                 },
@@ -318,7 +347,7 @@ export default function AssessmentScreen() {
                     assessment_slug: assessment.slug,
                     category_id: assessment.category_id,
                 });
-                rememberResult(numericValue);
+                rememberResult(numericValue, result.unlockedExercises);
                 if (result.newUnlocks.length > 0) setCelebrationUnlocks(result.newUnlocks);
                 else setShowSuccess(true);
             },
@@ -350,6 +379,7 @@ export default function AssessmentScreen() {
                     <View style={{ width: 24 }} />
                 </View>
 
+                <View ref={howtoRef} collapsable={false}>
                 {/* Anleitung inline (QA 08.10.): 3 Zeilen gekappt; lange Texte
                     bekommen einen sichtbaren "Mehr anzeigen"-Link, der das
                     Info-Modal öffnet (Affordance statt unsichtbarem Tap). */}
@@ -385,8 +415,9 @@ export default function AssessmentScreen() {
                         <Ionicons name="chevron-forward" size={16} color={theme.textMuted} />
                     </Pressable>
                 )}
+                </View>
 
-                <View style={styles.content}>
+                <View ref={inputRef} collapsable={false} style={styles.content}>
                 {/* Equipment */}
                 {assessment.equipments.length > 0 && (
                     <View style={styles.equipSection}>
@@ -459,8 +490,28 @@ export default function AssessmentScreen() {
                     </View>
                 )}
 
-                {/* Rating slider — mobility assessments */}
-                {isRatingBased && (
+                {/* Stufen-Karten — Mobility-Stufen bzw. Klatsch-Liegestütz-Leiter (14.12.) */}
+                {usesAnchors && (
+                    <View style={styles.anchorSection}>
+                        <JempText type="body-sm" color={theme.textMuted}>
+                            {t(`assessment_anchor.pick_${assessment.slug}` as any, { defaultValue: t('assessment_anchor.pick') })}
+                        </JempText>
+                        <ChoiceCards
+                            options={ANCHOR_RATINGS.map((r, i) => ({
+                                id: String(r),
+                                title: t(`assessment_anchor.${assessment.slug}_${i + 1}` as any),
+                            }))}
+                            value={anchorPicked ? String(rating) : undefined}
+                            onSelect={(id) => {
+                                setRating(Number(id));
+                                setAnchorPicked(true);
+                            }}
+                        />
+                    </View>
+                )}
+
+                {/* Rating slider — übrige Selbsteinschätzungen ohne Stufen */}
+                {isRatingBased && !usesAnchors && (
                     <View style={styles.ratingSection}>
                         <View style={styles.ratingHeader}>
                             <JempText type="h1" color={ratingColor} style={styles.ratingNumber}>
@@ -706,6 +757,29 @@ export default function AssessmentScreen() {
                 </View>
             </View>
 
+            {guide.visible ? (
+                <SpotlightGuide
+                    guide="assessment_detail"
+                    steps={[
+                        { id: 'intro', text: t('guide.assessment_detail_intro') },
+                        // Video nur erwähnen, wenn es eins gibt (Assessment-Videos fehlen noch, Leonardo 14.12.)
+                        ...(description || assessment.video_storage_path || assessment.youtube_url
+                            ? [{
+                                id: 'howto',
+                                text: t(assessment.video_storage_path || assessment.youtube_url
+                                    ? 'guide.assessment_detail_howto_video'
+                                    : 'guide.assessment_detail_howto'),
+                                target: howtoRef,
+                            }]
+                            : []),
+                        { id: 'input', text: t('guide.assessment_detail_input'), target: inputRef },
+                        { id: 'save', text: t('guide.assessment_detail_save'), target: saveRef },
+                    ]}
+                    finalLabel={t('guide.lets_go')}
+                    onDone={() => guide.done()}
+                />
+            ) : null}
+
             <VideoDialog
                 visible={showVideo}
                 title={t('ui.explainer_video')}
@@ -744,6 +818,7 @@ export default function AssessmentScreen() {
                         visible={resultStage === 'sheet'}
                         value={savedResult.value}
                         improvement={savedResult.improvement}
+                        unlockedExercises={savedResult.unlockedExercises}
                         onShare={() => setResultStage('share')}
                         onDone={() => {
                             setResultStage(null);
@@ -789,7 +864,7 @@ export default function AssessmentScreen() {
             />
 
             {/* CTA */}
-            <View style={[styles.bottomBar, { backgroundColor: theme.background }]}>
+            <View ref={saveRef} collapsable={false} style={[styles.bottomBar, { backgroundColor: theme.background }]}>
                 <Pressable
                     style={styles.submitBtn}
                     onPress={() => router.push('/assessment-confirm')}
@@ -945,6 +1020,7 @@ const styles = StyleSheet.create({
 
     // Rating slider
     ratingSection: { gap: 8, paddingTop: 12 },
+    anchorSection: { gap: 10, paddingTop: 8 },
     ratingHeader: { alignItems: 'center', gap: 4 },
     ratingNumber: { fontSize: 56, lineHeight: 64, fontWeight: '700', letterSpacing: -2 },
     slider: { width: '100%', height: 40, marginHorizontal: -8 },

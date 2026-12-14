@@ -1,6 +1,6 @@
 import GameIcon from '@/assets/icons/game.svg';
 import { JempText } from '@/components/jemp-text';
-import { LOAD_COLORS } from '@/components/plan-generation/WeekLoadSummary';
+import { intensityColor } from '@/components/plan-generation/WeekLoadSummary';
 import { SegmentScale } from '@/components/ui/segment-scale';
 import { WEEK_DAYS } from '@/constants/plan-generation-constants';
 import { getSportKind } from '@/constants/sports';
@@ -44,14 +44,6 @@ function getAffectedJempDays(sportDay: number, mode: 'adjacent' | 'same', prefer
 function formatDays(days: number[], t: (key: any) => string): string {
     return days.map(d => t(WEEK_DAYS.find(x => x.dow === d)?.key as any ?? '')).join(', ');
 }
-
-// Ampel-Logik passend zu den Hints: bis 4 locker, 5–7 moderat, ab 8 hart
-function intensityColor(value: number): string {
-    if (value <= 4) return LOAD_COLORS.low;
-    if (value <= 7) return LOAD_COLORS.medium;
-    return LOAD_COLORS.high;
-}
-
 
 /** Bottom sheet: configure one sport day (type + intensity) in the plan wizard. */
 export default function SportDayEditorScreen() {
