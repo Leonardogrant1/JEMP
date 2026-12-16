@@ -466,3 +466,26 @@ describe('buildMobilitySession — volle und kurze Version (02.12.)', () => {
     }
   })
 })
+
+describe('buildConditioningSession — order-Hook (Generator v3)', () => {
+  const pool = ['burpee', 'jumping_jacks', 'jump_rope_standard', 'bear_crawl', 'high_knees']
+    .map((slug) => ex({ slug, category_slug: 'conditioning', measurement_type: 'duration', intensity_score: 4 }))
+  const slugsOf = (r: any) => r.session.blocks.find((b: any) => b.block_type === 'conditioning').exercises.map((e: any) => e.exercise_slug)
+  const reverse = (p: any[]) => [...p].sort((a, b) => b.slug.localeCompare(a.slug))
+
+  it('ohne order unverändert (Intensität, dann Slug)', () => {
+    const r = buildConditioningSession({ day: day({ minutes: 30 }), exercises: pool, orderIndex: 0 })!
+    expect(slugsOf(r)).toEqual(['bear_crawl', 'burpee', 'high_knees', 'jump_rope_standard', 'jumping_jacks'])
+  })
+  it('order umgekehrt → andere Übungen/Reihenfolge', () => {
+    const r = buildConditioningSession({ day: day({ minutes: 30 }), exercises: pool, orderIndex: 0, order: reverse })!
+    expect(slugsOf(r)).toEqual(['jumping_jacks', 'jump_rope_standard', 'high_knees', 'burpee', 'bear_crawl'])
+  })
+  it('order wirkt auch auf die Rounds-Auswahl', () => {
+    const rounds = ['heavy_bag_work', 'shadow_boxing', 'rowing_erg'].map((slug) => ex({ slug, category_slug: 'conditioning', measurement_type: 'duration', intensity_score: 4 }))
+    const a = buildConditioningSession({ day: day({ minutes: 30 }), exercises: rounds, orderIndex: 0, format: 'rounds' })!
+    const b = buildConditioningSession({ day: day({ minutes: 30 }), exercises: rounds, orderIndex: 0, format: 'rounds', order: reverse })!
+    expect(slugsOf(a)[0]).toBe('heavy_bag_work')
+    expect(slugsOf(b)[0]).toBe('shadow_boxing')
+  })
+})

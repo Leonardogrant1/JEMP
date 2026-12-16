@@ -221,7 +221,13 @@ export type ConditioningSessionInput = {
   planCount?: number                // default 0 — deterministische Rotation (Spec §3)
   sportGroup?: string
   runAnchor?: V2Exercise | null     // easy_jog aus dem Outdoor-Pool; null = kein Outdoor
+  /** Generator v3: ersetzt die Sortierung byIntensityThenSlug des Conditioning-Pools. */
+  order?: (pool: V2Exercise[]) => V2Exercise[]
 }
+
+/** Sortierung des Conditioning-Pools: v3-Hook oder Standard. */
+const sortConditioning = (input: { order?: (pool: V2Exercise[]) => V2Exercise[] }, pool: V2Exercise[]) =>
+  input.order ? input.order(pool) : [...pool].sort(byIntensityThenSlug)
 
 /** Inhalt des Conditioning-Blocks eines Formats + Session-Metadaten. */
 type FormatContent = {
@@ -247,7 +253,7 @@ function buildExtensiveContent(input: ConditioningSessionInput, pool: V2Exercise
       pause: 0,
     }
   }
-  const machines = pool.filter((e) => MACHINE_SLUGS.includes(e.slug)).sort(byIntensityThenSlug)
+  const machines = sortConditioning(input, pool.filter((e) => MACHINE_SLUGS.includes(e.slug)))
   if (machines.length > 0) {
     const m = machines[planCount % machines.length]
     return {
@@ -284,7 +290,7 @@ function buildRoundsContent(input: ConditioningSessionInput, pool: V2Exercise[])
   const { day, sportGroup } = input
   const planCount = input.planCount ?? 0
   const n = Math.max(3, Math.min(5, Math.floor((day.minutes - 8) / 4)))
-  const candidates = pool.filter((e) => ROUNDS_CONTINUOUS_SLUGS.includes(e.slug)).sort(byIntensityThenSlug)
+  const candidates = sortConditioning(input, pool.filter((e) => ROUNDS_CONTINUOUS_SLUGS.includes(e.slug)))
 
   if (candidates.length > 0) {
     // Kampfsport: Sack vor Shadow Boxing (analog COMBAT_SPRINT_PREFERENCE), sonst Rotation.
@@ -337,7 +343,7 @@ function buildIntensiveContent(day: PlacedDay, pool: V2Exercise[]): FormatConten
 
 export function buildConditioningSession(input: ConditioningSessionInput): { session: PlannedSessionLike; notes: string[] } | null {
   const { day, exercises, orderIndex } = input
-  const pool = exercises.filter(isConditioningExercise).sort(byIntensityThenSlug)
+  const pool = sortConditioning(input, exercises.filter(isConditioningExercise))
   const notes: string[] = []
 
   // Format-Auswahl mit Degradierung (Spec §3.5): unfüllbare Formate fallen auf intensiv.

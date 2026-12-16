@@ -65,6 +65,15 @@ const BUILD_UP_RUN_SLUG = 'build_up_run'
 // geringe Aufprall-Last) — Feld-/Teamsportler flach.
 const COMBAT_SPRINT_PREFERENCE = ['hill_sprint', 'stair_sprint']
 
+export type MainSprintType = 'acceleration' | 'max_velocity' | 'resisted'
+
+/** Distanz des Hauptsprints je Typ (m). Ohne mainSprintType gilt weiter 20 m. */
+export const SPRINT_DISTANCE_M: Record<MainSprintType, number> = {
+  acceleration: 20,
+  max_velocity: 30,
+  resisted: 20,
+}
+
 export function buildSpeedSession(input: {
   day: PlacedDay
   exercises: V2Exercise[]
@@ -75,21 +84,24 @@ export function buildSpeedSession(input: {
   environmentId?: string
   /** sports.group_name — steuert die Wahl der Haupt-Sprintübung. */
   sportGroup?: string
+  /** Generator v3: ersetzt die Sortierung byIntensityThenSlug der Sprint-/COD-Pools. */
+  order?: (pool: V2Exercise[]) => V2Exercise[]
+  /** Generator v3: Sprint-Typ des Hauptsprints; ohne Kandidat gilt der volle Pool. */
+  mainSprintType?: MainSprintType
 }): { session: PlannedSessionLike; notes: string[] } | null {
-  const { day, exercises, levels, allowMaxVelocity, orderIndex, environmentId, sportGroup } = input
+  const { day, exercises, levels, allowMaxVelocity, orderIndex, environmentId, sportGroup, order, mainSprintType } = input
   const notes: string[] = []
 
-  const sprintPool = exercises
+  const sprintCandidates = exercises
     .filter((e) => e.sprint_type !== null)
     .filter((e) => allowMaxVelocity || e.sprint_type !== 'max_velocity')
-    .sort(byIntensityThenSlug)
+  const sprintPool = order ? order(sprintCandidates) : [...sprintCandidates].sort(byIntensityThenSlug)
   // Nur Kategorie cod: ein früherer Zweig wollte Lower-Plyos nachladen, war
   // aber tot (verglich mit nicht existentem measurement_type 'time') — und
   // wäre falsch dosiert worden, weil der COD-Block alles als 20-m-Drill
   // verschreibt. Die cod-Kategorie deckt alle Level ab.
-  const codPool = exercises
-    .filter((e) => e.category_slug === 'cod')
-    .sort(byIntensityThenSlug)
+  const codCandidates = exercises.filter((e) => e.category_slug === 'cod')
+  const codPool = order ? order(codCandidates) : [...codCandidates].sort(byIntensityThenSlug)
   const mobilityPool = exercises.filter((e) => e.category_slug === 'mobility').sort(byIntensityThenSlug)
   const cooldownMobility = mobilityPool.filter((e) => legacyBlockAllows(e, 'cooldown'))
   const jog = exercises.find((e) => e.slug === EASY_JOG_SLUG) ?? null
@@ -121,14 +133,19 @@ export function buildSpeedSession(input: {
   // Hauptteil (Template 09.10.): GENAU EINE Antritts-Übung, 6–8 Starts à ~20m,
   // volle Pausen — Qualität schlägt Volumen (~150m Gesamtstrecke). Die Übung
   // passt zum Sportler: Kampfsport → Berg-/Treppensprint, sonst flacher Antritt.
+  // mainSprintType (v3) verengt den Pool des Hauptsprints; leer → voller Pool.
+  const typedPool = mainSprintType ? sprintPool.filter((e) => e.sprint_type === mainSprintType) : []
+  const mainPool = typedPool.length > 0 ? typedPool : sprintPool
   const combatPick = sportGroup === 'combat_sports'
-    ? COMBAT_SPRINT_PREFERENCE.map((slug) => sprintPool.find((e) => e.slug === slug)).find(Boolean)
+    ? COMBAT_SPRINT_PREFERENCE.map((slug) => mainPool.find((e) => e.slug === slug)).find(Boolean)
     : undefined
-  const mainSprint = combatPick ?? sprintPool[0]
+  const mainSprint = combatPick ?? mainPool[0]
+  const mainDistance = typedPool.length > 0 && mainSprintType && mainSprint?.sprint_type === mainSprintType
+    ? SPRINT_DISTANCE_M[mainSprintType] : 20
   const sprintExercises = mainSprint ? [{
     ...baseExercise(mainSprint, 0),
     target_sets: maintenance ? 3 : 7,
-    target_distance_meters: 20,
+    target_distance_meters: mainDistance,
     target_rest_seconds: 150,
   }] : []
 

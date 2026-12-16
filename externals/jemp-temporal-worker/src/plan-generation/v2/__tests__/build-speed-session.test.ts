@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { buildSpeedSession } from '../build-speed-session'
+import { buildSpeedSession, SPRINT_DISTANCE_M } from '../build-speed-session'
 import { ex, day } from './fixtures'
 
 const basePool = [
@@ -176,5 +176,44 @@ describe('warmup-getaggte COD-Drills im Speed-Warmup (QA 15.10.: Carioca)', () =
     const r = buildSpeedSession({ day: day(), exercises: [...basePool, untagged], levels: { sprints: 2, cod: 0 }, allowMaxVelocity: true, orderIndex: 0 })!
     const warmup = r.session.blocks.find((b: any) => b.block_type === 'warmup')!.exercises.map((e: any) => e.exercise_slug)
     expect(warmup).not.toContain('lateral_shuffle')
+  })
+})
+
+describe('buildSpeedSession — Hooks (Generator v3)', () => {
+  const run = (extra: Record<string, unknown> = {}, pool = basePool) =>
+    buildSpeedSession({ day: day(), exercises: pool, levels: { sprints: 2, cod: 2 }, allowMaxVelocity: true, orderIndex: 0, ...extra })!
+  const sprintEx = (r: ReturnType<typeof run>) => r.session.blocks.find((b: any) => b.block_type === 'sprint')!.exercises[0] as any
+  const codSlugs = (r: ReturnType<typeof run>) => r.session.blocks.find((b: any) => b.block_type === 'cod')!.exercises.map((e: any) => e.exercise_slug)
+
+  it('ohne Hooks: Hauptsprint = erster nach Intensität/Slug, 20 m', () => {
+    const r = run()
+    expect(sprintEx(r).exercise_slug).toBe('flying_20_sprint')
+    expect(sprintEx(r).target_distance_meters).toBe(20)
+  })
+  it('order umgekehrt → anderer Hauptsprint und andere COD-Reihenfolge', () => {
+    const reverse = (p: any[]) => [...p].sort((a, b) => b.slug.localeCompare(a.slug))
+    const base = run()
+    const r = run({ order: reverse })
+    expect(sprintEx(r).exercise_slug).toBe('sprint_10m')
+    expect(codSlugs(r)).toEqual(['t_drill', 'agility_505'])
+    expect(codSlugs(base)).toEqual(['agility_505', 't_drill'])
+  })
+  it("mainSprintType 'max_velocity' mit Gate → Übung dieses Typs, 30 m", () => {
+    const r = run({ mainSprintType: 'max_velocity' })
+    expect(sprintEx(r).exercise_slug).toBe('flying_20_sprint')
+    expect(sprintEx(r).target_distance_meters).toBe(30)
+  })
+  it("mainSprintType 'acceleration' wählt die Beschleunigungsübung, 20 m", () => {
+    const r = run({ mainSprintType: 'acceleration' })
+    expect(sprintEx(r).exercise_slug).toBe('sprint_10m')
+    expect(sprintEx(r).target_distance_meters).toBe(20)
+  })
+  it('Typ ohne Kandidat → Fallback auf den Gesamtpool, 20 m', () => {
+    const r = run({ mainSprintType: 'resisted' })
+    expect(sprintEx(r).exercise_slug).toBe('flying_20_sprint')
+    expect(sprintEx(r).target_distance_meters).toBe(20)
+  })
+  it('SPRINT_DISTANCE_M wird exportiert', () => {
+    expect(SPRINT_DISTANCE_M).toEqual({ acceleration: 20, max_velocity: 30, resisted: 20 })
   })
 })
