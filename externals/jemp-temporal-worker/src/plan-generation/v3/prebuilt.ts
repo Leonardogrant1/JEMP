@@ -137,13 +137,19 @@ export function buildPrebuiltForBlock(input: PrebuiltBlockInput): { sessions: Pl
 const FRAME_BLOCKS = new Set(['warmup', 'cooldown'])
 
 /** Deload (Spec 5.5) für Prebuilt-Sessions: deloadSets auf alle Blöcke außer
- *  Warm-up/Cool-down. Strecke, Sekunden und Pausen bleiben. Ohne Mutation.
+ *  Warm-up/Cool-down, auf Sätze und (falls gesetzt) Runden. Strecke, Sekunden
+ *  und Pausen bleiben. Ohne Mutation.
  *  (Prebuilt-Zeilen tragen kein resolved_dosing — die v2-Builder dosieren selbst.) */
 export function deloadPrebuilt(session: PlannedSessionLike): PlannedSessionLike {
   return {
     ...session,
     blocks: session.blocks.map((b) => FRAME_BLOCKS.has(b.block_type)
       ? { ...b, exercises: b.exercises.map((e) => ({ ...e })) }
-      : { ...b, exercises: b.exercises.map((e) => ({ ...e, target_sets: deloadSets(e.target_sets) })) }),
+      : { ...b, exercises: b.exercises.map((e) => ({
+        ...e,
+        target_sets: deloadSets(e.target_sets),
+        // Konditions-Zeilen tragen ihr Volumen in den Runden (sets = 1).
+        ...(e.target_rounds != null && e.target_rounds > 0 ? { target_rounds: deloadSets(e.target_rounds) } : {}),
+      })) }),
   }
 }

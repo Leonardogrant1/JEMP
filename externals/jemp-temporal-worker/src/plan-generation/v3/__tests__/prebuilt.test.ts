@@ -132,4 +132,22 @@ describe('deloadPrebuilt', () => {
     expect(d.blocks.find((b) => b.block_type === 'sprint')!.exercises[0].target_distance_meters).toBe(20)
     expect(JSON.stringify(session)).toBe(before)
   })
+
+  it('Konditions-Runden 6 → 4, 3 → 2, 1 → 1; Sekunden/Pausen bleiben, Warm-up unverändert', () => {
+    const rounds = (slug: string, r: number) => ({ ...row(slug, 1), target_duration_seconds: 30, target_rest_seconds: 30, target_rounds: r })
+    const cond: PlannedSessionLike = {
+      ...session, session_type: 'conditioning',
+      blocks: [
+        { block_type: 'warmup', order_index: 0, focused_category_slug: 'mobility', exercises: [rounds('jog', 3)] },
+        { block_type: 'conditioning', order_index: 1, focused_category_slug: 'conditioning', exercises: [rounds('a', 6), rounds('b', 3), rounds('c', 1)] },
+      ],
+    }
+    const d = deloadPrebuilt(cond)
+    const main = d.blocks[1].exercises
+    expect(main.map((e) => e.target_rounds)).toEqual([4, 2, 1])
+    expect(main.map((e) => e.target_sets)).toEqual([1, 1, 1])
+    expect(main.every((e) => e.target_duration_seconds === 30 && e.target_rest_seconds === 30)).toBe(true)
+    expect(d.blocks[0].exercises[0].target_rounds).toBe(3)
+    expect(cond.blocks[1].exercises[0].target_rounds).toBe(6)
+  })
 })
