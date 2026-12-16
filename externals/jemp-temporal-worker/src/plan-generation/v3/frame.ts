@@ -3,7 +3,7 @@
 // Auswahl über denselben Punktwert wie die Slots, ohne Lastklasse.
 import { COMPACT_SESSION_THRESHOLD_MINUTES } from '../week-layout-constants'
 import type { FinalWorkout, PlacedDay } from '../week-layout'
-import { isCnsMicroDoseExercise, matchesPrepRegions, needsCnsMicroDose, RUNNING_LANE_DRILL_SLUGS, sessionPrepRegions, SPEED_FRAMING_SLUGS } from '../v2/pool'
+import { isCnsMicroDoseExercise, matchesPrepRegions, needsCnsMicroDose, RUNNING_LANE_DRILL_SLUGS, sessionPrepRegions, SPEED_FRAMING_SLUGS, STRENGTH_BLOCK_TYPES } from '../v2/pool'
 import { codMicroCnsPool } from '../v2/prepare-v2'
 import { exerciseFamily } from '../v2/week-variation'
 import { pickBest, type ScoreContext } from './score'
@@ -65,38 +65,45 @@ export function buildFrame(input: FrameInput): { warmup: Selection[]; cooldown: 
     planeTarget: null,
   }
 
-  // Innerhalb eines Rahmen-Teils keine Übung/Familie doppelt, sofern Alternativen da sind.
-  type Used = { slugs: Set<string>; families: Set<string> }
-  const pick = (blockType: 'warmup' | 'cooldown', index: number, role: ExerciseRole, cands: V3Exercise[], used: Used): Selection | null => {
-    const unused = cands.filter((ex) => !used.slugs.has(ex.slug))
-    const fresh = unused.filter((ex) => !used.families.has(exerciseFamily(ex.slug)))
+  // Keine Übung doppelt in der Session (v2-Prompt-Regel): ein Slug-Set für den
+  // ganzen Tag — Übungen mit warmup_mobility UND cooldown stehen sonst vorn und
+  // hinten. Familien nur je Rahmen-Teil gesperrt, sofern Alternativen da sind.
+  const usedSlugs = new Set<string>()
+  const pick = (blockType: 'warmup' | 'cooldown', index: number, role: ExerciseRole, cands: V3Exercise[], families: Set<string>): Selection | null => {
+    const unused = cands.filter((ex) => !usedSlugs.has(ex.slug))
+    const fresh = unused.filter((ex) => !families.has(exerciseFamily(ex.slug)))
     const options = fresh.length > 0 ? fresh : unused
     const key = `${weekBlock}:${dow}:${blockType}:${index}`
     const best = pickBest(options, ctx, { ...seed, slotKey: key })
     if (best === null) return null
-    used.slugs.add(best.exercise.slug)
-    used.families.add(exerciseFamily(best.exercise.slug))
+    usedSlugs.add(best.exercise.slug)
+    families.add(exerciseFamily(best.exercise.slug))
     const slot: Slot = { role, key, weekBlock, dayOfWeek: dow, blockType, index }
     return { slot, exercise: best.exercise, reason: best.reason, candidateCount: options.length }
   }
 
   // Warm-up
   const warmup: Selection[] = []
-  const usedWarmup: Used = { slugs: new Set(), families: new Set() }
+  const warmupFamilies = new Set<string>()
   const warmupPool = input.pool.filter(offLane)
   const mobility = targeted(byRole(warmupPool, 'warmup_mobility').filter(warmupMobilityOk), prepRegions)
   for (let i = 0; i < (compact ? 2 : 3); i++) {
-    const sel = pick('warmup', warmup.length, 'warmup_mobility', mobility, usedWarmup)
+    const sel = pick('warmup', warmup.length, 'warmup_mobility', mobility, warmupFamilies)
     if (sel) warmup.push(sel)
   }
 
-  const activationRegions = blocks.some((b) => LOWER_STRENGTH_BLOCKS.has(b.block_type))
-    ? LOWER_ACTIVATION_REGIONS
-    : UPPER_ACTIVATION_REGIONS
-  const activationAll = byRole(warmupPool, 'aktivierung')
-  const activationHit = activationAll.filter((ex) => (ex.regions ?? []).some((r) => activationRegions.has(r.region)))
-  const activation = pick('warmup', warmup.length, 'aktivierung', activationHit.length > 0 ? activationHit : activationAll, usedWarmup)
-  if (activation) warmup.push(activation)
+  // Aktivierung nur an Kraft-Tagen (Spec §3 Nr. 7: vor Unter- und Oberkörper-Tagen).
+  // Unterkörper-Kraft geht vor: ein Mischtag (Unter- + Oberkörper) bekommt Hüfte/Gesäß.
+  // Ohne Kraftblock (Plyo-, Conditioning-Tag) keine Aktivierung.
+  if (blocks.some((b) => STRENGTH_BLOCK_TYPES.has(b.block_type))) {
+    const activationRegions = blocks.some((b) => LOWER_STRENGTH_BLOCKS.has(b.block_type))
+      ? LOWER_ACTIVATION_REGIONS
+      : UPPER_ACTIVATION_REGIONS
+    const activationAll = byRole(warmupPool, 'aktivierung')
+    const activationHit = activationAll.filter((ex) => (ex.regions ?? []).some((r) => activationRegions.has(r.region)))
+    const activation = pick('warmup', warmup.length, 'aktivierung', activationHit.length > 0 ? activationHit : activationAll, warmupFamilies)
+    if (activation) warmup.push(activation)
+  }
 
   if (needsCnsMicroDose(blocks) && !day.suppress_micro_dose) {
     // Mini-Dosis = v2-CNS-Mikro-Dosis: dieselbe Bedingung (u. a. Intensität ≤ 4).
@@ -106,28 +113,22 @@ export function buildFrame(input: FrameInput): { warmup: Selection[]; cooldown: 
       all.filter((ex) => ex.category_slug === 'cod').map((ex) => ex.slug),
       input.codNarrow ? 2 : 0, false, 0,
     ))
-    const dose = pick('warmup', warmup.length, 'mini_dosis', all.filter((ex) => narrowed.has(ex.slug)), usedWarmup)
+    const dose = pick('warmup', warmup.length, 'mini_dosis', all.filter((ex) => narrowed.has(ex.slug)), warmupFamilies)
     if (dose) warmup.push(dose)
   }
 
   // Cool-down: höchstens eine dynamische Übung, und die steht vorn (v2 enforceCooldownOrder).
-  const picked: Selection[] = []
-  const usedCooldown: Used = { slugs: new Set(), families: new Set() }
-  let cooldownPool = targeted(byRole(input.pool, 'cooldown'), prepRegions)
+  // Position 0 wählt aus allen, danach nur nicht-dynamische — so stimmt der
+  // gewürfelte Slot-Schlüssel mit der Position überein, ohne Umsortieren.
+  const cooldown: Selection[] = []
+  const cooldownFamilies = new Set<string>()
+  const cooldownPool = targeted(byRole(input.pool, 'cooldown'), prepRegions)
+  const staticPool = cooldownPool.filter((ex) => ex.mobility_type !== 'dynamic')
   for (let i = 0; i < (compact ? 2 : 3); i++) {
-    const sel = pick('cooldown', i, 'cooldown', cooldownPool, usedCooldown)
+    const sel = pick('cooldown', i, 'cooldown', i === 0 ? cooldownPool : staticPool, cooldownFamilies)
     if (!sel) break
-    picked.push(sel)
-    if (sel.exercise!.mobility_type === 'dynamic') cooldownPool = cooldownPool.filter((ex) => ex.mobility_type !== 'dynamic')
+    cooldown.push(sel)
   }
-  const ordered = [
-    ...picked.filter((s) => s.exercise!.mobility_type === 'dynamic'),
-    ...picked.filter((s) => s.exercise!.mobility_type !== 'dynamic'),
-  ]
-  const cooldown = ordered.map((s, index) => ({
-    ...s,
-    slot: { ...s.slot, index, key: `${weekBlock}:${dow}:cooldown:${index}` },
-  }))
 
   return { warmup, cooldown }
 }

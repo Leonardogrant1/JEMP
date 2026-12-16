@@ -141,6 +141,36 @@ describe('buildFrame', () => {
     }
   })
 
+  it('Übung mit warmup_mobility und cooldown steht nie in Warm-up und Cool-down', () => {
+    const both = ex({ slug: 'worlds_greatest_stretch', category_slug: 'mobility', roles: ['warmup_mobility', 'cooldown'], regions: region('hip'), mobility_type: 'static' })
+    const pool = [
+      both, mob('hip_circle', 'hip'),
+      cool('pigeon', 'hip'), cool('hamstring_stretch', 'hamstring'),
+      ...lowerPool.filter((e) => !e.roles.includes('warmup_mobility') && !e.roles.includes('cooldown')),
+    ]
+    for (let p = 0; p < 10; p++) {
+      const { warmup, cooldown } = run(1, lowerDay, 'A', { pool, seed: { userId: 'u', planCount: p } })
+      const all = [...slugs(warmup), ...slugs(cooldown)]
+      expect(new Set(all).size).toBe(all.length)
+    }
+  })
+
+  it('Tag ohne Kraftblock (Plyo, Conditioning): keine Aktivierung', () => {
+    for (const blocks of [[block('warmup'), block('plyo', 'lower'), block('cooldown')], [block('warmup'), block('conditioning'), block('cooldown')]]) {
+      const { warmup } = run(3, blocks)
+      expect(warmup.map(roleOf)).not.toContain('aktivierung')
+    }
+  })
+
+  it('Mischtag Unter- + Oberkörper-Kraft: Hüft-Aktivierung (Unterkörper geht vor)', () => {
+    const mixed = [block('warmup'), block('lower_strength'), block('upper_strength'), block('cooldown')]
+    for (let p = 0; p < 6; p++) {
+      const { warmup } = run(5, mixed, 'A', { seed: { userId: 'u', planCount: p } })
+      const activation = warmup.find((w) => roleOf(w) === 'aktivierung')!
+      expect(['hip', 'glute']).toContain(activation.exercise!.regions![0].region)
+    }
+  })
+
   it('Cool-down: höchstens 1 dynamische Übung, und sie steht vorn', () => {
     for (let p = 0; p < 12; p++) {
       const pool = [...lowerPool, cool('hip_flow_2', 'hamstring', 'dynamic'), cool('leg_swing_cool_2', 'calf', 'dynamic')]
