@@ -739,6 +739,20 @@ Von Leonardo freigegeben am 16.12. Das ändert auch v2: Die drei RDLs können in
   - Accessory-Slot → kein Abzug.
 - **Danach:** `check-v3-data.ts` → 0 Fehler, compare-generators → 0 Verstöße. Im Bericht festhalten, wie oft der Abzug über alle Profile greift, mit Beispielen.
 
+### Task 26: Ballistische Übungen im Kraftblock bereinigen (Leonardo 16.12.)
+
+**Migration `20261216121200_ballistic_strength_cleanup.sql`** (idempotent, per Slug; `array_remove` vor dem Anhängen, damit keine doppelten Rollen entstehen):
+- `push_jerk` und `barbell_clean_and_press`: Rolle `kraft` raus, `strength_pattern = null`, `heavy_ok = false`. Die Rolle `plyo` und `power_type = ballistic` bleiben.
+- `kettlebell_swing`, `dumbbell_swing`, `double_dumbbell_swing`, `plate_swing`, `plate_swing_on_plate` und `dumbbell_thruster`: `heavy_ok = false`. Die Rollen bleiben.
+- `power_clean`, `power_snatch` und `push_press` bleiben unverändert.
+
+**Prüfungen** (Ergebnisse in den Bericht):
+- v2-Wirkung per `exerciseMatchesBlock` vorher und nachher als Tabelle. Erwartet: Push Jerk und Clean and Press fallen aus den v2-Kraft-Pools, Swings und Thruster bleiben gleich.
+- Haben Push Jerk und Clean and Press im Power-Block weiter eine Dosierungsregel?
+- Bleibt die Säule `lower`? Die Kategorie `strength` mit Rolle `plyo` zählt als `lower`.
+- `check-v3-data.ts` → 0 Fehler. compare-generators → 0 Verstöße.
+- Wie oft landen Swings und Thruster vorher und nachher im schweren Slot?
+
 ### Task 20: Umstieg (nur mit Freigabe, Schritt für Schritt)
 
 Kein Code. Jeder Schritt braucht Leonardos ausdrückliches Okay.
