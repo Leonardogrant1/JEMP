@@ -11,7 +11,7 @@ function ex(over: Partial<CheckedExercise>): CheckedExercise {
     core_type: null, sprint_type: null, covered_patterns: null, laterality: 'bilateral',
     min_level: 1, max_level: 100, intensity_score: 5, measurement_type: 'reps',
     legacy_block_slugs: null, movement_type: 'sagittal', is_explosive: false, regions: null,
-    roles: [], heavy_ok: false, focus: null, role_max_level: null, load_class: 1, user_level: null,
+    roles: [], heavy_ok: false, focus: null, role_max_level: null, load_class: 1, user_level: null, power_type: null,
     is_live: true,
     ...over,
   }
@@ -44,13 +44,18 @@ describe('checkExerciseData', () => {
   })
 
   it('plyo ohne plyo_direction', () => {
-    const { errors } = check([ex({ slug: 'box_jump', roles: ['plyo'], plyo_slot: 'explosive' })])
+    const { errors } = check([ex({ slug: 'box_jump', roles: ['plyo'], plyo_slot: 'explosive', power_type: 'plyometric' })])
     expect(errors).toEqual([expect.stringContaining('box_jump: plyo ⇒ plyo_direction')])
   })
 
   it('plyo ohne plyo_slot', () => {
-    const { errors } = check([ex({ slug: 'box_jump', roles: ['plyo'], plyo_direction: 'vertical' })])
+    const { errors } = check([ex({ slug: 'box_jump', roles: ['plyo'], plyo_direction: 'vertical', power_type: 'plyometric' })])
     expect(errors).toEqual([expect.stringContaining('box_jump: plyo ⇒ plyo_slot')])
+  })
+
+  it('plyo ohne power_type', () => {
+    const { errors } = check([ex({ slug: 'power_clean', roles: ['plyo'], plyo_slot: 'explosive', plyo_direction: 'vertical' })])
+    expect(errors).toEqual(['power_clean: plyo ⇒ power_type'])
   })
 
   it('heavy_ok ohne kraft', () => {
@@ -95,7 +100,7 @@ describe('checkExerciseData', () => {
     const { errors } = check([
       ex({ slug: 'back_squat', roles: ['kraft'], strength_pattern: 'knee_dominant', heavy_ok: true }),
       ex({ slug: 'nordic', roles: ['accessory'], focus: 'hamstring' }),
-      ex({ slug: 'box_jump', roles: ['plyo'], plyo_slot: 'explosive', plyo_direction: 'vertical' }),
+      ex({ slug: 'box_jump', roles: ['plyo'], plyo_slot: 'explosive', plyo_direction: 'vertical', power_type: 'plyometric' }),
       ex({ slug: 'sprint_10', roles: ['sprint'], measurement_type: 'distance' }),
     ])
     expect(errors).toEqual([])
@@ -103,7 +108,8 @@ describe('checkExerciseData', () => {
 })
 
 describe('thinPriorityKeys', () => {
-  const plyo = (slug: string, dir: string) => ex({ slug, roles: ['plyo'], plyo_slot: 'explosive', plyo_direction: dir })
+  const plyo = (slug: string, dir: string, power: 'plyometric' | 'ballistic' = 'plyometric') =>
+    ex({ slug, roles: ['plyo'], plyo_slot: 'explosive', plyo_direction: dir, power_type: power })
   const prio = (dimension: PriorityRow['dimension'], key: string, weight: number): PriorityRow => ({
     athletic_group: 'general', sport_id: null, dimension, key, weight,
   })
@@ -119,6 +125,12 @@ describe('thinPriorityKeys', () => {
       prio('plyo_direction', 'vertical', 2),
       prio('plyo_direction', 'rotational', 0),
     ])).toEqual([])
+  })
+
+  it('power_type zählt Plyo-Übungen je Power-Typ', () => {
+    const exercises = [plyo('a', 'vertical'), plyo('b', 'lateral'), plyo('c', 'horizontal'), plyo('d', 'vertical', 'ballistic')]
+    expect(thinPriorityKeys(exercises, [prio('power_type', 'plyometric', 2), prio('power_type', 'ballistic', 1)]))
+      .toEqual(['power_type:ballistic'])
   })
 
   it('strength_plane zählt Muster-Familie und Ebene, inaktive nicht', () => {

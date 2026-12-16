@@ -20,6 +20,8 @@ export const SCORE = {
   preferred: 10,
   /** Ebene der Übung = Ebenen-Ziel des Slots (Kontingent strength_plane). */
   planeTarget: 15,
+  /** Plyo-Richtung der Übung = Richtungs-Ziel des Slots (weiches Kontingent plyo_direction, Spec 5.6). */
+  directionTarget: 15,
   /** min_level im oberen Drittel unter dem Nutzer-Level. */
   levelNear: 5,
   /** Schwerer Slot: + intensity_score × Faktor. */
@@ -35,17 +37,29 @@ export type ScoreContext = {
   lastPlanSlug: string | null
   quickRegen: boolean
   planeTarget: string | null
+  /** Weiches Richtungs-Ziel des Plyo-Slots (Kontingent plyo_direction). */
+  directionTarget?: string | null
+  /** Nur Plyo-Slots: tatsächlich benutzter power_type-Schlüssel (null = ohne
+   *  Schlüssel). Bei plyometric zählt die Lastklasse nicht (Spec 5.6). */
+  powerType?: string | null
 }
 
 /** Punktwert einer Kandidatin; parts ergeben die Begründung. */
 export function scoreCandidate(ex: V3Exercise, ctx: ScoreContext): { score: number; parts: string[] } {
   let score = 0
   const parts: string[] = []
-  const key = ex.strength_pattern ?? ex.plyo_direction ?? ex.focus ?? ex.sprint_type ?? null
+  const plyoSlot = ctx.powerType !== undefined
+  // Im Plyo-Slot nennt die Begründung den Power-Typ (Power Clean ist dort ballistic, nicht hinge).
+  const key = plyoSlot
+    ? ex.power_type ?? ex.plyo_direction
+    : ex.strength_pattern ?? ex.plyo_direction ?? ex.focus ?? ex.sprint_type ?? null
   if (key) parts.push(key)
 
-  if (ex.load_class >= 2) score += SCORE.loadClassHigh
-  else score += ctx.topLoadClass >= 2 ? SCORE.loadClass1WithAlternative : SCORE.loadClass1Only
+  // plyometric: der Reiz ist das Körpergewicht, eine Last-Option gewinnt nicht automatisch.
+  if (ctx.powerType !== 'plyometric') {
+    if (ex.load_class >= 2) score += SCORE.loadClassHigh
+    else score += ctx.topLoadClass >= 2 ? SCORE.loadClass1WithAlternative : SCORE.loadClass1Only
+  }
   parts.push(`Klasse ${ex.load_class}`)
 
   if (ctx.usedInA.has(exerciseFamily(ex.slug))) {
@@ -68,6 +82,11 @@ export function scoreCandidate(ex: V3Exercise, ctx: ScoreContext): { score: numb
   if (ctx.planeTarget !== null && ex.movement_type === ctx.planeTarget) {
     score += SCORE.planeTarget
     parts.push(`Ebene ${ctx.planeTarget}`)
+  }
+
+  if (ctx.directionTarget != null && ex.plyo_direction === ctx.directionTarget) {
+    score += SCORE.directionTarget
+    parts.push(`Richtung ${ctx.directionTarget}`)
   }
 
   if (ex.user_level != null && ex.min_level <= ex.user_level && ex.min_level >= (ex.user_level * 2) / 3) {

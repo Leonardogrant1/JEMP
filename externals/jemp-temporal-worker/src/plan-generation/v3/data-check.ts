@@ -48,6 +48,7 @@ export function checkExerciseData(
     if (has('accessory') && !ex.focus) errors.push(`${ex.slug}: accessory ⇒ focus`)
     if (has('plyo') && !ex.plyo_direction) errors.push(`${ex.slug}: plyo ⇒ plyo_direction`)
     if (has('plyo') && !ex.plyo_slot) errors.push(`${ex.slug}: plyo ⇒ plyo_slot`)
+    if (has('plyo') && !ex.power_type) errors.push(`${ex.slug}: plyo ⇒ power_type`)
     if (ex.heavy_ok && !has('kraft')) errors.push(`${ex.slug}: heavy_ok ⇒ kraft`)
 
     for (const role of ex.roles) {
@@ -83,6 +84,7 @@ function servesKey(ex: V3Exercise, dimension: PriorityRow['dimension'], key: str
     // Das Format hängt nicht an der Übung: jede Konditions-Übung trägt jedes Format.
     case 'conditioning_format': return has('kondition')
     case 'sprint_type': return has('sprint') && ex.sprint_type === key
+    case 'power_type': return has('plyo') && ex.power_type === key
   }
 }
 

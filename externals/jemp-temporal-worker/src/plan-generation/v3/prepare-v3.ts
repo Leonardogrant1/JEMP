@@ -29,7 +29,7 @@ import { buildPrebuiltForBlock, conditioningWeightsFromPriorities, prebuiltKeysB
 import { assemblePlan, frameKey, type AssembleContext, type FrameSelections } from './assemble'
 import { blockForRole } from './data-check'
 import { exerciseFamily } from '../v2/week-variation'
-import type { AccessoryFocus, ExerciseRole, PriorityDimension, PriorityRow, Slot, V3Exercise, WeekBlock } from './types'
+import type { AccessoryFocus, ExerciseRole, PowerType, PriorityDimension, PriorityRow, Slot, V3Exercise, WeekBlock } from './types'
 
 export type PlanGenerationInputV3 = PlanGenerationInputV2 & {
   athletic_group: string | null
@@ -143,17 +143,19 @@ export function conditioningFormatsByDay(
 }
 
 /** Kontingente (Spec 5.1) über die Slots von A und B zusammen: je Dimension
- *  allocateQuota + spreadQuota → quotaBySlot. strength_plane getrennt je
- *  Musterfamilie über die normalen Kraft-Slots, Schlüssel = Ebene → planeTargetBySlot. */
+ *  allocateQuota + spreadQuota. Feste Dimension (slot.dimension) → quotaBySlot,
+ *  weiche (slot.softDimension, Plyo-Richtung) → softTargetBySlot; beide werden
+ *  unabhängig voneinander verteilt. strength_plane getrennt je Musterfamilie über
+ *  die normalen Kraft-Slots, Schlüssel = Ebene → planeTargetBySlot. */
 export function quotasForSlots(
   slots: Slot[],
   lookup: (dimension: PriorityDimension, key: string) => number,
-): { quotaBySlot: Map<string, string>; planeTargetBySlot: Map<string, string | null> } {
+): { quotaBySlot: Map<string, string>; planeTargetBySlot: Map<string, string | null>; softTargetBySlot: Map<string, string> } {
   const quotaBySlot = new Map<string, string>()
   const planeTargetBySlot = new Map<string, string | null>()
+  const softTargetBySlot = new Map<string, string>()
   for (const dimension of Object.keys(DIMENSION_KEYS) as PriorityDimension[]) {
     const dimSlots = slots.filter((s) => s.dimension === dimension)
-    if (dimSlots.length === 0) continue
     if (dimension === 'strength_plane') {
       const families = [...new Set(dimSlots.map((s) => toPatternFamily(s.pattern ?? '')))].sort()
       for (const family of families) {
@@ -167,10 +169,14 @@ export function quotasForSlots(
     }
     const weights: Record<string, number> = {}
     for (const key of DIMENSION_KEYS[dimension]) weights[key] = lookup(dimension, key)
-    const assigned = spreadQuota(dimSlots, allocateQuota(weights, dimSlots.length), weights)
-    for (const [slotKey, key] of assigned) quotaBySlot.set(slotKey, key)
+    const spread = (target: Map<string, string>, of: Slot[]) => {
+      if (of.length === 0) return
+      for (const [slotKey, key] of spreadQuota(of, allocateQuota(weights, of.length), weights)) target.set(slotKey, key)
+    }
+    spread(quotaBySlot, dimSlots)
+    spread(softTargetBySlot, slots.filter((s) => s.softDimension === dimension))
   }
-  return { quotaBySlot, planeTargetBySlot }
+  return { quotaBySlot, planeTargetBySlot, softTargetBySlot }
 }
 
 // ── IO + Verdrahtung ──────────────────────────────────────────────────────
@@ -184,7 +190,7 @@ export async function prepareGenerationV3(
 
   // ── 1. Laden (Kopie aus prepare-v2 Abschnitt 1, plus v3-Felder) ──────────
   const [{ data: exerciseRows, error: exerciseError }, { data: exerciseEnvRows }, { data: exerciseEquipRows }, { data: environmentRows }, { data: exerciseContraindicationRows, error: exerciseContraindicationsError }] = await Promise.all([
-    supabase.from('exercises').select('id, slug, name, body_region, dominant_region, strength_pattern, plyo_type, plyo_slot, plyo_direction, isometric_type, family, one_rm_metric_id, load_adds_bodyweight, dosing_override, core_type, sprint_type, covered_patterns, laterality, min_level, max_level, intensity_score, measurement_type, exercise_type, mobility_type, movement_type, is_explosive, is_sport_specific, roles, heavy_ok, focus, role_max_level, categories(id, slug)').eq('is_live', true),
+    supabase.from('exercises').select('id, slug, name, body_region, dominant_region, strength_pattern, plyo_type, plyo_slot, plyo_direction, isometric_type, family, one_rm_metric_id, load_adds_bodyweight, dosing_override, core_type, sprint_type, covered_patterns, laterality, min_level, max_level, intensity_score, measurement_type, exercise_type, mobility_type, movement_type, is_explosive, is_sport_specific, roles, heavy_ok, focus, role_max_level, power_type, categories(id, slug)').eq('is_live', true),
     supabase.from('exercise_environments').select('exercise_id, environment_id'),
     supabase.from('exercise_equipments').select('exercise_id, equipment_id'),
     supabase.from('environments').select('id, slug'),
@@ -349,6 +355,7 @@ export async function prepareGenerationV3(
       heavy_ok: row.heavy_ok ?? false,
       focus: (row.focus ?? null) as AccessoryFocus | null,
       role_max_level: row.role_max_level ?? null,
+      power_type: (row.power_type ?? null) as PowerType | null,
       load_class: loadClassForDay(equipByExercise.get(row.id) ?? [], usableEquipmentIds(filterMaps, envId), equipmentSlugById),
       // Level wie v2: je Kategorie der Übung; ohne Level-Daten unbekannt.
       user_level: filterMaps.hasLevelData && categoryId ? (filterMaps.levelByCategoryId.get(categoryId) ?? null) : null,
@@ -409,12 +416,12 @@ export async function prepareGenerationV3(
   const lookup = (dimension: PriorityDimension, key: string): number =>
     dimension === 'sprint_type' && key === 'max_velocity' && !allowMaxVelocity ? 0 : priority(dimension, key)
   const slots = buildSlots(layout)
-  const { quotaBySlot, planeTargetBySlot } = quotasForSlots(slots, lookup)
+  const { quotaBySlot, planeTargetBySlot, softTargetBySlot } = quotasForSlots(slots, lookup)
   const fallbackOrder = (d: PriorityDimension) => fallbackOrderOf(weightsFor(lookup, d))
 
   // ── 6. Auswahl ───────────────────────────────────────────────────────────
   const { selections, notes: selectNotes } = selectPlan({
-    slots, quotaBySlot, fallbackOrder, poolForDay, planeTargetBySlot,
+    slots, quotaBySlot, fallbackOrder, poolForDay, planeTargetBySlot, softTargetBySlot,
     userId: input.user_id, planCount, previous,
   })
   notes.push(...selectNotes)

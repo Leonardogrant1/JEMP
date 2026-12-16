@@ -220,31 +220,95 @@ describe('selectPlan', () => {
   })
 
   it('Schlüssel ohne Kandidat fällt auf den nächsten Schlüssel', () => {
-    const plyo = (slug: string, direction: string) =>
-      ex({ slug, category_slug: 'jumps', roles: ['plyo'], plyo_slot: 'explosive', plyo_direction: direction })
     const pool = [
-      plyo('box_jump', 'vertical'),
-      plyo('broad_jump', 'horizontal'),
+      ex({ slug: 'pallof_press', roles: ['core'], movement_type: 'transverse' }),
+      ex({ slug: 'dead_bug', roles: ['core'], movement_type: 'sagittal' }),
       ex({ slug: 'nordic_curl', roles: ['accessory'], focus: 'hamstring' }),
     ]
-    const plyoSlot = slot('A', 2, 'plyo', 0, { role: 'plyo', dimension: 'plyo_direction', plyoVariant: 'lower' })
+    const coreSlot = slot('A', 2, 'core', 0, { role: 'core', dimension: 'core_plane' })
     const accSlot = slot('A', 2, 'accessory', 0, { role: 'accessory', dimension: 'accessory_focus' })
     const { selections, notes } = selectPlan(input({
-      slots: [plyoSlot, accSlot],
+      slots: [coreSlot, accSlot],
       poolForDay: () => pool,
-      quotaBySlot: new Map([[plyoSlot.key, 'lateral'], [accSlot.key, 'nacken']]),
-      fallbackOrder: (dim) => (dim === 'plyo_direction' ? ['lateral', 'vertical', 'horizontal'] : ['nacken']),
+      quotaBySlot: new Map([[coreSlot.key, 'frontal'], [accSlot.key, 'nacken']]),
+      fallbackOrder: (dim) => (dim === 'core_plane' ? ['frontal', 'sagittal', 'transverse'] : ['nacken']),
     }))
     const sel = byKey(selections)
-    expect(sel.get(plyoSlot.key)!.exercise!.slug).toBe('box_jump')
-    expect(sel.get(plyoSlot.key)!.slot.quotaKey).toBe('vertical')
-    expect(sel.get(plyoSlot.key)!.reason).toContain('statt lateral')
+    expect(sel.get(coreSlot.key)!.exercise!.slug).toBe('dead_bug')
+    expect(sel.get(coreSlot.key)!.slot.quotaKey).toBe('sagittal')
+    expect(sel.get(coreSlot.key)!.reason).toContain('statt frontal')
     expect(sel.get(accSlot.key)!.exercise!.slug).toBe('nordic_curl')
     expect(sel.get(accSlot.key)!.slot.quotaKey).toBeUndefined()
     expect(notes).toEqual([
-      'Tag 2: plyo_direction lateral ohne Kandidaten → vertical',
+      'Tag 2: core_plane frontal ohne Kandidaten → sagittal',
       'Tag 2: accessory_focus nacken ohne Kandidaten → ohne Schlüssel',
     ])
+  })
+
+  describe('Power-Block (Spec 5.6)', () => {
+    const plyo = (slug: string, power: 'plyometric' | 'ballistic', direction: string, over: Parameters<typeof ex>[0] = {}) =>
+      ex({ slug, category_slug: 'lower_body_plyometrics', roles: ['plyo'], plyo_slot: 'explosive', plyo_direction: direction, power_type: power, ...over })
+    const plyoSlot = (dow: number, index: number) => slot('A', dow, 'plyo', index, {
+      role: 'plyo', dimension: 'power_type', softDimension: 'plyo_direction', plyoVariant: 'lower',
+    })
+    const fallbackOrder = (dim: string) => (dim === 'power_type' ? ['plyometric', 'ballistic'] : [])
+
+    it('ballistic ohne Kandidaten (kein Equipment) → Rückfall auf plyometric mit Note', () => {
+      const pool = [plyo('box_jump', 'plyometric', 'vertical'), plyo('broad_jump', 'plyometric', 'horizontal')]
+      const s = plyoSlot(2, 0)
+      const { selections, notes } = selectPlan(input({
+        slots: [s], poolForDay: () => pool, fallbackOrder, quotaBySlot: new Map([[s.key, 'ballistic']]),
+      }))
+      expect(selections[0].exercise!.power_type).toBe('plyometric')
+      expect(selections[0].slot.quotaKey).toBe('plyometric')
+      expect(selections[0].reason).toContain('statt ballistic')
+      expect(notes).toEqual(['Tag 2: power_type ballistic ohne Kandidaten → plyometric'])
+    })
+
+    it('Richtung ist nur Bonus: Ziel aus softTargetBySlot gewinnt, fehlt sie, bleibt der Slot gefüllt', () => {
+      const pool = [plyo('box_jump', 'plyometric', 'vertical'), plyo('lateral_bound', 'plyometric', 'lateral')]
+      const a = plyoSlot(2, 0)
+      const b = plyoSlot(4, 0)
+      const { selections, notes } = selectPlan(input({
+        slots: [a, b], poolForDay: () => pool, fallbackOrder,
+        quotaBySlot: new Map([[a.key, 'plyometric'], [b.key, 'plyometric']]),
+        softTargetBySlot: new Map([[a.key, 'lateral'], [b.key, 'rotational']]),
+      }))
+      const sel = byKey(selections)
+      expect(sel.get(a.key)!.exercise!.slug).toBe('lateral_bound')
+      expect(sel.get(a.key)!.slot.softKey).toBe('lateral')
+      expect(sel.get(a.key)!.reason).toContain('Richtung lateral')
+      // rotational hat keine Kandidatin: kein Rückfall, keine Note, trotzdem gefüllt.
+      expect(sel.get(b.key)!.exercise!.slug).toBe('box_jump')
+      expect(notes).toEqual([])
+    })
+
+    it('im plyometric-Slot gewinnt keine Klasse-2-Übung nur wegen der Lastklasse', () => {
+      const pool = [
+        plyo('dumbbell_jump_squat', 'plyometric', 'vertical', { load_class: 2 }),
+        plyo('jump_squat', 'plyometric', 'vertical', { load_class: 1 }),
+      ]
+      const s = plyoSlot(2, 0)
+      const winners = new Set([1, 2, 3, 4, 5, 6, 7, 8].map((planCount) => selectPlan(input({
+        slots: [s], poolForDay: () => pool, fallbackOrder, planCount, quotaBySlot: new Map([[s.key, 'plyometric']]),
+      })).selections[0].exercise!.slug))
+      expect(winners).toEqual(new Set(['dumbbell_jump_squat', 'jump_squat']))
+    })
+
+    it('Rückfall auf ballistic: dort zählt die Lastklasse wieder', () => {
+      const pool = [
+        plyo('kettlebell_swing', 'ballistic', 'horizontal', { category_slug: 'strength', load_class: 2 }),
+        plyo('band_swing', 'ballistic', 'horizontal', { category_slug: 'strength', load_class: 1 }),
+      ]
+      const s = plyoSlot(2, 0)
+      for (const planCount of [1, 2, 3, 4, 5]) {
+        const { selections, notes } = selectPlan(input({
+          slots: [s], poolForDay: () => pool, fallbackOrder, planCount, quotaBySlot: new Map([[s.key, 'plyometric']]),
+        }))
+        expect(selections[0].exercise!.slug).toBe('kettlebell_swing')
+        expect(notes).toEqual(['Tag 2: power_type plyometric ohne Kandidaten → ballistic'])
+      }
+    })
   })
 
   it('ohne jeden Kandidaten: exercise null und Note', () => {

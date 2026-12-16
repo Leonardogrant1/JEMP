@@ -131,4 +131,23 @@ describe('quotasForSlots', () => {
     expect(planeTargetBySlot.get('A:3:upper_strength:0')).toBe('sagittal')
     expect(planeTargetBySlot.has('A:5:lower_strength:0')).toBe(false)
   })
+
+  it('Power-Typ fest, Richtung weich: jump_court 2:1 über 4 Plyo-Slots ergibt mehr plyometric als ballistic', () => {
+    const plyoSlot = (weekBlock: 'A' | 'B', dayOfWeek: number, index: number): Slot => slot({
+      key: `${weekBlock}:${dayOfWeek}:plyo:${index}`, weekBlock, dayOfWeek, index,
+      dimension: 'power_type', softDimension: 'plyo_direction', plyoVariant: 'lower',
+    })
+    const slots = [plyoSlot('A', 1, 0), plyoSlot('A', 4, 0), plyoSlot('B', 1, 0), plyoSlot('B', 4, 0)]
+    const weights: Record<string, number> = {
+      'power_type|plyometric': 2, 'power_type|ballistic': 1,
+      'plyo_direction|vertical': 3, 'plyo_direction|horizontal': 2, 'plyo_direction|lateral': 2, 'plyo_direction|rotational': 1,
+    }
+    const { quotaBySlot, softTargetBySlot } = quotasForSlots(slots, (d, k) => weights[`${d}|${k}`] ?? 0)
+    const power = slots.map((s) => quotaBySlot.get(s.key))
+    expect(power.filter((k) => k === 'plyometric')).toHaveLength(3)
+    expect(power.filter((k) => k === 'ballistic')).toHaveLength(1)
+    // Richtungen unabhängig verteilt (je Schlüssel mit Gewicht ≥ 1 einer), nur als weiches Ziel.
+    expect(new Set(slots.map((s) => softTargetBySlot.get(s.key)))).toEqual(new Set(['vertical', 'horizontal', 'lateral', 'rotational']))
+    expect([...quotaBySlot.values()].some((k) => ['vertical', 'horizontal', 'lateral', 'rotational'].includes(k))).toBe(false)
+  })
 })

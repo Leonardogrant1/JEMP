@@ -38,7 +38,10 @@ function specsForDay(
       }
     } else if (bt === 'plyo') {
       const variant = b.variant === 'lower' || b.variant === 'upper' ? b.variant : null
-      many(BLOCK_SLOTS.plyo + (b.emphasis === 'heavy' ? 1 : 0), bt, { role: 'plyo', dimension: 'plyo_direction', plyoVariant: variant })
+      // Power-Typ fest (filtert), Richtung weich (nur Bonus) — Spec 5.6.
+      many(BLOCK_SLOTS.plyo + (b.emphasis === 'heavy' ? 1 : 0), bt, {
+        role: 'plyo', dimension: 'power_type', softDimension: 'plyo_direction', plyoVariant: variant,
+      })
     } else if (bt === 'core') {
       many(BLOCK_SLOTS.core + (minutes >= EXTRA_SLOT_MIN_MINUTES ? 1 : 0), bt, { role: 'core', dimension: 'core_plane' })
     } else if (bt === 'accessory') {

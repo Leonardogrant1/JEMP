@@ -9,7 +9,7 @@ export type PlanChecksContext = {
   /** `${dimension}:${key}` — Schlüssel mit Gewicht ≥ 1, die ein Kontingent bekommen
    *  haben und an mindestens einem ihrer Slots Kandidaten hatten (liefert der Aufrufer). */
   quotaKeysWithCandidates: string[]
-  /** Slug → seine Schlüssel (`plyo_direction:lateral`, `core_plane:frontal` …),
+  /** Slug → seine Schlüssel (`power_type:ballistic`, `core_plane:frontal` …),
    *  damit eine Zeile ihrem Schlüssel zugeordnet werden kann. */
   keysBySlug: Record<string, string[]>
   /** Slot-Schlüssel aus buildSlots (`A:2:plyo:1`); fehlt die Liste, prüft der
@@ -25,11 +25,11 @@ export type PlanChecksContext = {
   allowedRepeats?: Array<{ slug: string; dayOfWeek: number }>
 }
 
-/** Dimension → Blocktypen, in denen ihr Schlüssel zählt. strength_plane (nur
- *  Bonus) und conditioning_format (Format der Session, keine Zeilen-Eigenschaft)
- *  sind an den Zeilen nicht prüfbar. */
+/** Dimension → Blocktypen, in denen ihr Schlüssel zählt. strength_plane und
+ *  plyo_direction (nur Bonus, Spec 5.6) sowie conditioning_format (Format der
+ *  Session, keine Zeilen-Eigenschaft) sind an den Zeilen nicht prüfbar. */
 const KEY_BLOCKS: Record<string, string[]> = {
-  plyo_direction: ['plyo'],
+  power_type: ['plyo'],
   accessory_focus: ['accessory'],
   core_plane: ['core'],
   sprint_type: ['sprint'],

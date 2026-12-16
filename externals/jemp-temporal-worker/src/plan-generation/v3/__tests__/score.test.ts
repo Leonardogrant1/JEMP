@@ -20,7 +20,7 @@ describe('SCORE', () => {
     expect(SCORE).toEqual({
       loadClassHigh: 30, loadClass1WithAlternative: -15, loadClass1Only: 30,
       usedInA: -25, lastPlan: -10, lastPlanQuick: -40,
-      preferred: 10, planeTarget: 15, levelNear: 5, heavyIntensityFactor: 3,
+      preferred: 10, planeTarget: 15, directionTarget: 15, levelNear: 5, heavyIntensityFactor: 3,
     })
   })
 })
@@ -69,6 +69,49 @@ describe('scoreCandidate', () => {
     expect(scoreCandidate({ ...dbRow, min_level: 40, user_level: 60 }, ctx()).score).toBe(35)
     expect(scoreCandidate({ ...dbRow, min_level: 30, user_level: 60 }, ctx()).score).toBe(30)
     expect(scoreCandidate({ ...dbRow, min_level: 45, user_level: null }, ctx()).score).toBe(30)
+  })
+
+  describe('Power-Block (Spec 5.6)', () => {
+    const plyo = (slug: string, over: Partial<V3Exercise> = {}) => baseEx({
+      slug, category_slug: 'lower_body_plyometrics', roles: ['plyo'], plyo_slot: 'explosive',
+      plyo_direction: 'vertical', power_type: 'plyometric', ...over,
+    })
+
+    it('Richtung gibt nur Bonus: passende Richtung schlägt eine sonst gleiche ohne', () => {
+      const boxJump = plyo('box_jump', { plyo_direction: 'vertical' })
+      const broadJump = plyo('broad_jump', { plyo_direction: 'horizontal' })
+      const c = ctx({ powerType: 'plyometric', directionTarget: 'horizontal' })
+      expect(scoreCandidate(broadJump, c).score - scoreCandidate(boxJump, c).score).toBe(SCORE.directionTarget)
+      expect(scoreCandidate(broadJump, c).parts).toContain('Richtung horizontal')
+      expect(scoreCandidate(boxJump, c).parts).not.toContain('Richtung horizontal')
+      for (const planCount of [1, 2, 3, 4, 5]) {
+        expect(pickBest([boxJump, broadJump], c, { userId: 'u', planCount, slotKey: 'A:1:plyo:0' })!.exercise.slug).toBe('broad_jump')
+      }
+    })
+
+    it('im plyometric-Slot gewinnt keine Klasse-2-Übung nur wegen der Lastklasse', () => {
+      const weighted = plyo('dumbbell_jump_squat', { load_class: 2 })
+      const bodyweight = plyo('jump_squat', { load_class: 1 })
+      const c = ctx({ topLoadClass: 2, powerType: 'plyometric' })
+      expect(scoreCandidate(weighted, c).score).toBe(scoreCandidate(bodyweight, c).score)
+      expect(scoreCandidate(weighted, c).parts).toContain('Klasse 2')
+      // Gewinner nur über den Seed: über mehrere Pläne gewinnt auch die Klasse-1-Übung.
+      const winners = new Set([1, 2, 3, 4, 5, 6, 7, 8].map((planCount) =>
+        pickBest([weighted, bodyweight], c, { userId: 'u', planCount, slotKey: 'A:1:plyo:0' })!.exercise.slug))
+      expect(winners).toEqual(new Set(['dumbbell_jump_squat', 'jump_squat']))
+      // Im ballistic-Slot wirkt die Lastklasse wie überall.
+      const b = ctx({ topLoadClass: 2, powerType: 'ballistic' })
+      expect(scoreCandidate(weighted, b).score - scoreCandidate(bodyweight, b).score).toBe(45)
+    })
+
+    it('Begründung nennt den Power-Typ', () => {
+      const powerClean = plyo('power_clean', {
+        category_slug: 'strength', roles: ['kraft', 'plyo'], strength_pattern: 'hinge', power_type: 'ballistic', load_class: 3,
+      })
+      const best = pickBest([powerClean], ctx({ topLoadClass: 3, powerType: 'ballistic', directionTarget: 'vertical' }),
+        { userId: 'u', planCount: 1, slotKey: 'A:1:plyo:0' })!
+      expect(best.reason).toBe('ballistic · Klasse 3 · Richtung vertical')
+    })
   })
 
   it('schwerer Slot: + intensity_score × 3', () => {

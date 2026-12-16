@@ -14,11 +14,15 @@ export function withinRoleLevel(ex: V3Exercise, role: ExerciseRole, level: numbe
   return level <= max
 }
 
+/** Unterkörper-Säule: Plyo-Kategorien wie v2, dazu Kategorie strength — Cleans,
+ *  Snatches, Jerks und Swings mit Rolle plyo zählen als Unterkörper-Power (Spec 5.6). */
+const isLowerPlyo = (ex: V3Exercise) => PLYO_CATEGORIES.has(ex.category_slug) || ex.category_slug === 'strength'
+
 /** Plyo-Kategorie passend zur Säule (wie exerciseMatchesBlock, Block plyo). */
 function plyoCategoryFits(ex: V3Exercise, variant: SlotSpec['plyoVariant']): boolean {
   if (variant === 'upper') return ex.category_slug === 'upper_body_plyometrics'
-  if (variant === 'lower') return PLYO_CATEGORIES.has(ex.category_slug)
-  return PLYO_CATEGORIES.has(ex.category_slug) || ex.category_slug === 'upper_body_plyometrics'
+  if (variant === 'lower') return isLowerPlyo(ex)
+  return isLowerPlyo(ex) || ex.category_slug === 'upper_body_plyometrics'
 }
 
 /** Übung füllt den Slot: Rolle und Muster/Richtung/Thema passen. Ort, Equipment,
@@ -34,8 +38,9 @@ export function fillsSlot(ex: V3Exercise, spec: SlotSpec): boolean {
       if (spec.emphasis === 'heavy') return ex.heavy_ok && !ex.light_only
       return true
     case 'plyo':
+      // Fest: Power-Typ. Die Richtung (softKey) ist nur ein Bonus im Punktwert.
       if (!plyoCategoryFits(ex, spec.plyoVariant)) return false
-      return key === undefined || ex.plyo_direction === key
+      return key === undefined || ex.power_type === key
     case 'accessory':
       return key === undefined || ex.focus === key
     case 'core':
@@ -48,7 +53,7 @@ export function fillsSlot(ex: V3Exercise, spec: SlotSpec): boolean {
 }
 
 /** Slot für den Übungstausch: Rolle aus dem Blocktyp, Schlüssel aus der
- *  aktuellen Übung (Richtung/Fokus/Ebene/Sprint-Typ). Kraft nimmt das
+ *  aktuellen Übung (Power-Typ/Fokus/Ebene/Sprint-Typ; Plyo-Richtung als weiches Ziel). Kraft nimmt das
  *  zugewiesene Muster (sonst das der Übung); eine überwindende Isometrie
  *  tauscht im leichten Slot, sonst gilt die Gewichtung des Musters.
  *  null: Blocktyp ohne v3-Rolle oder Kraft ohne Muster. */
@@ -69,9 +74,12 @@ export function swapSlotSpec(
     }
     case 'plyo': {
       const plyoVariant = current.category_slug === 'upper_body_plyometrics' ? 'upper' : 'lower'
-      return current.plyo_direction
-        ? { role, dimension: 'plyo_direction', quotaKey: current.plyo_direction, plyoVariant }
-        : { role, plyoVariant }
+      return {
+        role,
+        ...(current.power_type ? { dimension: 'power_type' as const, quotaKey: current.power_type } : {}),
+        ...(current.plyo_direction ? { softDimension: 'plyo_direction' as const, softKey: current.plyo_direction } : {}),
+        plyoVariant,
+      }
     }
     case 'accessory':
       return current.focus ? { role, dimension: 'accessory_focus', quotaKey: current.focus } : { role }

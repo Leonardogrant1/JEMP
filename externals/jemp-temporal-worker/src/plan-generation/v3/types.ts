@@ -34,6 +34,10 @@ export type PriorityDimension =
   | 'core_plane'
   | 'conditioning_format'
   | 'sprint_type'
+  | 'power_type'
+
+/** Qualität im Block plyo (Spec 5.6): reaktiver Bodenkontakt vs. Projektion einer Last/des Körpers. */
+export type PowerType = 'plyometric' | 'ballistic'
 
 export type WeekBlock = 'A' | 'B'
 
@@ -44,6 +48,7 @@ export type V3Exercise = V2Exercise & {
   role_max_level: Partial<Record<ExerciseRole, number>> | null
   load_class: 1 | 2 | 3
   user_level: number | null
+  power_type: PowerType | null
 }
 
 /** Blocktyp des Tages → Rolle der Übungen in diesem Block. */
@@ -63,8 +68,12 @@ export type SlotSpec = {
   role: ExerciseRole
   pattern?: string
   emphasis?: 'heavy' | 'normal' | 'light'
+  /** Festes Kontingent: filtert die Kandidaten (mit Rückfall auf andere Schlüssel). */
   dimension?: PriorityDimension
   quotaKey?: string
+  /** Weiches Ziel: nur Bonus im Punktwert, kein Filter (Plyo: plyo_direction). */
+  softDimension?: PriorityDimension
+  softKey?: string
   plyoVariant?: 'lower' | 'upper' | null
 }
 

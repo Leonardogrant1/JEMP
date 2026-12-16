@@ -21,6 +21,8 @@ export type SelectInput = {
   /** Gefilterter Katalog des Tages (is_live, Ort/Equipment, Verletzung, Sport-Gate). */
   poolForDay: (dow: number) => V3Exercise[]
   planeTargetBySlot: Map<string, string | null>
+  /** slot.key → weiches Ziel der softDimension (Plyo: Richtung), nur Bonus. */
+  softTargetBySlot?: Map<string, string>
   userId: string
   planCount: number
   previous: PreviousPlan | null
@@ -79,9 +81,17 @@ export function selectPlan(input: SelectInput): { selections: Selection[]; notes
   const notes: string[] = []
   const bySlotKey = new Map<string, Selection>()
   const previous = input.previous
+  const softKeyOf = (slot: Slot): string | undefined =>
+    slot.softDimension ? (input.softTargetBySlot?.get(slot.key) ?? slot.softKey) : undefined
+  /** Slot mit aufgelöstem weichem Ziel (für Punktwert und Selection). */
+  const withSoft = (slot: Slot): Slot => {
+    const softKey = softKeyOf(slot)
+    return softKey === undefined ? slot : { ...slot, softKey }
+  }
   const ctxBase = (slot: Slot): Omit<ScoreContext, 'topLoadClass' | 'heavy' | 'usedInA' | 'lastPlanSlug'> => ({
     quickRegen: previous?.quick ?? false,
     planeTarget: input.planeTargetBySlot.get(slot.key) ?? null,
+    directionTarget: slot.softDimension === 'plyo_direction' ? (softKeyOf(slot) ?? null) : null,
   })
 
   // 1. Schwere Slots: einmal je Muster für den ganzen Plan, gleich in A und B.
@@ -175,7 +185,7 @@ export function selectPlan(input: SelectInput): { selections: Selection[]; notes
           ? `Tag ${slot.dayOfWeek}: ${slot.pattern} ohne Kandidaten → gestrichen`
           : `Tag ${slot.dayOfWeek}: ${slot.key} ohne Kandidaten`)
         const ownKey = input.quotaBySlot.get(slot.key) ?? slot.quotaKey
-        bySlotKey.set(slot.key, { slot: ownKey === undefined ? slot : { ...slot, quotaKey: ownKey }, exercise: null, reason: '', candidateCount: 0 })
+        bySlotKey.set(slot.key, { slot: withSoft(ownKey === undefined ? slot : { ...slot, quotaKey: ownKey }), exercise: null, reason: '', candidateCount: 0 })
         continue
       }
       const ownKey = input.quotaBySlot.get(slot.key) ?? slot.quotaKey
@@ -190,6 +200,8 @@ export function selectPlan(input: SelectInput): { selections: Selection[]; notes
         withoutLast.length > 0 ? withoutLast : choice.cands,
         {
           ...ctxBase(slot),
+          // Lastklassen-Neutralität hängt am tatsächlich benutzten Schlüssel (auch nach Rückfall).
+          ...(slot.dimension === 'power_type' ? { powerType: choice.key ?? null } : {}),
           topLoadClass: topLoadClass(choice.base),
           heavy: false,
           usedInA: weekBlock === 'B' ? familiesA : new Set(),
@@ -201,7 +213,7 @@ export function selectPlan(input: SelectInput): { selections: Selection[]; notes
       usedFamilies.add(exerciseFamily(best.exercise.slug))
       today.add(best.exercise.slug)
       const reason = fellBack ? `${best.reason} · statt ${ownKey}` : best.reason
-      bySlotKey.set(slot.key, { slot: choice.spec, exercise: best.exercise, reason, candidateCount: choice.cands.length })
+      bySlotKey.set(slot.key, { slot: withSoft(choice.spec), exercise: best.exercise, reason, candidateCount: choice.cands.length })
     }
     if (weekBlock === 'A') {
       for (const sel of bySlotKey.values()) {

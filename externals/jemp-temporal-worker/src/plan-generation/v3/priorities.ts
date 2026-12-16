@@ -11,6 +11,7 @@ export const DIMENSION_KEYS: Record<PriorityDimension, string[]> = {
   core_plane: ['sagittal', 'frontal', 'transverse'],
   conditioning_format: ['extensive', 'intensive', 'rounds'],
   sprint_type: ['acceleration', 'max_velocity', 'resisted'],
+  power_type: ['plyometric', 'ballistic'],
 }
 
 const DEFAULT_WEIGHT = 1

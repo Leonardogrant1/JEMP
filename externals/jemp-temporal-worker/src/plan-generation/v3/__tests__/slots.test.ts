@@ -56,7 +56,8 @@ describe('buildSlots', () => {
       .filter((x) => x.weekBlock === 'A')
     expect(s.map((x) => x.plyoVariant)).toEqual(['upper', 'upper', 'lower', 'lower', 'lower', null, null])
     expect(s).toHaveLength(7)
-    expect(s.every((x) => x.dimension === 'plyo_direction' && x.role === 'plyo')).toBe(true)
+    // Power-Typ fest (filtert), Richtung weich (nur Bonus).
+    expect(s.every((x) => x.dimension === 'power_type' && x.softDimension === 'plyo_direction' && x.role === 'plyo')).toBe(true)
   })
 
   it('Core/Accessory +1 ab 75 Minuten, Optional ohne Dimension', () => {

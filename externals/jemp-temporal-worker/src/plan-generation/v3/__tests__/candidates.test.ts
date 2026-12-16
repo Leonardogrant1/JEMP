@@ -5,6 +5,11 @@ import { ex } from './helpers'
 const backSquat = ex({ slug: 'back_squat', roles: ['kraft'], strength_pattern: 'knee_dominant', load_class: 3, intensity_score: 9 })
 const boxJump = ex({
   slug: 'box_jump', category_slug: 'jumps', roles: ['plyo'], plyo_slot: 'explosive', plyo_direction: 'vertical',
+  power_type: 'plyometric',
+})
+const powerClean = ex({
+  slug: 'power_clean', category_slug: 'strength', roles: ['kraft', 'plyo'], strength_pattern: 'hinge', heavy_ok: true,
+  plyo_slot: 'explosive', plyo_direction: 'vertical', power_type: 'ballistic', load_class: 3,
 })
 
 describe('fillsSlot', () => {
@@ -43,9 +48,23 @@ describe('fillsSlot', () => {
     })).toBe(true)
   })
 
-  it('Plyo mit falscher Richtung → false', () => {
-    expect(fillsSlot(boxJump, { role: 'plyo', dimension: 'plyo_direction', quotaKey: 'lateral', plyoVariant: 'lower' })).toBe(false)
-    expect(fillsSlot(boxJump, { role: 'plyo', dimension: 'plyo_direction', quotaKey: 'vertical', plyoVariant: 'lower' })).toBe(true)
+  it('Plyo-Slot filtert nach power_type, die Richtung filtert nicht', () => {
+    const spec = (quotaKey: string, softKey: string) =>
+      ({ role: 'plyo' as const, dimension: 'power_type' as const, quotaKey, softDimension: 'plyo_direction' as const, softKey, plyoVariant: 'lower' as const })
+    expect(fillsSlot(boxJump, spec('ballistic', 'vertical'))).toBe(false)
+    expect(fillsSlot(boxJump, spec('plyometric', 'vertical'))).toBe(true)
+    // Falsche Richtung: nur kein Bonus, weiterhin Kandidatin.
+    expect(fillsSlot(boxJump, spec('plyometric', 'lateral'))).toBe(true)
+    expect(fillsSlot(powerClean, spec('ballistic', 'horizontal'))).toBe(true)
+    expect(fillsSlot(powerClean, spec('plyometric', 'vertical'))).toBe(false)
+  })
+
+  it('Power Clean (Kategorie strength) füllt einen Unterkörper-Plyo-Slot, keinen Oberkörper-Plyo-Slot', () => {
+    expect(fillsSlot(powerClean, { role: 'plyo', dimension: 'power_type', quotaKey: 'ballistic', plyoVariant: 'lower' })).toBe(true)
+    expect(fillsSlot(powerClean, { role: 'plyo', dimension: 'power_type', quotaKey: 'ballistic', plyoVariant: 'upper' })).toBe(false)
+    expect(fillsSlot(powerClean, { role: 'plyo', plyoVariant: null })).toBe(true)
+    // Ohne Rolle plyo bleibt eine Kraft-Übung draußen.
+    expect(fillsSlot({ ...powerClean, roles: ['kraft'] }, { role: 'plyo', plyoVariant: 'lower' })).toBe(false)
   })
 
   it('Plyo: Kategorie passend zur Variante', () => {
@@ -109,9 +128,13 @@ describe('swapSlotSpec', () => {
       .toEqual({ role: 'kraft', pattern: 'knee_dominant', emphasis: 'normal' })
   })
 
-  it('Plyo: Richtung und Variante aus der aktuellen Übung', () => {
-    expect(swapSlotSpec('plyo', boxJump, null, null))
-      .toEqual({ role: 'plyo', dimension: 'plyo_direction', quotaKey: 'vertical', plyoVariant: 'lower' })
+  it('Plyo: Power-Typ fest, Richtung weich, Variante aus der aktuellen Übung', () => {
+    expect(swapSlotSpec('plyo', boxJump, null, null)).toEqual({
+      role: 'plyo', dimension: 'power_type', quotaKey: 'plyometric',
+      softDimension: 'plyo_direction', softKey: 'vertical', plyoVariant: 'lower',
+    })
+    // Kategorie strength zählt als Säule unten.
+    expect(swapSlotSpec('plyo', powerClean, null, null)).toMatchObject({ quotaKey: 'ballistic', plyoVariant: 'lower' })
   })
 
   it('Accessory: Fokus, Core: Ebene', () => {

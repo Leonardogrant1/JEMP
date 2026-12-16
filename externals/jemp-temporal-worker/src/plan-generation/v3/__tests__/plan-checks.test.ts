@@ -50,10 +50,10 @@ function cleanPlan(): Session[] {
 }
 
 const ctx: PlanChecksContext = {
-  quotaKeysWithCandidates: ['plyo_direction:vertical', 'plyo_direction:lateral', 'accessory_focus:hamstring', 'core_plane:transverse'],
+  quotaKeysWithCandidates: ['power_type:plyometric', 'power_type:ballistic', 'accessory_focus:hamstring', 'core_plane:transverse'],
   keysBySlug: {
-    box_jump: ['plyo_direction:vertical'], broad_jump: ['plyo_direction:horizontal'],
-    lateral_bound: ['plyo_direction:lateral'], skater_hop: ['plyo_direction:lateral'],
+    box_jump: ['power_type:plyometric'], broad_jump: ['power_type:plyometric'],
+    lateral_bound: ['power_type:ballistic'], skater_hop: ['power_type:plyometric'],
     nordic_curl: ['accessory_focus:hamstring'], copenhagen_plank: ['accessory_focus:leiste'],
     pallof_press: ['core_plane:transverse'], side_plank: ['core_plane:frontal'],
   },
@@ -90,8 +90,19 @@ describe('checkPlanProperties', () => {
   })
 
   it('Schlüssel mit Gewicht ≥ 1 und Kandidaten kommt nicht vor', () => {
-    const v = checkPlanProperties(cleanPlan(), { ...ctx, quotaKeysWithCandidates: [...ctx.quotaKeysWithCandidates, 'plyo_direction:rotational'] })
-    expect(v).toEqual([expect.stringContaining('plyo_direction:rotational')])
+    const v = checkPlanProperties(cleanPlan(), { ...ctx, quotaKeysWithCandidates: [...ctx.quotaKeysWithCandidates, 'accessory_focus:nacken'] })
+    expect(v).toEqual([expect.stringContaining('accessory_focus:nacken')])
+  })
+
+  it('power_type zählt im Block plyo; plyo_direction ist nur weich und an den Zeilen nicht prüfbar', () => {
+    const noBallistic = cleanPlan().map((s) => ({
+      ...s,
+      blocks: s.blocks.map((b) => (b.block_type === 'plyo' ? { ...b, exercises: b.exercises.filter((e) => e.exercise_slug !== 'lateral_bound') } : b)),
+    }))
+    expect(checkPlanProperties(noBallistic, { ...ctx, requiredSlotKeys: undefined }))
+      .toEqual(['Schlüssel power_type:ballistic kommt im Plan nicht vor'])
+    expect(checkPlanProperties(cleanPlan(), { ...ctx, quotaKeysWithCandidates: ['plyo_direction:vertical'] }))
+      .toEqual(['Schlüssel plyo_direction:vertical: Dimension nicht an den Zeilen prüfbar'])
   })
 
   it('Schlüssel zählt nur im passenden Block', () => {
