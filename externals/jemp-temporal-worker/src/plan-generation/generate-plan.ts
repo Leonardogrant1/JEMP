@@ -70,8 +70,9 @@ export type PrepareResult = {
   exerciseSlugToBodyRegion: Record<string, string>
   allExerciseSlugs: string[]
   environmentIds: string[]
-  /** v2 (phase 2b): which path produced this result — legacy fills neither field. */
-  pathVersion?: 'legacy' | 'v2'
+  /** v2 (phase 2b): which path produced this result — legacy fills neither field.
+   *  v3: alle Sessions aller 4 Wochen in prebuiltSessions, sessionBuildInputs leer. */
+  pathVersion?: 'legacy' | 'v2' | 'v3'
   prebuiltSessions?: PlannedSession[]
   /** Sichtbarkeit (Task 7, Spec §5): v2-only — legacy hat keine Verletzungs-
    *  Constraints und lässt beide Felder undefined (savePlan defaultet dann

@@ -3,6 +3,7 @@ import { getSupabaseClient } from 'src/utils/supabase'
 import { getOpenAIClient } from 'src/utils/openai'
 import { prepareGeneration, PrepareResult } from 'src/plan-generation/generate-plan'
 import { prepareGenerationV2, shouldUseV2, parseDayDurations } from 'src/plan-generation/v2/prepare-v2'
+import { prepareGenerationV3 } from 'src/plan-generation/v3/prepare-v3'
 import { activeInjuryConstraints, type InjuryConstraintRow } from 'src/plan-generation/v2/injury-constraints'
 import { freezeLegacyCategories, freezeLegacySportCategories } from 'src/plan-generation/legacy-categories'
 import { intensityToPoints, pointsToLoadProfile } from 'src/plan-generation/helpers'
@@ -149,21 +150,33 @@ export async function preparePlanGeneration(input: { userId: string }): Promise<
     for (const row of (pillarRows ?? []) as any[]) {
       if (row.set_by_wizard && row.categories?.slug) pillarLevels[row.categories.slug] = row.level
     }
-    return prepareGenerationV2(
-      {
-        ...legacyInput,
-        user_id: userId,
-        pillar_levels: pillarLevels,
-        sprints_covered_by_club: (userProfile as any).sprints_covered_by_club ?? false,
-        sprint_distance: (userProfile as any).sprint_distance ?? null,
-        day_minutes: parseDayDurations((userProfile as any).preferred_day_durations),
-        injury_constraints: activeInjuryConstraints((injuryConstraintRows ?? []) as unknown as InjuryConstraintRow[]),
-        injury_extraction_status: (userProfile as any).injury_extraction_status ?? 'pending',
-        training_focus: (userProfile as any).training_focus === 'hypertrophy' ? 'hypertrophy' : 'strength',
-      },
-      supabase,
-      openai,
-    )
+    const v2Input = {
+      ...legacyInput,
+      user_id: userId,
+      pillar_levels: pillarLevels,
+      sprints_covered_by_club: (userProfile as any).sprints_covered_by_club ?? false,
+      sprint_distance: (userProfile as any).sprint_distance ?? null,
+      day_minutes: parseDayDurations((userProfile as any).preferred_day_durations),
+      injury_constraints: activeInjuryConstraints((injuryConstraintRows ?? []) as unknown as InjuryConstraintRow[]),
+      injury_extraction_status: (userProfile as any).injury_extraction_status ?? 'pending',
+      training_focus: ((userProfile as any).training_focus === 'hypertrophy' ? 'hypertrophy' : 'strength') as 'hypertrophy' | 'strength',
+    }
+    // Generator v3 (Spec §10): nur mit user_profiles.generator_version = 'v3'.
+    // Ohne Spalte oder Flag läuft alles exakt wie bisher. Sport-Gruppe und -ID
+    // in eigener Abfrage, damit der bestehende Sport-Select unverändert bleibt.
+    if ((userProfile as any).generator_version === 'v3') {
+      const { data: sportV3, error: sportV3Error } = await supabase
+        .from('sports')
+        .select('id, athletic_group')
+        .eq('id', userProfile.sport_id)
+        .maybeSingle()
+      if (sportV3Error) throw new Error(`Failed to load sport for v3: ${sportV3Error.message}`)
+      return prepareGenerationV3(
+        { ...v2Input, athletic_group: (sportV3 as any)?.athletic_group ?? null, sport_id: (sportV3 as any)?.id ?? null },
+        supabase,
+      )
+    }
+    return prepareGenerationV2(v2Input, supabase, openai)
   }
 
   return prepareGeneration(

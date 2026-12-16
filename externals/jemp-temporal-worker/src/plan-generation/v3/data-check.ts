@@ -21,7 +21,7 @@ const FRAME_ROLE_BLOCK: Partial<Record<ExerciseRole, string>> = {
 }
 
 /** Block, in dem die Rolle dosiert wird. Kraft: Körperhälfte über das Muster. */
-function blockForRole(ex: V3Exercise, role: ExerciseRole): string | null {
+export function blockForRole(ex: V3Exercise, role: ExerciseRole): string | null {
   if (role === 'kraft') return strengthHalf(ex) === 'lower' ? 'lower_strength' : 'upper_strength'
   if (FRAME_ROLE_BLOCK[role]) return FRAME_ROLE_BLOCK[role]!
   return Object.keys(ROLE_BLOCK).find((block) => ROLE_BLOCK[block] === role) ?? null
