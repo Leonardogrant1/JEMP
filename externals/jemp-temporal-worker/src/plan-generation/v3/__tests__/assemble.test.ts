@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import type { FinalWorkout, PlacedDay, PlannedWorkoutBlock, WeekLayout } from '../../week-layout'
 import type { PlannedSessionLike } from '../../v2/build-speed-session'
-import type { DosingContext } from '../../v2/apply-dosing'
+import { planSessionDosingUpdates, type DosingContext, type SessionDosingRow } from '../../v2/apply-dosing'
 import { deloadSets } from '../../v2/dosing'
 import { DOSING_RULE_SEED } from '../../v2/dosing-rules-seed'
 import { deloadLoad, type LoadSnapshot } from '../../v2/load'
@@ -320,6 +320,96 @@ describe('assemblePlan', () => {
     // Ohne leeren Block kein dropped_blocks
     const plain = run(layoutOf(), pool)
     expect(training(plain.sessions, 1)[0].dropped_blocks).toBeUndefined()
+  })
+
+  describe('Woche 4 an Spielwochen-Tagen (Review T14)', () => {
+    const corePool = [
+      ...pool,
+      ...many(3, (i) => ex({ slug: `crunch_${i}`, roles: ['core'], category_slug: 'strength' })),
+      ...many(2, (i) => ex({ slug: `plank_${i}`, roles: ['core'], category_slug: 'strength', measurement_type: 'duration', isometric_type: 'yielding' })),
+    ]
+    const maintenanceLayout = () => {
+      const layout = layoutOf({ coreOnDay1: true })
+      layout.placement.days = layout.placement.days.map((d) => ({ ...d, dose: 'maintenance' as const }))
+      return layout
+    }
+
+    it('W4 = W3 bis auf Sätze (deloadSets) und kg (deloadLoad); Stufe wie W3', () => {
+      const ctx = ctxFor(corePool)
+      const { sessions } = run(maintenanceLayout(), corePool, ctx)
+      const w3 = training(sessions, 3).flatMap(rows)
+      const w4 = training(sessions, 4).flatMap(rows)
+      expect(w4.map((e) => e.exercise_slug)).toEqual(w3.map((e) => e.exercise_slug))
+      let kg = 0
+      w3.forEach((e3, j) => {
+        const e4 = w4[j]
+        expect(e4.target_reps_min).toBe(e3.target_reps_min)
+        expect(e4.target_reps_max).toBe(e3.target_reps_max)
+        expect(e4.target_duration_seconds).toBe(e3.target_duration_seconds)
+        expect(e4.target_distance_meters).toBe(e3.target_distance_meters)
+        expect(e4.target_rest_seconds).toBe(e3.target_rest_seconds)
+        expect(e4.target_sets).toBe(deloadSets(e3.target_sets))
+        if (e3.resolved_dosing) {
+          expect(e3.resolved_dosing.mode).toBe('reduced')
+          expect(e4.resolved_dosing.mode).toBe('deload')
+          expect(e4.resolved_dosing.reduced_base).toBe(true)
+          expect(e4.resolved_dosing.stufe).toBe(e3.resolved_dosing.stufe)
+        }
+        if (e3.resolved_load?.type === 'kg') {
+          kg++
+          expect(e4.resolved_load).toEqual(deloadLoad(e3.resolved_load as LoadSnapshot))
+          expect(e4.target_load_value).toBe(deloadLoad(e3.resolved_load as LoadSnapshot).value)
+        }
+      })
+      expect(kg).toBeGreaterThan(3)
+      expect(w3.some((e) => e.block_type === 'plyo')).toBe(true)
+      expect(w3.some((e) => e.exercise_slug.startsWith('plank_') || e.exercise_slug.startsWith('crunch_'))).toBe(true)
+    })
+
+    it('Dosierungs-Route beim Öffnen: W4-Snapshot stabil (kein Update), Wdh. wie W3', () => {
+      const ctx = ctxFor(corePool)
+      const { sessions } = run(maintenanceLayout(), corePool, ctx)
+      const toRows = (w: number): SessionDosingRow[] => training(sessions, w).flatMap(rows)
+        .filter((e) => e.resolved_dosing)
+        .map((e, i) => ({
+          id: `${w}-${i}`, exercise_id: e.exercise_slug, block_type: e.block_type, exercise: ctx.dosing.exercises[e.exercise_slug],
+          target_sets: e.target_sets, target_reps_min: e.target_reps_min, target_reps_max: e.target_reps_max,
+          target_duration_seconds: e.target_duration_seconds, target_distance_meters: e.target_distance_meters,
+          target_rest_seconds: e.target_rest_seconds, resolved_dosing: e.resolved_dosing,
+        }))
+      const args = { goal: ctx.dosing.goal, rules: ctx.dosing.rules, completedByExerciseId: ctx.dosing.completedBySlug }
+      const w4 = toRows(4)
+      expect(w4.length).toBeGreaterThan(5)
+      expect(planSessionDosingUpdates(w4, args)).toEqual([])
+      expect(planSessionDosingUpdates(toRows(3), args)).toEqual([])
+      // Ohne reduced_base nähme die Route die volle Stufe → Updates (Gegenprobe).
+      const stripped = w4.map((r) => ({ ...r, resolved_dosing: { ...r.resolved_dosing!, reduced_base: undefined } }))
+      expect(planSessionDosingUpdates(stripped, args).length).toBeGreaterThan(0)
+    })
+
+    it('AMRAP in W4 aus, in W3 an', () => {
+      const crunchPool = corePool.filter((e) => !e.slug.startsWith('plank_'))
+      const { sessions } = run(maintenanceLayout(), crunchPool)
+      const amrap = (w: number) => training(sessions, w).flatMap(rows).filter((e) => e.is_amrap).length
+      expect(amrap(3)).toBeGreaterThan(0)
+      expect(amrap(4)).toBe(0)
+    })
+  })
+
+  it('Distanz-Zeilen außerhalb des Rahmens: W4-Sätze per deloadSets', () => {
+    const distPool = pool.map((e) => (e.roles.includes('accessory') ? { ...e, measurement_type: 'distance' } : e))
+    const { sessions } = run(layoutOf(), distPool)
+    const acc = (w: number) => training(sessions, w).flatMap(rows).filter((e) => e.block_type === 'accessory')
+    expect(acc(3).length).toBeGreaterThan(0)
+    for (const e of acc(3)) expect(e.target_sets).toBe(2)
+    for (const e of acc(4)) expect(e.target_sets).toBe(deloadSets(2))
+  })
+
+  it('Notes je Wochen-Block nur einmal', () => {
+    const { notes } = run(layoutOf({ coreOnDay1: true }), pool)
+    const core = notes.filter((n) => n.includes('core'))
+    expect(core).toHaveLength(2)
+    expect(new Set(notes).size).toBe(notes.length)
   })
 
   it('mutiert die Eingaben nicht', () => {

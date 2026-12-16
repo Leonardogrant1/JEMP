@@ -57,10 +57,11 @@ export class DosingRuleMissingError extends Error {
   }
 }
 
-/** Einführungsrampe: 0–1 Abschlüsse → 1, 2–3 → 2, ab 4 → 3. reduced senkt um 1. */
-export function stufeFor(completedCount: number, mode: DosingMode): 1 | 2 | 3 {
+/** Einführungsrampe: 0–1 Abschlüsse → 1, 2–3 → 2, ab 4 → 3. reduced senkt um 1.
+ *  reducedBase (v3, Deload einer Spielwochen-Woche): Stufe wie reduced. */
+export function stufeFor(completedCount: number, mode: DosingMode, reducedBase = false): 1 | 2 | 3 {
   const base = Math.min(3, 1 + Math.floor(Math.max(0, completedCount) / 2))
-  return Math.max(1, mode === 'reduced' ? base - 1 : base) as 1 | 2 | 3
+  return Math.max(1, mode === 'reduced' || reducedBase ? base - 1 : base) as 1 | 2 | 3
 }
 
 /** Deload (Generator v3, Woche 4): ab 4 Sätzen ×0,65 aufgerundet, bei 2–3 ein Satz weniger, 1 bleibt. */
@@ -99,9 +100,14 @@ export function resolveDosing(args: {
   rules: DosingRule[]
   /** Nur Kraftblöcke: die Rolle des Slots, den die Übung füllt. */
   role?: StrengthRole | null
+  /** Generator v3, nur mit mode deload: die Woche davor lief reduced
+   *  (Spielwoche/Kompakt). Deload setzt dann auf deren Dosierung auf —
+   *  Stufe −1 und Sätze wie reduced, danach deloadSets. */
+  reducedBase?: boolean
 }): ResolvedDosing {
   const { exercise, blockType, goal, completedCount, mode, rules, role } = args
-  const stufe = stufeFor(completedCount, mode)
+  const reducedBase = mode === 'deload' && args.reducedBase === true
+  const stufe = stufeFor(completedCount, mode, reducedBase)
 
   const slot = dosingSlot(exercise, blockType, role)
   if (!slot) throw new DosingRuleMissingError(exercise.slug, blockType, 'kein Slot (plyo_slot bzw. Rolle fehlt)')
@@ -122,8 +128,9 @@ export function resolveDosing(args: {
   // reduced: Volumen runter, Intensität bleibt — ein Satz weniger, nie unter 2
   // (Ein-Satz-Regeln bleiben, wie sie sind).
   // deload: Stufe bleibt, nur die Sätze sinken (deloadSets), vor dem Deckel.
-  let sets = mode === 'deload' ? deloadSets(rule.sets)
-    : mode === 'reduced' && rule.sets > 2 ? rule.sets - 1 : rule.sets
+  const reducedSets = (n: number) => (n > 2 ? n - 1 : n)
+  let sets = mode === 'deload' ? deloadSets(reducedBase ? reducedSets(rule.sets) : rule.sets)
+    : mode === 'reduced' ? reducedSets(rule.sets) : rule.sets
   let repsMin = rule.reps_min
   let repsMax = rule.reps_max
 

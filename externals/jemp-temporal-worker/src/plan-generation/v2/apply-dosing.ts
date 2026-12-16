@@ -34,6 +34,9 @@ export type DosingSnapshot = {
   stufe: 1 | 2 | 3
   mode: DosingMode
   role: StrengthRole | null
+  /** Nur v3-Deload (mode deload) einer Spielwochen-Woche: Dosierung auf der
+   *  reduced-Basis (resolveDosing reducedBase). Fehlt = false. */
+  reduced_base?: true
 }
 
 type DosedExercise = {
@@ -58,9 +61,10 @@ function strengthRole(blockType: string, patternEmphasis?: string | null): Stren
   return patternEmphasis === 'heavy' || patternEmphasis === 'normal' ? patternEmphasis : 'light'
 }
 
-const snapshotOf = (r: ResolvedDosing, mode: DosingMode, role: StrengthRole | null): DosingSnapshot => ({
+const snapshotOf = (r: ResolvedDosing, mode: DosingMode, role: StrengthRole | null, reducedBase = false): DosingSnapshot => ({
   sets: r.sets, reps_min: r.repsMin, reps_max: r.repsMax, seconds: r.seconds,
   rest_seconds: r.restSeconds, stufe: r.stufe, mode, role,
+  ...(reducedBase && mode === 'deload' ? { reduced_base: true as const } : {}),
 })
 
 /** Überschreibt Sätze, Wdh./Sekunden und Pause aller regel-dosierten Blöcke.
@@ -71,7 +75,10 @@ export function applyDosingRules(
   blocks: Array<{ block_type: string; exercises: DosedExercise[] }>,
   ctx: DosingContext,
   mode: DosingMode,
+  /** Generator v3: Deload auf reduced-Basis (Spielwochen-Tag), nur mit mode deload. */
+  opts: { reducedBase?: boolean } = {},
 ): void {
+  const reducedBase = mode === 'deload' && opts.reducedBase === true
   for (const b of blocks) {
     if (!RULE_DOSED_BLOCK_TYPES.has(b.block_type)) continue
     // Ein Muster hat EINE Hauptübung: wählt das LLM eine zweite Übung desselben
@@ -87,14 +94,14 @@ export function applyDosingRules(
       const role = strengthRole(b.block_type, repeat ? null : e.pattern_emphasis)
       const r = resolveDosing({
         exercise, blockType: b.block_type, goal: ctx.goal, mode, role, rules: ctx.rules,
-        completedCount: ctx.completedBySlug[e.exercise_slug] ?? 0,
+        completedCount: ctx.completedBySlug[e.exercise_slug] ?? 0, reducedBase,
       })
       e.target_sets = r.sets
       e.target_reps_min = r.repsMin ?? 0
       e.target_reps_max = r.repsMax ?? 0
       e.target_duration_seconds = r.seconds ?? 0
       e.target_rest_seconds = r.restSeconds
-      ;(e as any).resolved_dosing = snapshotOf(r, mode, role)
+      ;(e as any).resolved_dosing = snapshotOf(r, mode, role, reducedBase)
     }
   }
 }
@@ -177,13 +184,14 @@ export function planSessionDosingUpdates(
       r = resolveDosing({
         exercise: row.exercise, blockType: row.block_type, goal: args.goal, mode: snap.mode, role: snap.role,
         rules: args.rules, completedCount: args.completedByExerciseId[row.exercise_id] ?? 0,
+        reducedBase: snap.reduced_base === true,
       })
     } catch (err) {
       if (!(err instanceof DosingRuleMissingError)) throw err
       args.onMissingRule?.(err.message)
       continue
     }
-    const next = snapshotOf(r, snap.mode, snap.role)
+    const next = snapshotOf(r, snap.mode, snap.role, snap.reduced_base === true)
     if (untouched(row, next)) continue
     updates.push({
       id: row.id,

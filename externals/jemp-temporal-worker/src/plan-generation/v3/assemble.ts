@@ -61,6 +61,8 @@ const DISTANCE_DEFAULT = { sets: 2, meters: 20, rest: 60 }
 /** save-plan nimmt 90, wenn nichts gesetzt ist — dasselbe hier explizit. */
 const PAUSE_BETWEEN_SETS = 90
 
+const FRAME_BLOCKS = new Set(['warmup', 'cooldown'])
+
 type Row = PlannedSessionLike['blocks'][number]['exercises'][number] & {
   selection_reason: string
   slot_key: string
@@ -139,7 +141,7 @@ function buildTrainingSession(args: {
     if (!day.carries_sprint_block) return
     if (sprints.length === 0) {
       dropped.push({ block_type: 'sprint', reason: 'coverage' })
-      notes.push(`Woche ${weekIndex} Tag ${dow}: Sprint-Block ohne Übung — entfällt`)
+      notes.push(`Block ${weekBlock} Tag ${dow}: Sprint-Block ohne Übung — entfällt`)
       return
     }
     pushBlock('sprint', null, undefined, sprints.map((s, i) => ({ ...sprintRow(s, day), order_index: i })))
@@ -158,7 +160,7 @@ function buildTrainingSession(args: {
     const sels = daySelections.filter((s) => s.slot.blockType === bt).sort((a, b) => a.slot.index - b.slot.index)
     if (sels.length === 0) {
       dropped.push({ block_type: bt, reason: 'coverage' })
-      notes.push(`Woche ${weekIndex} Tag ${dow}: Block ${bt} ohne Übung — entfällt (coverage)`)
+      notes.push(`Block ${weekBlock} Tag ${dow}: Block ${bt} ohne Übung — entfällt (coverage)`)
       continue
     }
     pushBlock(bt, planned.variant ?? null, planned.emphasis, rowsOf(sels))
@@ -168,12 +170,19 @@ function buildTrainingSession(args: {
   zeroWarmupCooldownRest(blocks)
   enforceMeasurementTypes(blocks, ctx.measurementBySlug)
   enforceBodyweightLoads(blocks, ctx.bodyweightOnlySlugs)
-  applyDosingRules(blocks, ctx.dosing, dosingModeForWeek(day, weekIndex))
+  // Woche 4 setzt auf der Dosierung von Woche 3 auf: lief Woche 3 reduced
+  // (Spielwoche/Kompakt), bleibt die Stufe gesenkt und nur die Sätze sinken —
+  // Wdh., Sekunden und Pausen gleich (Spec 5.5). Der Snapshot trägt das als
+  // reduced_base, damit die Dosierungs-Route beim Öffnen dieselbe Stufe nimmt.
+  applyDosingRules(blocks, ctx.dosing, dosingModeForWeek(day, weekIndex), { reducedBase: deload && dosingModeFor(day) === 'reduced' })
   applyLoads(blocks, ctx.loads)
   if (deload) {
     for (const b of blocks) {
-      // Sprint ist im Code dosiert: Deload-Sätze direkt (Spec 5.5).
-      if (b.block_type === 'sprint') for (const e of b.exercises) e.target_sets = deloadSets(e.target_sets)
+      // Nicht regel-dosierte Zeilen (Sprint, Distanz-Übungen) dosiert der Code:
+      // Deload-Sätze direkt aus dem Woche-3-Wert. Rahmen bleibt.
+      if (!FRAME_BLOCKS.has(b.block_type)) {
+        for (const e of b.exercises) if (!(e as { resolved_dosing?: unknown }).resolved_dosing) e.target_sets = deloadSets(e.target_sets)
+      }
       // Last 10 % unter Woche 3: dieselbe Auflösung wie dort, dann deloadLoad.
       for (const e of b.exercises) {
         if (e.resolved_load?.type !== 'kg') continue
@@ -186,6 +195,8 @@ function buildTrainingSession(args: {
   }
   capWarmupHolds(blocks, ctx.mobilityMeta)
   flagAmrapExercises(blocks)
+  // Ruling (Review T14): im Deload kein Satz bis zum Versagen — AMRAP aus.
+  if (deload) for (const b of blocks) for (const e of b.exercises) if (e.is_amrap) e.is_amrap = false
   capLightOnlyIntensity(blocks, ctx.lightOnlySlugs)
 
   let hasFinisher = false
@@ -209,7 +220,7 @@ function buildTrainingSession(args: {
       blocks.splice(insertAt, 0, { ...finisher, exercises })
       blocks.forEach((b, i) => { b.order_index = i })
     } else {
-      notes.push(`Woche ${weekIndex} Tag ${dow}: Finisher-Pool zu klein — Finisher entfällt`)
+      notes.push(`Block ${weekBlock} Tag ${dow}: Finisher-Pool zu klein — Finisher entfällt`)
     }
   }
 
@@ -239,16 +250,18 @@ export function assemblePlan(input: AssembleInput): { sessions: AssembledSession
 
   const trainingWeek = (weekBlock: WeekBlock, weekIndex: WeekIndex): AssembledSession[] => {
     const out: AssembledSession[] = []
+    // Woche 4 wiederholt die B-Auswahl von Woche 3: Notes je Wochen-Block nur einmal.
+    const weekNotes = weekIndex === 4 ? [] : notes
     trainingDays.forEach((day, orderIndex) => {
       const workout = layout.workouts.find((w) => w.day_of_week === day.day_of_week)
       if (!workout) {
-        notes.push(`Woche ${weekIndex} Tag ${day.day_of_week}: kein Blockplan — Session entfällt`)
+        weekNotes.push(`Block ${weekBlock} Tag ${day.day_of_week}: kein Blockplan — Session entfällt`)
         return
       }
       out.push(buildTrainingSession({
         workout, day, weekBlock, weekIndex, selections: input.selections,
         frame: input.frames.get(frameKey(weekBlock, day.day_of_week)) ?? { warmup: [], cooldown: [] },
-        orderIndex, ctx, notes,
+        orderIndex, ctx, notes: weekNotes,
       }))
     })
     return out

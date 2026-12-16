@@ -220,3 +220,17 @@ describe('resolveDosing — deload', () => {
     expect(dose({ exercise: ex, completedCount: 4, mode: 'deload' })).toBe('2x5 r105')
   })
 })
+
+describe('resolveDosing — deload auf reduced-Basis (v3, Spielwochen-Tag)', () => {
+  it('Stufe wie reduced, Sätze = deloadSets(reduced-Sätze), Wdh./Pause wie reduced', () => {
+    const ex = exercise({ plyo_slot: 'explosive' })
+    // Stufe 3 → reduced Stufe 2: 4x4 → reduced 3x4
+    expect(dose({ exercise: ex, completedCount: 4, mode: 'reduced' })).toBe('3x4 r105')
+    expect(dose({ exercise: ex, completedCount: 4, mode: 'deload', reducedBase: true })).toBe('2x4 r105')
+    expect(stufeFor(4, 'deload', true)).toBe(2)
+  })
+  it('ohne mode deload wirkungslos', () => {
+    const over = { blockType: 'lower_strength', role: 'heavy' as const, completedCount: 4 }
+    expect(dose({ ...over, mode: 'normal', reducedBase: true })).toBe(dose({ ...over, mode: 'normal' }))
+  })
+})
