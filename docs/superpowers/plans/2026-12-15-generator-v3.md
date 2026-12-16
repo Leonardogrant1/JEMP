@@ -753,6 +753,23 @@ Von Leonardo freigegeben am 16.12. Das ändert auch v2: Die drei RDLs können in
 - `check-v3-data.ts` → 0 Fehler. compare-generators → 0 Verstöße.
 - Wie oft landen Swings und Thruster vorher und nachher im schweren Slot?
 
+### Task 27: Push Press nur Power, Einarm-Curl-to-Press nach Kür (Leonardo 16.12.)
+
+**Migration `20261216121400_push_press_power.sql`** (idempotent, per Slug, Rollen ohne Doppelte):
+- **`push_press`:**
+  - Rolle `kraft` raus, Rolle `plyo` dazu.
+  - `strength_pattern = null`, `heavy_ok = false`.
+  - `power_type = 'ballistic'`, `plyo_direction = 'vertical'`, `plyo_slot = 'explosive'`.
+  - Tags (`exercise_blocks`) auf `{plyo}`, wie bei `barbell_clean_and_press` in 121300.
+- **`single_arm_dumbbell_curl_to_press`:** wie `dumbbell_curl_to_press` in 121100: `kraft` raus, `kuer` dazu, `strength_pattern = null`.
+- **`overhead_press`:** bleibt unverändert.
+
+**Prüfungen** (Ergebnisse in den Bericht):
+- v2-Wirkung per `exerciseMatchesBlock` vorher und nachher.
+- Dosierungsregel für Push Press im Block plyo vorhanden?
+- Im schweren Slot `push_vertical` bleiben genug `heavy_ok`-Kandidaten?
+- `check-v3-data.ts` → 0 Fehler. compare-generators → 0 Verstöße.
+
 ### Task 20: Umstieg (nur mit Freigabe, Schritt für Schritt)
 
 Kein Code. Jeder Schritt braucht Leonardos ausdrückliches Okay.
