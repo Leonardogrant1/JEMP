@@ -128,14 +128,19 @@ export function selectPlan(input: SelectInput): { selections: Selection[]; notes
       // effectiveSlot trägt den tatsächlich genutzten Schlüssel (nach Fallback).
       const { spec: effectiveSlot, cands: base, fallbackFrom } = resolveKey(slot, input.poolForDay(slot.dayOfWeek), input, notes)
       const cands = withExclusions(base, heavySlugs, usedFamilies)
+      // Schnelles Neu-Generieren (Spec 5.2a): vorige Übung an dieser Stelle raus,
+      // sofern danach noch eine Kandidatin bleibt — der −40-Abzug allein reicht
+      // gegen eine Klasse-1-Alternative nicht.
+      const lastSlug = previous?.slugBySlotKey[slot.key] ?? null
+      const withoutLast = previous?.quick && lastSlug !== null ? cands.filter((ex) => ex.slug !== lastSlug) : cands
       const best = pickBest(
-        cands,
+        withoutLast.length > 0 ? withoutLast : cands,
         {
           ...ctxBase(slot),
           topLoadClass: topLoadClass(base),
           heavy: false,
           usedInA: weekBlock === 'B' ? familiesA : new Set(),
-          lastPlanSlug: previous?.slugBySlotKey[slot.key] ?? null,
+          lastPlanSlug: lastSlug,
         },
         { userId: input.userId, planCount: input.planCount, slotKey: slot.key },
       )

@@ -163,6 +163,20 @@ describe('selectPlan', () => {
     expect(alone[0].exercise!.slug).toBe('hip_thrust')
   })
 
+  it('schneller Neustart mit gemischten Lastklassen: Klasse-2-Übung aus dem vorigen Plan wechselt trotzdem', () => {
+    // Klasse 2 mit −40 = −10 läge noch vor Klasse 1 (−15): ohne Ausschluss bliebe der Slot.
+    const pool = [kraft('dumbbell_row', 'pull'), kraft('band_row', 'pull', { load_class: 1 })]
+    const slots = [slot('A', 4, 'upper_strength', 0, { role: 'kraft', pattern: 'pull', emphasis: 'normal', dimension: 'strength_plane' })]
+    const previous = (quick: boolean): PreviousPlan => ({ quick, slugBySlotKey: { [slots[0].key]: 'dumbbell_row' }, heavySlugByPattern: {} })
+
+    const quick = selectPlan(input({ slots, poolForDay: () => pool, previous: previous(true) })).selections
+    expect(quick[0].exercise!.slug).toBe('band_row')
+    expect(quick[0].candidateCount).toBe(2)
+
+    const regular = selectPlan(input({ slots, poolForDay: () => pool, previous: previous(false) })).selections
+    expect(regular[0].exercise!.slug).toBe('dumbbell_row')
+  })
+
   it('schneller Neustart mit nur einem heavy_ok-Kandidaten: schwerer Slot bleibt', () => {
     const backSquat = kraft('back_squat', 'knee_dominant', { heavy_ok: true, load_class: 3, intensity_score: 9 })
     const frontSquat = kraft('front_squat', 'knee_dominant', { heavy_ok: true, load_class: 3, intensity_score: 5 })
