@@ -4,8 +4,8 @@ import i18n from '@/i18n';
 export const CATEGORY_LABELS: Record<string, string> = {
     strength: 'Kraft',
     jumps: 'Sprünge',
-    lower_body_plyometrics: 'Unterkörper Plyometrie',
-    upper_body_plyometrics: 'Oberkörper Plyometrie',
+    lower_body_plyometrics: 'Unterkörper Power',
+    upper_body_plyometrics: 'Oberkörper Power',
     mobility: 'Mobilität',
 };
 

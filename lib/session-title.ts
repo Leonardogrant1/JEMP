@@ -13,16 +13,18 @@ const LEGACY_TITLES: Record<string, string> = {
     'Oberkörper — Zug': 'Schwerpunkt Oberkörper',
     'Oberkörper — Drücken': 'Schwerpunkt Oberkörper',
     'Oberkörper-Tag': 'Schwerpunkt Oberkörper',
-    'Explosiv-Tag — Unterkörper': 'Schwerpunkt Sprungkraft',
-    'Explosiv-Tag — Oberkörper': 'Schwerpunkt Sprungkraft',
-    'Explosiv-Tag — Ganzkörper': 'Schwerpunkt Sprungkraft',
+    'Explosiv-Tag — Unterkörper': 'Schwerpunkt Power',
+    'Explosiv-Tag — Oberkörper': 'Schwerpunkt Power',
+    'Explosiv-Tag — Ganzkörper': 'Schwerpunkt Power',
+    // Power-Block (16.12.): Sprünge und ballistische Übungen, der Worker schreibt noch „Sprungkraft"
+    'Schwerpunkt Sprungkraft': 'Schwerpunkt Power',
     'Kraft-Tag — alles schwer': 'Schwerpunkt Ganzkörper',
 };
 
 const PARTS_EN: Record<string, string> = {
     'Schwerpunkt Beine': 'Leg Focus',
     'Schwerpunkt Oberkörper': 'Upper Body Focus',
-    'Schwerpunkt Sprungkraft': 'Explosive Focus',
+    'Schwerpunkt Power': 'Power Focus',
     'Schwerpunkt Ganzkörper': 'Full Body Focus',
     'Lockerer Tag': 'Easy Day',
     'Explosiv-Tag': 'Explosive Day',

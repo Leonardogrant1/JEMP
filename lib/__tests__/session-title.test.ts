@@ -5,7 +5,7 @@ describe('localizeSessionName', () => {
         const cases: [string, string][] = [
             ['Schwerpunkt Beine', 'Leg Focus'],
             ['Schwerpunkt Oberkörper', 'Upper Body Focus'],
-            ['Schwerpunkt Sprungkraft', 'Explosive Focus'],
+            ['Schwerpunkt Power', 'Power Focus'],
             ['Schwerpunkt Ganzkörper', 'Full Body Focus'],
             ['Lockerer Tag', 'Easy Day'],
             ['Ganzkörper', 'Full Body'],
@@ -27,7 +27,9 @@ describe('localizeSessionName', () => {
             ['Oberkörper — Zug', 'Schwerpunkt Oberkörper', 'Upper Body Focus'],
             ['Oberkörper — Drücken', 'Schwerpunkt Oberkörper', 'Upper Body Focus'],
             ['Oberkörper-Tag', 'Schwerpunkt Oberkörper', 'Upper Body Focus'],
-            ['Explosiv-Tag — Unterkörper', 'Schwerpunkt Sprungkraft', 'Explosive Focus'],
+            ['Explosiv-Tag — Unterkörper', 'Schwerpunkt Power', 'Power Focus'],
+            // Power-Block (16.12.): Worker-Titel bis zum v3-Umstieg
+            ['Schwerpunkt Sprungkraft', 'Schwerpunkt Power', 'Power Focus'],
             ['Kraft-Tag — alles schwer', 'Schwerpunkt Ganzkörper', 'Full Body Focus'],
         ];
         for (const [old, de, en] of cases) {
