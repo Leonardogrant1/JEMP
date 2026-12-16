@@ -209,16 +209,21 @@ describe('resolvePowerLoad: Power-Log → Kraft-Log × 0,6 → Assessment-1RM ×
   })
 })
 
-describe('isPowerLoadable: kg im Power-Block nur mit Langhantel, Kurzhantel, Kettlebell oder Landmine', () => {
-  it('Langhantel, Kurzhantel, Kettlebell, Landmine → ja', () => {
-    for (const slug of ['barbell', 'dumbbell', 'kettlebell', 'landmine']) expect(isPowerLoadable([slug])).toBe(true)
-    expect(isPowerLoadable(['box', 'barbell'])).toBe(true)
+describe('isPowerLoadable: kg im Power-Block nur für ballistic mit Langhantel, Kurzhantel, Kettlebell oder Landmine', () => {
+  it('ballistic + Langhantel, Kurzhantel, Kettlebell, Landmine → ja', () => {
+    for (const slug of ['barbell', 'dumbbell', 'kettlebell', 'landmine']) expect(isPowerLoadable([slug], 'ballistic')).toBe(true)
+    expect(isPowerLoadable(['box', 'barbell'], 'ballistic')).toBe(true)
   })
-  it('Medball, Platte, Kabel, ohne Gerät → nein', () => {
-    expect(isPowerLoadable(['medicine_ball'])).toBe(false)
-    expect(isPowerLoadable(['plate'])).toBe(false)
-    expect(isPowerLoadable(['cable_machine'])).toBe(false)
-    expect(isPowerLoadable([])).toBe(false)
+  it('ballistic + Medball, Platte, Kabel, ohne Gerät → nein', () => {
+    expect(isPowerLoadable(['medicine_ball'], 'ballistic')).toBe(false)
+    expect(isPowerLoadable(['plate'], 'ballistic')).toBe(false)
+    expect(isPowerLoadable(['cable_machine'], 'ballistic')).toBe(false)
+    expect(isPowerLoadable([], 'ballistic')).toBe(false)
+  })
+  it('plyometric mit Last (Drop Catch mit Kurzhantel) → nein, ohne power_type → nein', () => {
+    expect(isPowerLoadable(['dumbbell'], 'plyometric')).toBe(false)
+    expect(isPowerLoadable(['kettlebell'], 'plyometric')).toBe(false)
+    expect(isPowerLoadable(['barbell'], null)).toBe(false)
   })
 })
 

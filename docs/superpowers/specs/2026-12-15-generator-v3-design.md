@@ -226,7 +226,7 @@ Regeln:
 - In Slots mit Schlüssel `plyometric` zählt die Lastklasse nicht, alle Kandidaten bekommen gleich viel. Der Reiz ist das Körpergewicht, eine Last-Option soll nicht automatisch gewinnen.
 - Säule unten/oben: Übungen der Kategorie `strength` mit Rolle `plyo` zählen als Unterkörper-Power.
 - **Last im Power-Block (Leonardo 16.12.):**
-  - Übungen mit Langhantel, Kurzhantel, Kettlebell oder Landmine bekommen eine kg-Vorgabe. Medball, Platte, Kabel und Körpergewicht bekommen keine.
+  - Übungen mit Langhantel, Kurzhantel, Kettlebell oder Landmine bekommen eine kg-Vorgabe, nur power_type `ballistic` (die geladenen Lifts). Medball, Platte, Kabel und Körpergewicht bekommen keine; plyometric mit Last (z. B. Drop Catches) bleibt ohne Last-Zeile.
   - Die Last muss explosiv-tauglich sein, nicht die Kraft-Last:
     - Basis ist das geschätzte 1RM, aus dem letzten Satz derselben Übung oder dem Assessment-1RM.
     - Davon gilt im Power-Block `POWER_LOAD_FACTOR = 0,6`. Ein „Reps + 2“-Wert aus der Kraft-Formel gilt hier nicht.

@@ -75,8 +75,11 @@ export const POWER_LOAD_FACTOR = 0.6
  *  Platte, Kabel und Körpergewicht bleiben bodyweight. */
 export const POWER_LOAD_EQUIPMENT = new Set(['barbell', 'dumbbell', 'kettlebell', 'landmine'])
 
-export const isPowerLoadable = (equipmentSlugs: string[]): boolean =>
-  equipmentSlugs.some((s) => POWER_LOAD_EQUIPMENT.has(s))
+/** kg im Power-Block nur für geladene Lifts (power_type ballistic: Cleans,
+ *  Snatch, Jerk, Swings) mit Power-Equipment. Plyometric mit Last (Drop
+ *  Catches) bleibt bodyweight — dort wird keine Last projiziert (Spec §5.6). */
+export const isPowerLoadable = (equipmentSlugs: string[], powerType: string | null | undefined): boolean =>
+  powerType === 'ballistic' && equipmentSlugs.some((s) => POWER_LOAD_EQUIPMENT.has(s))
 
 /**
  * Last einer Power-Zeile (nur v3):

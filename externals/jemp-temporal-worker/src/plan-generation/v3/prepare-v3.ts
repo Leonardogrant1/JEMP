@@ -503,7 +503,7 @@ export async function prepareGenerationV3(
     dosing, loads,
     measurementBySlug: Object.fromEntries(allV3.filter((e) => e.measurement_type).map((e) => [e.slug, e.measurement_type as string])),
     bodyweightOnlySlugs: new Set(allV3.filter((e) => isBodyweightOnly(e.id)).map((e) => e.slug)),
-    powerLoadSlugs: new Set(allV3.filter((e) => isPowerLoadable(equipmentSlugsOf(e.id))).map((e) => e.slug)),
+    powerLoadSlugs: new Set(allV3.filter((e) => isPowerLoadable(equipmentSlugsOf(e.id), e.power_type)).map((e) => e.slug)),
     lightOnlySlugs: new Set(allV3.filter((e) => e.light_only).map((e) => e.slug)),
     mobilityMeta: mobilityMetaFor(allV3, allV3.map((e) => e.slug)),
     finisherPool,
