@@ -64,6 +64,54 @@ describe('selectPlan', () => {
     }
   })
 
+  describe('schwerer Slot an Tagen mit verschiedenen Umgebungen', () => {
+    const heavyHinge: SlotSpec = { role: 'kraft', pattern: 'hinge', emphasis: 'heavy' }
+    const slots = [...both(1, 'lower_strength', 0, heavyHinge), ...both(4, 'lower_strength', 0, heavyHinge)]
+    const deadlift = kraft('barbell_deadlift', 'hinge', { heavy_ok: true, load_class: 3 })
+    const trapBar = kraft('trap_bar_deadlift', 'hinge', { heavy_ok: true, load_class: 3 })
+    const kbSwing = kraft('kettlebell_swing', 'hinge', { heavy_ok: true })
+    const kbRdl = kraft('single_leg_rdl', 'hinge', { heavy_ok: true })
+    const goodMorning = kraft('good_morning', 'hinge')
+    const gym = [deadlift, trapBar, goodMorning]
+
+    it('Home-Tag ohne heavy_ok-Hinge: Gym-Tag bekommt die Langhantel-Übung, Home-Tag null mit Note', () => {
+      const home = [goodMorning]
+      const { selections, notes } = selectPlan(input({ slots, poolForDay: (d) => (d === 1 ? gym : home) }))
+      const sel = byKey(selections)
+      for (const wb of ['A', 'B']) {
+        expect(['barbell_deadlift', 'trap_bar_deadlift']).toContain(sel.get(`${wb}:1:lower_strength:0`)!.exercise!.slug)
+        expect(sel.get(`${wb}:4:lower_strength:0`)!.exercise).toBeNull()
+      }
+      expect(sel.get('A:1:lower_strength:0')!.exercise).toBe(sel.get('B:1:lower_strength:0')!.exercise)
+      expect(notes).toEqual([
+        'Tag 1, 4: schwerer Slot hinge je Umgebung getrennt gewählt',
+        'Tag 4: schwerer Slot hinge ohne Kandidaten',
+      ])
+    })
+
+    it('beide Umgebungen mit eigenen Kandidaten ohne Schnittmenge: je Tag eine Übung, in A und B gleich', () => {
+      const home = [kbSwing, kbRdl, goodMorning]
+      for (let p = 0; p < 4; p++) {
+        const { selections, notes } = selectPlan(input({ slots, poolForDay: (d) => (d === 1 ? gym : home), planCount: p }))
+        const sel = byKey(selections)
+        const gymPick = sel.get('A:1:lower_strength:0')!.exercise!.slug
+        const homePick = sel.get('A:4:lower_strength:0')!.exercise!.slug
+        expect(['barbell_deadlift', 'trap_bar_deadlift']).toContain(gymPick)
+        expect(['kettlebell_swing', 'single_leg_rdl']).toContain(homePick)
+        expect(sel.get('B:1:lower_strength:0')!.exercise!.slug).toBe(gymPick)
+        expect(sel.get('B:4:lower_strength:0')!.exercise!.slug).toBe(homePick)
+        expect(notes).toEqual(['Tag 1, 4: schwerer Slot hinge je Umgebung getrennt gewählt'])
+      }
+    })
+
+    it('gemeinsame Kandidatin: eine Übung für alle Tage, keine Note', () => {
+      const home = [deadlift, kbSwing]
+      const { selections, notes } = selectPlan(input({ slots, poolForDay: (d) => (d === 1 ? gym : home) }))
+      expect(new Set(slugs(selections))).toEqual(new Set(['barbell_deadlift']))
+      expect(notes).toEqual([])
+    })
+  })
+
   it('keine Familie doppelt in einer Wochenvorlage', () => {
     // goblet_squat und kettlebell_goblet_squat sind dieselbe Familie (Klasse 2, +30);
     // split_squat ist Klasse 1 (−15) und gewinnt nur, weil die Familie schon vorkommt.
@@ -136,8 +184,7 @@ describe('selectPlan', () => {
     expect(selections).toHaveLength(1)
     expect(selections[0].exercise).toBeNull()
     expect(selections[0].candidateCount).toBe(0)
-    expect(notes).toContain('Tag 5: core_plane frontal ohne Kandidaten → ohne Schlüssel')
-    expect(notes).toContain('Tag 5: A:5:core:0 ohne Kandidaten')
+    expect(notes).toEqual(['Tag 5: A:5:core:0 ohne Kandidaten'])
   })
 
   it('schneller Neustart: normale Slots wechseln, wenn es Alternativen gibt', () => {

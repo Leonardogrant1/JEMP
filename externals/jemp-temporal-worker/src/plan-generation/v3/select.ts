@@ -56,7 +56,7 @@ function resolveKey(
     notes.push(`Tag ${slot.dayOfWeek}: ${slot.dimension} ${key} ohne Kandidaten → ${k ?? 'ohne Schlüssel'}`)
     return { spec: specFor(k), cands, fallbackFrom: key }
   }
-  notes.push(`Tag ${slot.dayOfWeek}: ${slot.dimension} ${key} ohne Kandidaten → ohne Schlüssel`)
+  // Auch ohne Schlüssel nichts: keine Fallback-Note, der Aufrufer schreibt die null-Note.
   return { spec: specFor(undefined), cands: [], fallbackFrom: key }
 }
 
@@ -79,8 +79,10 @@ export function selectPlan(input: SelectInput): { selections: Selection[]; notes
     planeTarget: input.planeTargetBySlot.get(slot.key) ?? null,
   })
 
-  // 1. Schwere Slots: einmal je Muster für den ganzen Plan. Kandidaten müssen an
-  //    jedem Tag dieses Musters verfügbar sein (Schnittmenge der Tages-Pools).
+  // 1. Schwere Slots: einmal je Muster für den ganzen Plan, gleich in A und B.
+  //    Zuerst eine Übung für alle Tage des Musters (Schnittmenge der Tages-Pools).
+  //    Ist die leer (z. B. Gym- und Home-Tag), wird je Gruppe von Tagen mit
+  //    gleicher Kandidatenmenge gewählt.
   const heavyByPattern = new Map<string, Slot[]>()
   for (const s of input.slots) {
     if (s.emphasis !== 'heavy' || !s.pattern) continue
@@ -89,29 +91,46 @@ export function selectPlan(input: SelectInput): { selections: Selection[]; notes
   const heavySlugs = new Set<string>()
   const heavyFamilies = new Set<string>()
   for (const [pattern, slots] of [...heavyByPattern].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
-    const days = [...new Set(slots.map((s) => s.dayOfWeek))]
-    const first = slots[0]
-    let cands = baseCandidates(input.poolForDay(days[0]), first)
-    for (const d of days.slice(1)) {
-      const slugsOfDay = new Set(baseCandidates(input.poolForDay(d), first).map((ex) => ex.slug))
-      cands = cands.filter((ex) => slugsOfDay.has(ex.slug))
+    const days = [...new Set(slots.map((s) => s.dayOfWeek))].sort((a, b) => a - b)
+    const byDay = new Map(days.map((d) => [d, baseCandidates(input.poolForDay(d), slots[0])]))
+    const common = byDay.get(days[0])!.filter((ex) => days.every((d) => byDay.get(d)!.some((o) => o.slug === ex.slug)))
+
+    let groups: Array<{ days: number[]; cands: V3Exercise[]; slotKey: string }>
+    if (common.length > 0 || days.length === 1) {
+      groups = [{ days, cands: common, slotKey: `heavy:${pattern}` }]
+    } else {
+      // Tage aufsteigend, daher sind die Gruppen nach kleinstem Tag geordnet.
+      const byCandSet = new Map<string, { days: number[]; cands: V3Exercise[]; slotKey: string }>()
+      for (const d of days) {
+        const cands = byDay.get(d)!
+        const setKey = cands.map((ex) => ex.slug).sort().join('|')
+        const g = byCandSet.get(setKey)
+        if (g) g.days.push(d)
+        else byCandSet.set(setKey, { days: [d], cands, slotKey: `heavy:${pattern}:${d}` })
+      }
+      groups = [...byCandSet.values()]
+      if (groups.length > 1) notes.push(`Tag ${days.join(', ')}: schwerer Slot ${pattern} je Umgebung getrennt gewählt`)
     }
-    const candidateCount = cands.length
-    // Schnelles Neu-Generieren: vorige schwere Übung raus, wenn es ≥ 2 Kandidaten gibt.
+
+    // Schnelles Neu-Generieren: vorige schwere Übung raus, wenn es ≥ 2 Kandidaten gibt (je Gruppe).
     const lastSlug = previous?.heavySlugByPattern[pattern] ?? null
-    if (previous?.quick && lastSlug !== null && cands.length >= 2) cands = cands.filter((ex) => ex.slug !== lastSlug)
-    const best = pickBest(
-      cands,
-      { ...ctxBase(first), topLoadClass: topLoadClass(cands), heavy: true, usedInA: new Set(), lastPlanSlug: lastSlug },
-      { userId: input.userId, planCount: input.planCount, slotKey: `heavy:${pattern}` },
-    )
-    if (best === null) notes.push(`Tag ${first.dayOfWeek}: schwerer Slot ${pattern} ohne Kandidaten`)
-    else {
-      heavySlugs.add(best.exercise.slug)
-      heavyFamilies.add(exerciseFamily(best.exercise.slug))
-    }
-    for (const s of slots) {
-      bySlotKey.set(s.key, { slot: s, exercise: best?.exercise ?? null, reason: best?.reason ?? '', candidateCount })
+    for (const group of groups) {
+      const groupSlots = slots.filter((s) => group.days.includes(s.dayOfWeek))
+      let cands = group.cands
+      if (previous?.quick && lastSlug !== null && cands.length >= 2) cands = cands.filter((ex) => ex.slug !== lastSlug)
+      const best = pickBest(
+        cands,
+        { ...ctxBase(groupSlots[0]), topLoadClass: topLoadClass(group.cands), heavy: true, usedInA: new Set(), lastPlanSlug: lastSlug },
+        { userId: input.userId, planCount: input.planCount, slotKey: group.slotKey },
+      )
+      if (best === null) notes.push(`Tag ${group.days.join(', ')}: schwerer Slot ${pattern} ohne Kandidaten`)
+      else {
+        heavySlugs.add(best.exercise.slug)
+        heavyFamilies.add(exerciseFamily(best.exercise.slug))
+      }
+      for (const s of groupSlots) {
+        bySlotKey.set(s.key, { slot: s, exercise: best?.exercise ?? null, reason: best?.reason ?? '', candidateCount: group.cands.length })
+      }
     }
   }
 
