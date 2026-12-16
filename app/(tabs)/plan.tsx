@@ -55,6 +55,7 @@ export default function PlanScreen() {
     const unsubscribe = usePlanGenerationStore(s => s.unsubscribe);
     const clear = usePlanGenerationStore(s => s.clear);
     const jobStatus = usePlanGenerationStore(s => s.job?.status);
+    const jobId = usePlanGenerationStore(s => s.job?.id);
     const isGenerating = usePlanGenerationStore(s => s.isGenerating);
     const isError = usePlanGenerationStore(s => s.isError);
 
@@ -74,15 +75,16 @@ export default function PlanScreen() {
 
     // Bei completed sofort neu laden (die Lade-Ansicht steht noch, Task 24),
     // den Job aber erst leeren, wenn die Ansicht ihre Mindestdauer hinter sich hat
+    // clear(jobId) leert nur diesen Job — ein inzwischen neu gestarteter bleibt stehen
     const refreshOnCompleteRef = useRef<Promise<unknown> | null>(null);
     useEffect(() => {
-        if (jobStatus !== 'completed') {
+        if (jobStatus !== 'completed' || !jobId) {
             refreshOnCompleteRef.current = null;
             return;
         }
-        if (!refreshOnCompleteRef.current) refreshOnCompleteRef.current = refresh();
-        if (!isGenerating) refreshOnCompleteRef.current.then(() => clear());
-    }, [jobStatus, isGenerating]);
+        if (!refreshOnCompleteRef.current) refreshOnCompleteRef.current = refresh().catch(() => {});
+        if (!isGenerating) refreshOnCompleteRef.current.then(() => clear(jobId));
+    }, [jobStatus, jobId, isGenerating]);
 
 
     const [selectedDay, setSelectedDay] = useState<Date>(new Date());

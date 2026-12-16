@@ -1,7 +1,7 @@
 import { Colors, GRADIENT, GradientMid } from "@/constants/theme";
 import { getSportLabelI18n } from "@/constants/sports";
 import { blockTypeLabelKey } from "@/helpers/block-label";
-import { generationStepMode, generationViewState, getStageLabel } from "@/helpers/plan-generation-helpers";
+import { generationStepMode, generationViewState, getStageLabel, MIN_GENERATION_VIEW_MS } from "@/helpers/plan-generation-helpers";
 import { useColorScheme } from "@/hooks/use-color-scheme";
 import { startPlanGeneration } from "@/lib/start-plan-generation";
 import { useCurrentUser } from "@/providers/current-user-provider";
@@ -61,17 +61,21 @@ export function PlanGenerationScreen({ preview = false }: { preview?: boolean } 
     // gestarteten Generierung. Bei Fehler bleibt der Stand stehen.
     const holdStart = preview ? null : startedAt;
     const [now, setNow] = useState(() => Date.now());
-    useEffect(() => {
-        if (holdStart == null || isError) return;
-        setNow(Date.now());
-        const id = setInterval(() => setNow(Date.now()), 250);
-        return () => clearInterval(id);
-    }, [holdStart, isError]);
 
     // Index der aktiven Phase = Zahl der abgehakten Schritte. Ohne Start in
     // dieser Sitzung gilt der echte Status; completed hakt alles ab.
     const { doneSteps: activeIndex } = generationViewState({ status, startedAt: holdStart, now });
     const isCompleted = activeIndex >= PHASES.length;
+
+    // Der Takt läuft nur, solange er etwas ändern kann: bis alles abgehakt
+    // ist bzw. die Mindestdauer vorbei ist (danach gilt der echte Status)
+    const clockDone = holdStart == null || isError || isCompleted || now - holdStart >= MIN_GENERATION_VIEW_MS;
+    useEffect(() => {
+        if (clockDone) return;
+        setNow(Date.now());
+        const id = setInterval(() => setNow(Date.now()), 250);
+        return () => clearInterval(id);
+    }, [holdStart, clockDone]);
 
     // v3: echte Zahlen aus dem gespeicherten Plan, lesbar erst nach completed.
     // Bis dahin Platzhalter; v2 oder fehlende Daten → bisherige Phasen-Texte.

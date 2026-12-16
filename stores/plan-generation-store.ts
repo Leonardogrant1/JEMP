@@ -21,12 +21,49 @@ type PlanGenerationState = {
     isError: boolean;
     /** Lokaler Start (ms) einer in dieser App-Sitzung gestarteten Generierung */
     startedAt: number | null;
-    /** Vor dem Start-Request aufrufen — aktiviert die Mindestdauer der Lade-Ansicht */
+    /**
+     * Vor dem Start-Request: Mindestdauer aktivieren und die Lade-Ansicht sofort
+     * zeigen (optimistisch — v3 ist oft fertig, bevor ein Realtime-Event kommt)
+     */
     markStarted: () => void;
+    /** Nach erfolgreichem Start-Request: Job aktiv nachladen (auch wenn schon completed) */
+    confirmStarted: (jobId: string | null) => Promise<void>;
+    /** Start-Request fehlgeschlagen: optimistische Ansicht zurücknehmen */
+    startFailed: () => void;
     subscribe: (userId: string) => Promise<void>;
     unsubscribe: () => void;
-    clear: () => void;
+    /** Mit jobId nur, wenn noch dieser Job im Store steht (kein Löschen eines neuen Starts) */
+    clear: (jobId?: string) => void;
 };
+
+// Vor der Job-ID aus der API-Antwort zählt ein Job zum laufenden Start, wenn er
+// nicht deutlich vor dem lokalen Start angelegt wurde. Die Toleranz fängt eine
+// abweichende Geräteuhr ab; alte completed-Jobs liegen Minuten bis Tage zurück.
+const START_CLOCK_TOLERANCE_MS = 30_000;
+
+/**
+ * Gehört der Job zur laufenden Generierung? Ohne Start in dieser Sitzung zählt
+ * jeder Job (bisheriges Verhalten). Mit Job-ID aus der API nur genau dieser,
+ * davor alle, die nicht vor dem Start (minus Toleranz) angelegt wurden.
+ */
+/** Zeitstempel a echt älter als b? Unlesbare Werte zählen nie als älter. */
+function isOlderUpdate(a: string | null, b: string | null): boolean {
+    const ta = a ? Date.parse(a) : NaN;
+    const tb = b ? Date.parse(b) : NaN;
+    return !Number.isNaN(ta) && !Number.isNaN(tb) && ta < tb;
+}
+
+export function isJobOfCurrentStart(
+    job: Pick<PlanGenerationJob, 'id' | 'created_at'>,
+    startedAt: number | null,
+    expectedJobId: string | null,
+): boolean {
+    if (startedAt == null) return true;
+    if (expectedJobId) return job.id === expectedJobId;
+    if (!job.created_at) return true;
+    const created = Date.parse(job.created_at);
+    return Number.isNaN(created) || created >= startedAt - START_CLOCK_TOLERANCE_MS;
+}
 
 
 export const usePlanGenerationStore = create<PlanGenerationState>((set, get) => {
@@ -34,6 +71,8 @@ export const usePlanGenerationStore = create<PlanGenerationState>((set, get) => 
     let currentUserId: string | null = null;
     let appStateSubscription: ReturnType<typeof AppState.addEventListener> | null = null;
     let holdTimer: ReturnType<typeof setTimeout> | null = null;
+    // Job-ID aus der Start-Antwort; null = noch unbekannt (oder alte API)
+    let expectedJobId: string | null = null;
 
     function clearHoldTimer() {
         if (holdTimer) clearTimeout(holdTimer);
@@ -44,9 +83,14 @@ export const usePlanGenerationStore = create<PlanGenerationState>((set, get) => 
     // Mindestdauer offen, wenn der Job in dieser App-Sitzung gestartet wurde;
     // error zeigt sofort den Fehlerzustand.
     function applyJob(job: PlanGenerationJob) {
+        const { startedAt, job: current } = get();
+        // Alter Job (z. B. Rehydrate oder Initial-Fetch vor dem INSERT) überschreibt
+        // keinen frisch gestarteten
+        if (!isJobOfCurrentStart(job, startedAt, expectedJobId)) return;
+        // Verspätete Antwort mit älterem Stand desselben Jobs (Fetch vs. Realtime)
+        if (current?.id === job.id && isOlderUpdate(job.updated_at, current.updated_at)) return;
         clearHoldTimer();
         const isError = job.status === 'error';
-        const { startedAt } = get();
         const { finished } = generationViewState({ status: job.status, startedAt, now: Date.now() });
         set({ job, isGenerating: !finished && !isError, isError });
         if (job.status === 'completed' && !finished) {
@@ -89,13 +133,44 @@ export const usePlanGenerationStore = create<PlanGenerationState>((set, get) => 
         applyJob(data);
     }
 
+    async function fetchJob(jobId: string | null) {
+        let query = supabase.from('plan_generation_jobs').select('*');
+        query = jobId
+            ? query.eq('id', jobId)
+            : query.eq('user_id', currentUserId ?? '').order('created_at', { ascending: false }).limit(1);
+        const { data } = await query.maybeSingle();
+        return data;
+    }
+
     return {
         job: null,
         isGenerating: false,
         isError: false,
         startedAt: null,
 
-        markStarted: () => set({ startedAt: Date.now() }),
+        markStarted: () => {
+            clearHoldTimer();
+            expectedJobId = null;
+            set({ job: null, isGenerating: true, isError: false, startedAt: Date.now() });
+        },
+
+        confirmStarted: async (jobId: string | null) => {
+            if (jobId) expectedJobId = jobId;
+            // Realtime kann den Job verpassen, wenn er fertig ist, bevor der
+            // Channel steht — deshalb den Stand nach dem Start selbst holen
+            try {
+                const data = await fetchJob(jobId);
+                if (data) applyJob(data);
+            } catch {
+                // Realtime und Rehydrate bleiben als Weg zum Ergebnis
+            }
+        },
+
+        startFailed: () => {
+            clearHoldTimer();
+            expectedJobId = null;
+            set({ job: null, isGenerating: false, isError: false, startedAt: null });
+        },
 
         subscribe: async (userId: string) => {
             currentUserId = userId;
@@ -110,9 +185,7 @@ export const usePlanGenerationStore = create<PlanGenerationState>((set, get) => 
                 .limit(1)
                 .maybeSingle();
 
-            if (data) {
-                set({ job: data, isGenerating: true, isError: false });
-            }
+            if (data) applyJob(data);
 
             startChannel(userId);
 
@@ -143,8 +216,10 @@ export const usePlanGenerationStore = create<PlanGenerationState>((set, get) => 
             currentUserId = null;
         },
 
-        clear: () => {
+        clear: (jobId?: string) => {
+            if (jobId && get().job?.id !== jobId) return;
             clearHoldTimer();
+            expectedJobId = null;
             set({ job: null, isGenerating: false, isError: false, startedAt: null });
         },
     };
