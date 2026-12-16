@@ -1,4 +1,5 @@
 import { DurationSet } from '@/components/active-session/DurationSet';
+import { isLoadedPower } from '@/lib/exercise-hint';
 import { plannedSetCount } from '@/lib/prescription';
 import { LoadSet } from '@/components/active-session/LoadSet';
 import { SideDurationSet } from '@/components/active-session/SideDurationSet';
@@ -77,6 +78,8 @@ export function LogSetSheet() {
         && !isDuration && (current.target_reps_max ?? 0) > 0
         ? current.target_reps_max
         : null;
+    // Power-Block mit Gewicht: kein Kraft-Richtwert („1–2 im Tank"), sondern leicht und explosiv
+    const pickWeightKey = isLoadedPower(current) ? 'hint.power_loaded.line1' : 'ui.load_hint_pick_weight';
     const effortHintKey = rpeTarget == null ? null
         : rpeTarget >= 8 ? 'ui.effort_hint_high'
         : rpeTarget >= 7 ? 'ui.effort_hint_medium'
@@ -127,7 +130,7 @@ export function LogSetSheet() {
                         </JempText>
                     ) : pickWeightReps != null ? (
                         <JempText type="caption" color={theme.textMuted} style={styles.hint}>
-                            {t('ui.load_hint_pick_weight' as any, { reps: pickWeightReps })}
+                            {t(pickWeightKey as any, { reps: pickWeightReps })}
                         </JempText>
                     ) : effortHintKey ? (
                         <JempText type="caption" color={theme.textMuted} style={styles.hint}>

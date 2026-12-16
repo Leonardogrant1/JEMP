@@ -306,6 +306,8 @@ const en = {
     'hint.strength_range.line2': 'Hitting {{max}} on every set? Go heavier next time.',
     'hint.plyo.line1': '{{reps}} reps · Make each one as explosive as you can.',
     'hint.plyo.line2': 'Slowing down? End the set.',
+    'hint.power_loaded.line1': '{{reps}} reps · Pick a weight you can move explosively — much lighter than in the strength block.',
+    'hint.power_loaded.line2': 'Slowing down? End the set.',
     'hint.loaded_mobility.line1': 'Light weight, around 8–16 kg.',
     'hint.loaded_mobility.line2': 'The position matters, not the load.',
     'hint.collapsed': 'How to do this set',

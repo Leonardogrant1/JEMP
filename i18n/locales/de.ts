@@ -308,6 +308,8 @@ const de: Record<TranslationKeys, string> = {
     'hint.strength_range.line2': 'Schaffst du in allen Sätzen {{max}}? Dann nimm nächstes Mal mehr Gewicht.',
     'hint.plyo.line1': '{{reps}} Wiederholungen · Jede so explosiv wie möglich.',
     'hint.plyo.line2': 'Wirst du langsamer? Beende den Satz.',
+    'hint.power_loaded.line1': '{{reps}} Wiederholungen · Wähle ein Gewicht, das du explosiv bewegen kannst — deutlich leichter als im Kraftblock.',
+    'hint.power_loaded.line2': 'Wirst du langsamer? Beende den Satz.',
     'hint.loaded_mobility.line1': 'Leichtes Gewicht, ca. 8–16 kg.',
     'hint.loaded_mobility.line2': 'Die Position zählt, nicht die Last.',
     'hint.collapsed': 'So ist der Satz gemeint',
