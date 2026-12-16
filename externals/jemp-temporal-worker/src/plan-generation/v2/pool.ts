@@ -131,7 +131,8 @@ const ACCESSORY_REGIONS = new Set(['groin', 'hip', 'calf', 'ankle', 'forearm', '
 // 'shoulder' (QA 09.10.): pattern-lose Schulter-Übungen sind Isolationen
 // (Seitheben) — echte Presses tragen seit dem Backfill push_vertical.
 const OPTIONAL_REGIONS = new Set(['bicep', 'tricep', 'forearm', 'shoulder'])
-const PLYO_CATEGORIES = new Set(['jumps', 'lower_body_plyometrics'])
+/** Unterkörper-Plyo-Kategorien (Säule lower); exportiert für die v3-Kandidaten. */
+export const PLYO_CATEGORIES = new Set(['jumps', 'lower_body_plyometrics'])
 
 /** Legacy-Block-Tag steuert Warmup/Cooldown-Eignung; ohne Tag (null/leer)
  *  bleibt das bisherige Verhalten (beide erlaubt). Exportiert, damit die

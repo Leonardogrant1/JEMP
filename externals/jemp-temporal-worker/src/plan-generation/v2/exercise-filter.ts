@@ -15,6 +15,19 @@ export type ExerciseFilterMaps = {
 // zur Laufzeit ist es das Einzel-Objekt der Relation (wie im Legacy-Filter).
 type FilterableRow = { id: string; min_level: number; max_level: number; categories?: unknown }
 
+/** Equipment des Users, das am Tag nutzbar ist: ohne Tages-Umgebung alles,
+ *  sonst ortsgebundenes Equipment nur in seiner Umgebung (equipment_environments).
+ *  Geteilt von makeExerciseFilter und der v3-Lastklasse des Tages. */
+export function usableEquipmentIds(maps: ExerciseFilterMaps, dayEnvId: string | null): Set<string> {
+  const usable = new Set<string>()
+  for (const id of maps.userEquip) {
+    if (dayEnvId === null) { usable.add(id); continue }
+    const envs = maps.equipmentEnvs.get(id)
+    if (!envs || envs.size === 0 || envs.has(dayEnvId)) usable.add(id)
+  }
+  return usable
+}
+
 /** Übungs-Filter, optional auf eine Tages-Umgebung verengt (dayEnvId).
  *  Mit null entspricht er dem bisherigen Any-Match über alle User-Umgebungen;
  *  mit Tages-Umgebung zählen nur dort erlaubte Übungen und dort verfügbares
@@ -26,12 +39,8 @@ export function makeExerciseFilter(
    *  Mindestlevel, Equipment und Umgebung gelten weiter. */
   opts: { ignoreMaxLevel?: boolean } = {},
 ) {
-  const equipUsable = (id: string): boolean => {
-    if (!maps.userEquip.has(id)) return false
-    if (dayEnvId === null) return true
-    const envs = maps.equipmentEnvs.get(id)
-    return !envs || envs.size === 0 || envs.has(dayEnvId)
-  }
+  const usable = usableEquipmentIds(maps, dayEnvId)
+  const equipUsable = (id: string): boolean => usable.has(id)
   return (row: FilterableRow): boolean => {
     const required = maps.equipByExercise.get(row.id)
     // Leeres User-Equipment heißt "nichts", nicht "unbekannt" (QA 15.10.):

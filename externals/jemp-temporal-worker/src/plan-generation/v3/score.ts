@@ -1,0 +1,117 @@
+// Generator v3: Punktwert und Gleichstand je Slot (Spec 5.2, 5.2a). Pure.
+import { exerciseFamily } from '../v2/week-variation'
+import type { V3Exercise } from './types'
+
+/** Punktwert-Konstanten (Spec 5.2). Tunbar, nur hier. */
+export const SCORE = {
+  /** Lastklasse 2 und 3 gleich (Änderung 15.12.). */
+  loadClassHigh: 30,
+  /** Klasse 1, wenn für den Slot eine Klasse-2/3-Übung verfügbar ist … */
+  loadClass1WithAlternative: -15,
+  /** … sonst wie Klasse 2/3. */
+  loadClass1Only: 30,
+  /** Familie schon im A-Block, wenn B gewählt wird. */
+  usedInA: -25,
+  /** Im letzten Plan an derselben Stelle. */
+  lastPlan: -10,
+  /** Dasselbe bei schnellem Neu-Generieren (Spec 5.2a). */
+  lastPlanQuick: -40,
+  /** Sport-Präferenz (exercise_sport_groups). */
+  preferred: 10,
+  /** Ebene der Übung = Ebenen-Ziel des Slots (Kontingent strength_plane). */
+  planeTarget: 15,
+  /** min_level im oberen Drittel unter dem Nutzer-Level. */
+  levelNear: 5,
+  /** Schwerer Slot: + intensity_score × Faktor. */
+  heavyIntensityFactor: 3,
+} as const
+
+export type ScoreContext = {
+  /** Höchste Lastklasse unter den Kandidaten des Slots. */
+  topLoadClass: 1 | 2 | 3
+  heavy: boolean
+  /** exerciseFamily(slug) der im A-Block gewählten Übungen (leer bei der A-Auswahl). */
+  usedInA: Set<string>
+  lastPlanSlug: string | null
+  quickRegen: boolean
+  planeTarget: string | null
+}
+
+/** Punktwert einer Kandidatin; parts ergeben die Begründung. */
+export function scoreCandidate(ex: V3Exercise, ctx: ScoreContext): { score: number; parts: string[] } {
+  let score = 0
+  const parts: string[] = []
+  const key = ex.strength_pattern ?? ex.plyo_direction ?? ex.focus ?? ex.sprint_type ?? null
+  if (key) parts.push(key)
+
+  if (ex.load_class >= 2) score += SCORE.loadClassHigh
+  else score += ctx.topLoadClass >= 2 ? SCORE.loadClass1WithAlternative : SCORE.loadClass1Only
+  parts.push(`Klasse ${ex.load_class}`)
+
+  if (ctx.usedInA.has(exerciseFamily(ex.slug))) {
+    score += SCORE.usedInA
+    parts.push('schon im Block A')
+  } else if (ctx.usedInA.size > 0) {
+    parts.push('neu im Block B')
+  }
+
+  if (ctx.lastPlanSlug !== null && ctx.lastPlanSlug === ex.slug) {
+    score += ctx.quickRegen ? SCORE.lastPlanQuick : SCORE.lastPlan
+    parts.push(ctx.quickRegen ? 'im letzten Plan (Neustart)' : 'im letzten Plan')
+  }
+
+  if (ex.preferred) {
+    score += SCORE.preferred
+    parts.push('Sport-Präferenz')
+  }
+
+  if (ctx.planeTarget !== null && ex.movement_type === ctx.planeTarget) {
+    score += SCORE.planeTarget
+    parts.push(`Ebene ${ctx.planeTarget}`)
+  }
+
+  if (ex.user_level != null && ex.min_level <= ex.user_level && ex.min_level >= (ex.user_level * 2) / 3) {
+    score += SCORE.levelNear
+    parts.push('Level-Nähe')
+  }
+
+  if (ctx.heavy) {
+    const intensity = ex.intensity_score ?? 5
+    score += intensity * SCORE.heavyIntensityFactor
+    parts.push(`Intensität ${intensity}`)
+  }
+
+  return { score, parts }
+}
+
+/** FNV-1a (32 Bit) über `${userId}|${planCount}|${slotKey}|${slug}` (UTF-8). */
+export function seedRank(userId: string, planCount: number, slotKey: string, slug: string): number {
+  const bytes = new TextEncoder().encode(`${userId}|${planCount}|${slotKey}|${slug}`)
+  let hash = 0x811c9dc5
+  for (const b of bytes) {
+    hash ^= b
+    hash = Math.imul(hash, 0x01000193)
+  }
+  return hash >>> 0
+}
+
+/** Höchster Punktwert; Gleichstand über den kleinsten seedRank (Rotation je
+ *  Nutzer, Plan und Slot), danach Slug — damit unabhängig von der Eingabe-Reihenfolge. */
+export function pickBest(
+  cands: V3Exercise[],
+  ctx: ScoreContext,
+  seed: { userId: string; planCount: number; slotKey: string },
+): { exercise: V3Exercise; reason: string } | null {
+  let best: { exercise: V3Exercise; score: number; rank: number; parts: string[] } | null = null
+  for (const ex of cands) {
+    const { score, parts } = scoreCandidate(ex, ctx)
+    const rank = seedRank(seed.userId, seed.planCount, seed.slotKey, ex.slug)
+    if (
+      best === null || score > best.score
+      || (score === best.score && (rank < best.rank || (rank === best.rank && ex.slug < best.exercise.slug)))
+    ) {
+      best = { exercise: ex, score, rank, parts }
+    }
+  }
+  return best ? { exercise: best.exercise, reason: best.parts.join(' · ') } : null
+}

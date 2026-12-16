@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { makeExerciseFilter, makeSportGate, type ExerciseFilterMaps } from '../prepare-v2'
+import { usableEquipmentIds } from '../exercise-filter'
 
 const row = (id: string) => ({ id, min_level: 1, max_level: 100, categories: { id: 'cat1' } })
 
@@ -86,5 +87,21 @@ describe('makeExerciseFilter — Höchstlevel im Rahmen ignorieren (02.12.)', ()
     expect(relaxed({ id: 'x', min_level: 60, max_level: 100, categories: { id: 'cat1' } })).toBe(false) // zu schwer
     expect(relaxed({ ...row('sled'), max_level: 30 })).toBe(false)     // Equipment fehlt
     expect(relaxed({ ...row('sprint30'), max_level: 30 })).toBe(false) // falsche Umgebung
+  })
+})
+
+describe('usableEquipmentIds', () => {
+  const m = () => maps({
+    userEquip: new Set(['eq_sled', 'eq_db']),
+    equipmentEnvs: new Map([['eq_sled', new Set(['env_gym'])], ['eq_db', new Set()]]),
+  })
+
+  it('ohne Tages-Umgebung: alles Equipment des Users', () => {
+    expect(usableEquipmentIds(m(), null)).toEqual(new Set(['eq_sled', 'eq_db']))
+  })
+
+  it('ortsgebundenes Equipment nur in seiner Umgebung, ungebundenes überall', () => {
+    expect(usableEquipmentIds(m(), 'env_gym')).toEqual(new Set(['eq_sled', 'eq_db']))
+    expect(usableEquipmentIds(m(), 'env_outdoor')).toEqual(new Set(['eq_db']))
   })
 })
