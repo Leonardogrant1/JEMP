@@ -33,6 +33,20 @@ describe('exerciseMatchesBlock', () => {
     expect(exerciseMatchesBlock(ex({ slug: 'leg_press', body_region: 'quad' }), block('lower_body', 'knee_dominant'))).toBe(true)
     expect(exerciseMatchesBlock(ex({ slug: 'leg_press', body_region: 'quad' }), block('lower_body', 'hinge'))).toBe(false)
   })
+  it('Block-Tags entscheiden im Kraft- und Accessory-Block (Tag-Audit 15.12.)', () => {
+    // Aktivierung: Muster/Region ließen sie zu, die Tags (nur warmup) nicht
+    expect(exerciseMatchesBlock(ex({ slug: 'bodyweight_squat', body_region: 'quad', legacy_block_slugs: ['warmup'] }), block('lower_body', 'knee_dominant'))).toBe(false)
+    expect(exerciseMatchesBlock(ex({ slug: 'banded_monster_walk', body_region: 'hip', legacy_block_slugs: ['warmup'] }), block('accessory'))).toBe(false)
+    // primary/secondary öffnen den Kraftblock, accessory den Accessory-Block
+    expect(exerciseMatchesBlock(ex({ slug: 'split_squat', strength_pattern: 'knee_dominant', legacy_block_slugs: ['secondary', 'warmup'] }), block('lower_body', 'knee_dominant'))).toBe(true)
+    expect(exerciseMatchesBlock(ex({ slug: 'goblet_squat', body_region: 'quad', legacy_block_slugs: ['accessory'] }), block('lower_body', 'knee_dominant'))).toBe(false)
+    expect(exerciseMatchesBlock(ex({ slug: 'fire_hydrant', body_region: 'hip', legacy_block_slugs: ['accessory', 'warmup'] }), block('accessory'))).toBe(true)
+    // ohne Tags bleibt alles erlaubt
+    expect(exerciseMatchesBlock(ex({ slug: 'new_squat', strength_pattern: 'knee_dominant', legacy_block_slugs: null }), block('lower_body', 'knee_dominant'))).toBe(true)
+  })
+  it('Nacken ist Accessory-Region (Sport-Gate regelt Kampfsport)', () => {
+    expect(exerciseMatchesBlock(ex({ slug: 'prone_neck_extension', body_region: 'neck', legacy_block_slugs: ['accessory'] }), block('accessory'))).toBe(true)
+  })
   it('matches accessory small-muscle regions and warmup mobility', () => {
     expect(exerciseMatchesBlock(ex({ slug: 'banded_clamshell', body_region: 'hip' }), block('accessory'))).toBe(true)
     expect(exerciseMatchesBlock(ex({ slug: 'hip_cars', category_slug: 'mobility' }), block('warmup'))).toBe(true)

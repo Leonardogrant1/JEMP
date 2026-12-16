@@ -275,7 +275,7 @@ export async function prepareGeneration(
     supabase.from('exercise_environments').select('exercise_id, environment_id'),
     supabase.from('environments').select('id, slug'),
     supabase.from('exercise_equipments').select('exercise_id, equipment_id'),
-    supabase.from('exercises').select('*, intensity_score, exercise_type, measurement_type, is_sport_specific, categories(id, slug), exercise_blocks(block_types(slug))'),
+    supabase.from('exercises').select('*, intensity_score, exercise_type, measurement_type, is_sport_specific, categories(id, slug), exercise_blocks(block_types(slug))').eq('is_live', true),
     (supabase as any).from('exercise_sport_groups').select('exercise_id, sport_group'),
     supabase.from('equipments').select('id, slug'),
   ])

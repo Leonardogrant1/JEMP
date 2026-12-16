@@ -9,7 +9,7 @@ import type { PrepareResult, SessionBuildInput } from '../generate-plan'
 import type { PlanGenerationInput } from '../types'
 import { buildLoadInputs } from './load'
 import { LIGHT_ADDITION_MIN_MINUTES } from '../week-layout-constants'
-import { buildBlockPools, filterHeavyBlockPools, isCnsMicroDoseExercise, isLoadable, isOvercomingIsometric, isWeightLoaded, matchesStrengthPattern, strengthHalf, needsCnsMicroDose, reservedHeavySlugs, withoutReserved, patternSlugWindow, pickPlanePin, preDropEmptyPools, rotatedPoolWindow, rotateSlugs, strengthPatternPools, type V2Exercise } from './pool'
+import { buildBlockPools, filterHeavyBlockPools, isCnsMicroDoseExercise, isLoadable, isOvercomingIsometric, isWeightLoaded, fillsStrengthSlot, strengthHalf, needsCnsMicroDose, reservedHeavySlugs, withoutReserved, patternSlugWindow, pickPlanePin, preDropEmptyPools, rotatedPoolWindow, rotateSlugs, strengthPatternPools, type V2Exercise } from './pool'
 import { makePlaneCounter, pickPlaneEmphasis, resolvePlaneWeights, toPatternFamily, type PatternFamily, type PlaneWeights } from './plane-emphasis'
 import { buildInjuryExclusions, filterRowsByInjury, computeInjuryAdjusted, detectPriorityConflicts, type InjuryConstraintInput } from './injury-constraints'
 
@@ -157,7 +157,7 @@ export async function prepareGenerationV2(
 
   // ── 1. Exercises incl. v2 metadata, filtered for the user ────────────────
   const [{ data: exerciseRows }, { data: exerciseEnvRows }, { data: exerciseEquipRows }, { data: exerciseBlockRows }, { data: environmentRows }, { data: exerciseContraindicationRows, error: exerciseContraindicationsError }] = await Promise.all([
-    supabase.from('exercises').select('id, slug, name, body_region, dominant_region, strength_pattern, plyo_type, plyo_slot, plyo_direction, isometric_type, family, one_rm_metric_id, load_adds_bodyweight, dosing_override, core_type, sprint_type, covered_patterns, laterality, min_level, max_level, intensity_score, measurement_type, exercise_type, mobility_type, movement_type, is_explosive, is_sport_specific, categories(id, slug)'),
+    supabase.from('exercises').select('id, slug, name, body_region, dominant_region, strength_pattern, plyo_type, plyo_slot, plyo_direction, isometric_type, family, one_rm_metric_id, load_adds_bodyweight, dosing_override, core_type, sprint_type, covered_patterns, laterality, min_level, max_level, intensity_score, measurement_type, exercise_type, mobility_type, movement_type, is_explosive, is_sport_specific, categories(id, slug)').eq('is_live', true),
     supabase.from('exercise_environments').select('exercise_id, environment_id'),
     supabase.from('exercise_equipments').select('exercise_id, equipment_id'),
     supabase.from('exercise_blocks').select('exercise_id, block_types(slug)'),
@@ -502,7 +502,7 @@ export async function prepareGenerationV2(
     const dayPool = exercisesForDay(w.day_of_week)
     return w.blocks.flatMap((block) => (block.patterns ?? []).map((p) => ({
       pattern: p.pattern, emphasis: p.emphasis,
-      pool: dayPool.filter((e) => matchesStrengthPattern(e, p.pattern) && dosable(e, block.block_type)),
+      pool: dayPool.filter((e) => fillsStrengthSlot(e, p.pattern) && dosable(e, block.block_type)),
     })))
   }))
 

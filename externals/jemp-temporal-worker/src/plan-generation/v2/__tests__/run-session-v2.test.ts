@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { ensureWarmupCns, finishWarmupActivation, findV2Violations, buildV2SessionSchema, attachBlockEmphasis, withMeasurementMarkers, zeroWarmupCooldownRest, fixInvalidLoads, stripForbiddenExercises, capLightOnlyIntensity, LIGHT_ONLY_RPE_CAP } from '../run-session-v2'
+import { ensureWarmupCns, finishWarmupActivation, findV2Violations, buildV2SessionSchema, attachBlockEmphasis, withMeasurementMarkers, zeroWarmupCooldownRest, fixInvalidLoads, stripForbiddenExercises, capLightOnlyIntensity, LIGHT_ONLY_RPE_CAP, completionSettings } from '../run-session-v2'
 
 const session = (blocks: Array<{ block_type: string; slugs: string[] }>): any => ({
   name: 'W', mode_slug: 'full', estimated_duration_minutes: 60, day_of_week: 1,
@@ -611,5 +611,14 @@ describe('finishWarmupActivation (03.12.: High Knees UND Butt Kicks, Neck Circle
     expect(finishWarmupActivation(blocks, ALL, ALL, 3)).toEqual([])
     expect(slugs(blocks)).toEqual(['hip_cars', 'shoulder_cars'])
     expect(finishWarmupActivation([{ block_type: 'cooldown', exercises: [] }], ALL, ALL, 3)).toEqual([])
+  })
+})
+
+describe('completionSettings', () => {
+  it('erster Versuch: reasoning medium, 16000 Tokens', () => {
+    expect(completionSettings(false)).toEqual({ reasoning_effort: 'medium', max_completion_tokens: 16000 })
+  })
+  it('nach einer abgeschnittenen Antwort: reasoning low', () => {
+    expect(completionSettings(true).reasoning_effort).toBe('low')
   })
 })

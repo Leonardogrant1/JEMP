@@ -99,7 +99,7 @@ export async function swapAlternativesHandler(req: Request, res: Response): Prom
     supabase.from('user_equipments').select('equipment_id').eq('user_id', user.id),
     supabase.from('user_environments').select('environment_id').eq('user_id', user.id),
     supabase.from('user_equipment_environments').select('equipment_id, environment_id').eq('user_id', user.id),
-    supabase.from('exercises').select('id, slug, name, body_region, dominant_region, strength_pattern, plyo_type, plyo_slot, core_type, sprint_type, covered_patterns, laterality, min_level, max_level, intensity_score, measurement_type, exercise_type, mobility_type, movement_type, is_explosive, is_sport_specific, thumbnail_storage_path, categories(id, slug)'),
+    supabase.from('exercises').select('id, slug, name, body_region, dominant_region, strength_pattern, plyo_type, plyo_slot, core_type, sprint_type, covered_patterns, laterality, min_level, max_level, intensity_score, measurement_type, exercise_type, mobility_type, movement_type, is_explosive, is_sport_specific, is_live, thumbnail_storage_path, categories(id, slug)'),
     supabase.from('exercise_environments').select('exercise_id, environment_id'),
     supabase.from('exercise_equipments').select('exercise_id, equipment_id'),
     supabase.from('exercise_blocks').select('exercise_id, block_types(slug)'),
@@ -250,6 +250,10 @@ export async function swapAlternativesHandler(req: Request, res: Response): Prom
   const exercises: CatalogExercise[] = (exerciseRows ?? []).map(toV2)
   const currentExercise = exercises.find((e) => e.id === (row as any).exercise_id)
   if (!currentExercise) { res.status(404).json({ error: 'Not found' }); return }
+  // Abgeschaltete Übungen (is_live = false) sind keine Alternativen — die aktuelle
+  // darf aber abgeschaltet sein (Altplan), deshalb erst nach dem find.
+  const liveIds = new Set((exerciseRows ?? []).filter((r: any) => r.is_live !== false).map((r: any) => r.id))
+  const liveExercises = exercises.filter((e) => liveIds.has(e.id))
 
   // 3. Pool + Vorgaben
   // Verletzungs-Constraint (Task 7, Review Focus 5): blockierte Übungen raus,
@@ -259,7 +263,7 @@ export async function swapAlternativesHandler(req: Request, res: Response): Prom
   // injuryExclusions wandert zusätzlich mit in buildSwapPool (Defense-in-Depth
   // für blocked + light_only-Heavy-Gate, siehe swap-pool.ts inGroup).
   const { alternatives, locked } = buildSwapPool({
-    exercises: applyInjuryExclusions(exercises, injuryExclusions), maps: filterMaps, sportGate,
+    exercises: applyInjuryExclusions(liveExercises, injuryExclusions), maps: filterMaps, sportGate,
     dayEnvId: session.environment_id ?? null,
     blockTypeSlug, currentExercise,
     assignedPattern: (row as any).assigned_pattern ?? null,

@@ -601,6 +601,18 @@ export function capLightOnlyIntensity(
   return capped
 }
 
+/** Token-Budget je Versuch (15.12.): Mit 8000 Tokens und reasoning medium
+ *  schnitt das Modell bei vollen 90-Min-Sessions ab (finish_reason length).
+ *  Dreimal abgeschnitten = „no usable completion", der Plan scheiterte — so
+ *  am 15.12. bei einem frisch zahlenden Nutzer. Nach einem Abbruch denkt der
+ *  nächste Versuch weniger, statt dasselbe Budget erneut zu verbrauchen. */
+export function completionSettings(previousTruncated: boolean): {
+  reasoning_effort: 'low' | 'medium'
+  max_completion_tokens: number
+} {
+  return { reasoning_effort: previousTruncated ? 'low' : 'medium', max_completion_tokens: 16000 }
+}
+
 export async function runSessionV2(
   input: V2SessionContext & {
     userContext: string
@@ -668,6 +680,7 @@ export async function runSessionV2(
 
   let feedback: string | undefined
   let lastSession: z.infer<typeof schema> | undefined
+  let truncated = false
   const MAX_ATTEMPTS = 3
 
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
@@ -680,12 +693,13 @@ export async function runSessionV2(
       // harten Regeln sichert weiterhin der Validator.
       model: 'gpt-5.4-mini',
       messages: [{ role: 'user', content: prompt }],
-      reasoning_effort: 'medium',
+      ...completionSettings(truncated),
       response_format: zodResponseFormat(schema, 'data'),
-      max_completion_tokens: 8000,
     })
     const choice = completion.choices[0]
     if (choice.finish_reason === 'length' || !choice.message.content) {
+      truncated = true
+      console.warn(`runSessionV2 day ${day.day_of_week} attempt ${attempt}: keine verwertbare Antwort (finish_reason ${choice.finish_reason}, ${completion.usage?.completion_tokens ?? '?'} Tokens)`)
       feedback = 'Antwort abgeschnitten — kompakter antworten.'
       continue
     }

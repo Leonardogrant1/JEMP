@@ -2,7 +2,7 @@
 // wird importiert und gebundelt, nie kopiert. Deploy-Kopplung beachten:
 // Änderungen an v2/pool.ts oder v2/exercise-filter.ts brauchen API-Redeploy.
 import { makeExerciseFilter, type ExerciseFilterMaps } from '../../../jemp-temporal-worker/src/plan-generation/v2/exercise-filter'
-import { exerciseMatchesBlock, isCnsMicroDoseExercise, matchesStrengthPattern, RUNNING_LANE_DRILL_SLUGS, STRENGTH_BLOCK_TYPES, STRENGTH_PATTERNS, type V2Exercise } from '../../../jemp-temporal-worker/src/plan-generation/v2/pool'
+import { exerciseMatchesBlock, isCnsMicroDoseExercise, fillsStrengthSlot, matchesStrengthPattern, RUNNING_LANE_DRILL_SLUGS, STRENGTH_BLOCK_TYPES, STRENGTH_PATTERNS, type V2Exercise } from '../../../jemp-temporal-worker/src/plan-generation/v2/pool'
 import { effectiveRegion } from '../../../jemp-temporal-worker/src/plan-generation/taxonomy'
 import type { InjuryExclusions } from '../../../jemp-temporal-worker/src/plan-generation/v2/injury-constraints'
 
@@ -142,7 +142,7 @@ export function buildSwapPool(input: SwapPoolInput): SwapPoolResult {
         || e.body_region === 'full_body' || currentExercise.body_region === 'full_body'
       if (!matches) return false
     }
-    if (patterns.length > 0 && !patterns.some((p) => matchesStrengthPattern(e, p))) return false
+    if (patterns.length > 0 && !patterns.some((p) => fillsStrengthSlot(e, p))) return false
     if (heavy && (e.movement_type !== 'sagittal' || (e.intensity_score ?? 5) < 5)) return false
     // Verletzungs-Constraint (Task 7, erweitert Finding 2): light_only raus,
     // wenn der Slot heavy ist — dieselbe Regel wie patternSlugWindow im

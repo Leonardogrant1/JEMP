@@ -123,8 +123,9 @@ export const STRENGTH_PATTERNS = ['push_vertical', 'push_horizontal', 'pull_vert
 export const SWAPPABLE_BLOCK_TYPES = ['warmup', 'cooldown', 'core', 'plyo', 'accessory', 'optional', 'lower_strength', 'upper_strength', 'push', 'pull', 'lower_body'] as const
 
 // 'forearm' (03.12.): Griffkraft ist funktionell (Kampfsport) UND Kür — darum
-// in beiden Füller-Blöcken.
-const ACCESSORY_REGIONS = new Set(['groin', 'hip', 'calf', 'ankle', 'forearm'])
+// in beiden Füller-Blöcken. 'neck' (15.12.): Nackenkraft, per Sport-Gate nur
+// Kampfsport (is_sport_specific + exercise_sport_groups).
+const ACCESSORY_REGIONS = new Set(['groin', 'hip', 'calf', 'ankle', 'forearm', 'neck'])
 // Optional-Block (Kür): isolierte Small-Muscle-Arbeit — bewusst getrennt vom
 // funktionellen Accessory, damit Show-Muskeln nie Prophylaxe verdrängen.
 // 'shoulder' (QA 09.10.): pattern-lose Schulter-Übungen sind Isolationen
@@ -163,6 +164,22 @@ export function matchesStrengthPattern(ex: V2Exercise, pattern: string): boolean
     : pattern.startsWith('push') ? 'push' : 'pull'
   if ((wanted === 'push' || wanted === 'pull') && OPTIONAL_REGIONS.has(effectiveRegion(ex) ?? '')) return false
   return coarsePattern(ex) === wanted
+}
+
+/** Block-Tags in Kraft- und Accessory-Block (Tag-Audit 15.12.): trägt eine Übung
+ *  Tags, entscheiden sie — Kraftblock nur mit primary/secondary, Accessory nur mit
+ *  accessory. So bleiben Aktivierungen (Monster Walk, Bodyweight Squat ab Level 30 …)
+ *  im Warm-up, obwohl Region/Muster sie zuließen. Ohne Tags bleibt alles erlaubt. */
+export function blockTagsAllow(ex: V2Exercise, tags: readonly string[]): boolean {
+  if (!ex.legacy_block_slugs || ex.legacy_block_slugs.length === 0) return true
+  return tags.some((t) => ex.legacy_block_slugs!.includes(t))
+}
+
+const STRENGTH_SLOT_TAGS = ['primary', 'secondary'] as const
+
+/** Übung darf einen Muster-Slot im Kraftblock füllen: Muster passt UND Tags erlauben es. */
+export function fillsStrengthSlot(ex: V2Exercise, pattern: string): boolean {
+  return matchesStrengthPattern(ex, pattern) && blockTagsAllow(ex, STRENGTH_SLOT_TAGS)
 }
 
 /** Pro gefordertem Pattern ein eigener Pool (für Prompt-Gruppierung + Validator). */
@@ -336,7 +353,7 @@ export function strengthPatternPools(
   patterns: Array<{ pattern: string }>,
 ): Map<string, V2Exercise[]> {
   return new Map(patterns.map((p) => [p.pattern,
-    exercises.filter((e) => matchesStrengthPattern(e, p.pattern) && !isOvercomingIsometric(e))]))
+    exercises.filter((e) => fillsStrengthSlot(e, p.pattern) && !isOvercomingIsometric(e))]))
 }
 
 /** Überwindende Isometrie (maximaler Zug/Druck gegen festen Widerstand, z. B.
@@ -383,11 +400,11 @@ export function exerciseMatchesBlock(ex: V2Exercise, blockDef: PlannedWorkoutBlo
     case 'pull':
     case 'lower_body':
       // Legacy-Blocktypen (Alt-Pläne/Übergang): Variante ist das Pattern.
-      return blockDef.variant !== null && matchesStrengthPattern(ex, blockDef.variant)
+      return blockDef.variant !== null && fillsStrengthSlot(ex, blockDef.variant)
     case 'lower_strength':
     case 'upper_strength':
       // Spec 2026-10-10 §1.2: der Block fordert eine Pattern-Liste.
-      return (blockDef.patterns ?? []).some((p) => matchesStrengthPattern(ex, p.pattern))
+      return (blockDef.patterns ?? []).some((p) => fillsStrengthSlot(ex, p.pattern))
     case 'core': {
       // Composition-Rework (§1.5/§2.3): core_type ist das Zugehörigkeits-Gate
       // ("ist Core-Übung"); Verfeinerung über movement_type + is_explosive.
@@ -412,7 +429,7 @@ export function exerciseMatchesBlock(ex: V2Exercise, blockDef: PlannedWorkoutBlo
     case 'accessory': {
       const region = effectiveRegion(ex)
       return ex.category_slug === 'strength' && ex.strength_pattern === null && ex.core_type === null
-        && region !== null && ACCESSORY_REGIONS.has(region)
+        && region !== null && ACCESSORY_REGIONS.has(region) && blockTagsAllow(ex, ['accessory'])
     }
     case 'optional': {
       const region = effectiveRegion(ex)
