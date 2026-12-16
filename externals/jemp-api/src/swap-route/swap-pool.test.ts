@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import { buildSwapPool } from './swap-pool'
 import type { V2Exercise } from '../../../jemp-temporal-worker/src/plan-generation/v2/pool'
 import type { ExerciseFilterMaps } from '../../../jemp-temporal-worker/src/plan-generation/v2/exercise-filter'
+import { swapSlotSpec } from '../../../jemp-temporal-worker/src/plan-generation/v3/candidates'
+import type { V3Exercise } from '../../../jemp-temporal-worker/src/plan-generation/v3/types'
 
 let n = 0
 function mkEx(over: Partial<V2Exercise>): V2Exercise {
@@ -304,4 +306,76 @@ test('Finding 2: light_only scheidet auch am heavy Plyo-Lead-Block aus (kein Pat
     injuryExclusions: exclusions,
   })
   assert.deepEqual(lightResult.alternatives.map(a => a.slug), ['depth_jump'])
+})
+
+// ── v3-Pläne (Task 18): fillsSlot statt Muster-/Region-/Tag-Prüfung ─────────
+function mkV3(over: Partial<V3Exercise>): V3Exercise & { categories: { id: string } } {
+  return {
+    ...withCat(mkEx({})), roles: ['kraft'], heavy_ok: false, focus: null, role_max_level: null,
+    load_class: 1, user_level: 50, power_type: null, ...over,
+  }
+}
+function v3Input(all: V3Exercise[], current: V3Exercise, blockTypeSlug: string,
+  assignedPattern: string | null = null, patternEmphasis: 'heavy' | 'normal' | null = null) {
+  const spec = swapSlotSpec(blockTypeSlug, current, assignedPattern, patternEmphasis)
+  assert.ok(spec)
+  return {
+    exercises: all, maps: mkMaps(), sportGate: gate, dayEnvId: null,
+    blockTypeSlug, currentExercise: current, assignedPattern, patternEmphasis,
+    v3: { spec, byId: new Map(all.map((e) => [e.id, e])) },
+  }
+}
+
+test('v3: Accessory mit Fokus leiste → nur leiste-Alternativen', () => {
+  const cur = mkV3({ slug: 'copenhagen', roles: ['accessory'], focus: 'leiste', body_region: 'hip', strength_pattern: null })
+  const leiste = mkV3({ slug: 'adductor_slide', roles: ['accessory'], focus: 'leiste', body_region: 'hip', strength_pattern: null })
+  const huefte = mkV3({ slug: 'clamshell', roles: ['accessory'], focus: 'huefte', body_region: 'hip', strength_pattern: null })
+  const noRole = mkV3({ slug: 'adductor_squeeze', roles: ['warmup_mobility'], focus: 'leiste', body_region: 'hip', strength_pattern: null })
+  const r = buildSwapPool(v3Input([cur, leiste, huefte, noRole], cur, 'accessory'))
+  assert.deepEqual(r.alternatives.map(a => a.slug), ['adductor_slide'])
+})
+test('v3: schwerer Kraft-Slot → nur heavy_ok (statt Ebene/Intensität wie v2)', () => {
+  const cur = mkV3({ slug: 'back_squat', strength_pattern: 'knee_dominant', heavy_ok: true })
+  const ok = mkV3({ slug: 'lateral_squat', strength_pattern: 'knee_dominant', heavy_ok: true, movement_type: 'frontal', intensity_score: 4 })
+  const notOk = mkV3({ slug: 'goblet_squat', strength_pattern: 'knee_dominant', heavy_ok: false, intensity_score: 8 })
+  const heavy = buildSwapPool(v3Input([cur, ok, notOk], cur, 'lower_strength', 'knee_dominant', 'heavy'))
+  assert.deepEqual(heavy.alternatives.map(a => a.slug), ['lateral_squat'])
+  const normal = buildSwapPool(v3Input([cur, ok, notOk], cur, 'lower_strength', 'knee_dominant', 'normal'))
+  assert.deepEqual(normal.alternatives.map(a => a.slug).sort(), ['goblet_squat', 'lateral_squat'])
+})
+test('v3: Band-Row erscheint hinter der Kurzhantel-Row (Lastklasse absteigend)', () => {
+  const cur = mkV3({ slug: 'barbell_row', strength_pattern: 'pull_horizontal', load_class: 3 })
+  const band = mkV3({ slug: 'a_band_row', strength_pattern: 'pull_horizontal', load_class: 1 })
+  const db = mkV3({ slug: 'z_dumbbell_row', strength_pattern: 'pull_horizontal', load_class: 2 })
+  const r = buildSwapPool(v3Input([cur, band, db], cur, 'upper_strength', 'pull_horizontal', 'normal'))
+  assert.deepEqual(r.alternatives.map(a => a.slug), ['z_dumbbell_row', 'a_band_row'])
+})
+test('v3: Power-Block behält den power_type (Power Clean → ballistic, nicht Box Jump)', () => {
+  const cur = mkV3({ slug: 'power_clean', roles: ['plyo'], category_slug: 'strength', power_type: 'ballistic', strength_pattern: null })
+  const hang = mkV3({ slug: 'hang_clean', roles: ['plyo'], category_slug: 'strength', power_type: 'ballistic', strength_pattern: null })
+  const box = mkV3({ slug: 'box_jump', roles: ['plyo'], category_slug: 'jumps', power_type: 'plyometric', strength_pattern: null })
+  const r = buildSwapPool(v3Input([cur, hang, box], cur, 'plyo'))
+  assert.deepEqual(r.alternatives.map(a => a.slug), ['hang_clean'])
+})
+test('v3: ohne Alternative mit gleichem Schlüssel fällt der Tausch auf die Rolle zurück', () => {
+  const cur = mkV3({ slug: 'power_clean', roles: ['plyo'], category_slug: 'strength', power_type: 'ballistic', strength_pattern: null })
+  const box = mkV3({ slug: 'box_jump', roles: ['plyo'], category_slug: 'jumps', power_type: 'plyometric', strength_pattern: null })
+  const r = buildSwapPool(v3Input([cur, box], cur, 'plyo'))
+  assert.deepEqual(r.alternatives.map(a => a.slug), ['box_jump'])
+})
+test('v3: Level-Grenze je Rolle (role_max_level) statt max_level', () => {
+  const cur = mkV3({ slug: 'dumbbell_rdl', roles: ['kraft', 'accessory'], strength_pattern: 'hip_dominant' })
+  const tooEasy = mkV3({ slug: 'glute_bridge', strength_pattern: 'hip_dominant', role_max_level: { kraft: 30 } })
+  const fine = mkV3({ slug: 'kb_rdl', strength_pattern: 'hip_dominant', max_level: 30, role_max_level: { kraft: 80 } })
+  const r = buildSwapPool(v3Input([cur, tooEasy, fine], cur, 'lower_strength', 'hip_dominant', 'normal'))
+  assert.deepEqual(r.alternatives.map(a => a.slug), ['kb_rdl'])
+})
+test('v3: light_only scheidet am schweren Slot aus, im normalen nicht', () => {
+  const cur = mkV3({ slug: 'back_squat', strength_pattern: 'knee_dominant', heavy_ok: true })
+  const lo = mkV3({ slug: 'front_squat', strength_pattern: 'knee_dominant', heavy_ok: true })
+  const exclusions = { blockedIds: new Set<string>(), lightOnlyIds: new Set([lo.id]), acute: false }
+  const heavy = buildSwapPool({ ...v3Input([cur, lo], cur, 'lower_strength', 'knee_dominant', 'heavy'), injuryExclusions: exclusions })
+  assert.equal(heavy.alternatives.length, 0)
+  const normal = buildSwapPool({ ...v3Input([cur, lo], cur, 'lower_strength', 'knee_dominant', 'normal'), injuryExclusions: exclusions })
+  assert.deepEqual(normal.alternatives.map(a => a.slug), ['front_squat'])
 })

@@ -5,6 +5,8 @@ import { makeExerciseFilter, type ExerciseFilterMaps } from '../../../jemp-tempo
 import { exerciseMatchesBlock, isCnsMicroDoseExercise, fillsStrengthSlot, matchesStrengthPattern, RUNNING_LANE_DRILL_SLUGS, STRENGTH_BLOCK_TYPES, STRENGTH_PATTERNS, type V2Exercise } from '../../../jemp-temporal-worker/src/plan-generation/v2/pool'
 import { effectiveRegion } from '../../../jemp-temporal-worker/src/plan-generation/taxonomy'
 import type { InjuryExclusions } from '../../../jemp-temporal-worker/src/plan-generation/v2/injury-constraints'
+import { fillsSlot, withinRoleLevel } from '../../../jemp-temporal-worker/src/plan-generation/v3/candidates'
+import type { SlotSpec, V3Exercise } from '../../../jemp-temporal-worker/src/plan-generation/v3/types'
 
 export type SwapPoolInput = {
   exercises: V2Exercise[]
@@ -34,6 +36,12 @@ export type SwapPoolInput = {
    *  Semantik wie patternSlugWindow im Worker). Optional für Tests/Alt-Pläne
    *  ohne geladene Constraints. */
   injuryExclusions?: InjuryExclusions
+  /** v3-Plan (Task 18): Slot aus swapSlotSpec + Katalog als V3Exercise (Rollen,
+   *  heavy_ok, Fokus, Power-Typ, Lastklasse, Level je Rolle). Gesetzt ersetzt
+   *  fillsSlot die Muster-, Region- und Tag-Prüfung, das Level-Gate läuft über
+   *  withinRoleLevel statt max_level, sortiert wird zuerst nach Lastklasse.
+   *  Ohne v3 bleibt alles wie bisher. */
+  v3?: { spec: SlotSpec; byId: Map<string, V3Exercise> }
 }
 export type SwapPoolResult = {
   alternatives: V2Exercise[]
@@ -105,6 +113,7 @@ function isHeavy(current: V2Exercise, patternEmphasis: string | null, blockTypeS
 }
 
 export function buildSwapPool(input: SwapPoolInput): SwapPoolResult {
+  if (input.v3) return buildV3SwapPool(input, input.v3)
   const { exercises, maps, sportGate, dayEnvId, blockTypeSlug, currentExercise } = input
   const blockDef = blockDefFor(blockTypeSlug, currentExercise)
   const isStrengthBlock = STRENGTH_BLOCK_TYPES.has(blockTypeSlug)
@@ -169,6 +178,61 @@ export function buildSwapPool(input: SwapPoolInput): SwapPoolResult {
       const catId = ((exercise as any).categories as { id?: string } | null)?.id
       const level = catId ? maps.levelByCategoryId.get(catId) : undefined
       return level !== undefined && level < exercise.min_level
+    })
+    .sort((a, b) => a.unlock_level - b.unlock_level)
+    .slice(0, LOCKED_LIMIT)
+
+  return { alternatives, locked }
+}
+
+/** v3-Tausch (Task 18): dieselbe Slot-Semantik wie der Generator (fillsSlot),
+ *  Ort/Equipment/Mindestlevel über den v2-Filter, Höchstlevel je Rolle über
+ *  withinRoleLevel. Festes Kontingent (Power-Typ, Fokus, Ebene, Sprint-Typ)
+ *  bleibt erhalten; gibt es dafür keine Alternative, fällt der Tausch wie der
+ *  Generator auf die Rolle ohne Schlüssel zurück (Rückfall statt leerem Sheet). */
+function buildV3SwapPool(input: SwapPoolInput, v3: NonNullable<SwapPoolInput['v3']>): SwapPoolResult {
+  const strict = poolForSpec(input, v3, v3.spec)
+  if (strict.alternatives.length > 0 || v3.spec.quotaKey === undefined) return strict
+  const { dimension: _d, quotaKey: _k, ...relaxed } = v3.spec
+  return poolForSpec(input, v3, relaxed)
+}
+
+function poolForSpec(input: SwapPoolInput, v3: NonNullable<SwapPoolInput['v3']>, spec: SlotSpec): SwapPoolResult {
+  const { exercises, maps, sportGate, dayEnvId, currentExercise } = input
+  // Ort, Equipment und Mindestlevel wie v2; das Höchstlevel prüft withinRoleLevel.
+  const fullFilter = makeExerciseFilter(maps, dayEnvId, { ignoreMaxLevel: true })
+  const noLevelFilter = makeExerciseFilter({ ...maps, hasLevelData: false }, dayEnvId)
+  const heavySlot = spec.emphasis === 'heavy' || input.blockEmphasis === 'heavy'
+
+  const inGroup = (e: V2Exercise): boolean => {
+    if (e.id === currentExercise.id) return false
+    if (input.excludeExerciseIds?.has(e.id)) return false
+    if (input.injuryExclusions?.blockedIds.has(e.id)) return false
+    if (!sportGate(e as any)) return false
+    const ex = v3.byId.get(e.id)
+    // Fail-closed: ohne v3-Daten keine Alternative.
+    if (!ex) return false
+    const lightOnly = ex.light_only || (input.injuryExclusions?.lightOnlyIds.has(e.id) ?? false)
+    if (heavySlot && lightOnly) return false
+    return fillsSlot({ ...ex, light_only: lightOnly }, spec)
+  }
+  const loadClass = (e: V2Exercise) => v3.byId.get(e.id)?.load_class ?? 1
+
+  const alternatives = exercises
+    .filter((e) => inGroup(e) && fullFilter(e as any) && withinRoleLevel(v3.byId.get(e.id)!, spec.role, v3.byId.get(e.id)!.user_level))
+    .sort((a, b) =>
+      loadClass(b) - loadClass(a)
+      || Number(b.movement_type === currentExercise.movement_type) - Number(a.movement_type === currentExercise.movement_type)
+      || a.slug.localeCompare(b.slug))
+
+  // Locked wie v2: nur Übungen, die allein am Mindestlevel scheitern.
+  const altIds = new Set(alternatives.map((a) => a.id))
+  const locked = !maps.hasLevelData ? [] : exercises
+    .filter((e) => inGroup(e) && !altIds.has(e.id) && noLevelFilter(e as any))
+    .map((e) => ({ exercise: e, unlock_level: e.min_level }))
+    .filter(({ exercise }) => {
+      const level = v3.byId.get(exercise.id)!.user_level
+      return level !== null && level < exercise.min_level
     })
     .sort((a, b) => a.unlock_level - b.unlock_level)
     .slice(0, LOCKED_LIMIT)

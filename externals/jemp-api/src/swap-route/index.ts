@@ -5,7 +5,10 @@ import type { Request, Response } from 'express'
 import { createClient } from '@supabase/supabase-js'
 import { buildSwapPool } from './swap-pool'
 import { derivePrescription, type CurrentPrescription } from './prescription'
-import { makeSportGate, type ExerciseFilterMaps } from '../../../jemp-temporal-worker/src/plan-generation/v2/exercise-filter'
+import { makeSportGate, usableEquipmentIds, type ExerciseFilterMaps } from '../../../jemp-temporal-worker/src/plan-generation/v2/exercise-filter'
+import { swapSlotSpec } from '../../../jemp-temporal-worker/src/plan-generation/v3/candidates'
+import { loadClassOf } from '../../../jemp-temporal-worker/src/plan-generation/v3/load-class'
+import type { AccessoryFocus, ExerciseRole, PowerType, V3Exercise } from '../../../jemp-temporal-worker/src/plan-generation/v3/types'
 import type { V2Exercise } from '../../../jemp-temporal-worker/src/plan-generation/v2/pool'
 import {
   buildInjuryExclusions, activeInjuryConstraints, applyInjuryExclusions,
@@ -48,7 +51,8 @@ export async function swapAlternativesHandler(req: Request, res: Response): Prom
       is_amrap, target_rounds, workout_plan_session_block_exercise_id,
       workout_session_blocks!inner ( block_types ( slug ),
         workout_plan_session_blocks ( emphasis ),
-        workout_sessions!inner ( id, user_id, scheduled_at, environment_id ) )`)
+        workout_sessions!inner ( id, user_id, scheduled_at, environment_id,
+          workout_plans ( generator_version ) ) )`)
     .eq('id', req.params.blockExerciseId)
     .maybeSingle()
   if (rowError) {
@@ -62,6 +66,8 @@ export async function swapAlternativesHandler(req: Request, res: Response): Prom
   // in buildSwapPool — ein heavy Plyo-Lead-Block hat kein Pattern und wird
   // vom bestehenden `heavy`-Flag (Pattern-Kontext) nicht erfasst.
   const blockEmphasis = (row as any).workout_session_blocks?.workout_plan_session_blocks?.emphasis as 'heavy' | 'normal' | 'light' | null ?? null
+  // v3-Pläne (Task 18) tauschen über die Slot-Semantik des v3-Generators.
+  const isV3 = (session?.workout_plans as { generator_version?: string | null } | null)?.generator_version === 'v3'
 
   // 2. User-Presets + Übungskatalog (Selects wie prepareGenerationV2/prepare-
   // plan-generation) — alles in EINEM Fan-out (Review 20.10., K3): Session-
@@ -99,13 +105,14 @@ export async function swapAlternativesHandler(req: Request, res: Response): Prom
     supabase.from('user_equipments').select('equipment_id').eq('user_id', user.id),
     supabase.from('user_environments').select('environment_id').eq('user_id', user.id),
     supabase.from('user_equipment_environments').select('equipment_id, environment_id').eq('user_id', user.id),
-    supabase.from('exercises').select('id, slug, name, body_region, dominant_region, strength_pattern, plyo_type, plyo_slot, core_type, sprint_type, covered_patterns, laterality, min_level, max_level, intensity_score, measurement_type, exercise_type, mobility_type, movement_type, is_explosive, is_sport_specific, is_live, thumbnail_storage_path, categories(id, slug)'),
+    // v3-Felder nur für v3-Pläne: der v2-Pfad bleibt unverändert.
+    supabase.from('exercises').select(`id, slug, name, body_region, dominant_region, strength_pattern, plyo_type, plyo_slot, core_type, sprint_type, covered_patterns, laterality, min_level, max_level, intensity_score, measurement_type, exercise_type, mobility_type, movement_type, is_explosive, is_sport_specific, is_live, thumbnail_storage_path, categories(id, slug)${isV3 ? ', plyo_direction, isometric_type, family, roles, heavy_ok, focus, role_max_level, power_type' : ''}`),
     supabase.from('exercise_environments').select('exercise_id, environment_id'),
     supabase.from('exercise_equipments').select('exercise_id, equipment_id'),
     supabase.from('exercise_blocks').select('exercise_id, block_types(slug)'),
     supabase.from('exercise_regions').select('exercise_id, region, role'),
     supabase.from('exercise_sport_groups').select('exercise_id, sport_group'),
-    supabase.from('equipments').select('id, name_i18n'),
+    supabase.from('equipments').select('id, slug, name_i18n'),
     // Session-Dedupe (QA 19.10.): bereits in dieser Session verplante Übungen
     // sind keine Alternativen. Zweistufig statt Embedded-Join: PostgREST packt
     // den Session-Filter sonst in ein korreliertes LATERAL-Subquery mit LIMIT,
@@ -255,6 +262,40 @@ export async function swapAlternativesHandler(req: Request, res: Response): Prom
   const liveIds = new Set((exerciseRows ?? []).filter((r: any) => r.is_live !== false).map((r: any) => r.id))
   const liveExercises = exercises.filter((e) => liveIds.has(e.id))
 
+  // v3 (Task 18): Slot aus der aktuellen Übung, Katalog als V3Exercise. Lastklasse
+  // je Übung über das am Tag nutzbare Equipment (wie loadClassForDay im Worker).
+  let v3: { spec: NonNullable<ReturnType<typeof swapSlotSpec>>; byId: Map<string, V3Exercise> } | undefined
+  if (isV3) {
+    const equipmentSlugById = new Map((equipmentRows ?? []).map((r: any) => [r.id as string, r.slug as string]))
+    const usable = usableEquipmentIds(filterMaps, session.environment_id ?? null)
+    const rowById = new Map((exerciseRows ?? []).map((r: any) => [r.id as string, r]))
+    const byId = new Map<string, V3Exercise>()
+    for (const e of exercises) {
+      const r: any = rowById.get(e.id)
+      const usableSlugs = [...(equipByExercise.get(e.id) ?? [])]
+        .filter((id) => usable.has(id)).map((id) => equipmentSlugById.get(id) ?? '')
+      const categoryId = e.categories?.id
+      byId.set(e.id, {
+        ...e,
+        plyo_direction: r.plyo_direction ?? null,
+        isometric_type: r.isometric_type ?? null,
+        family: r.family ?? null,
+        light_only: injuryExclusions.lightOnlyIds.has(e.id),
+        roles: (r.roles ?? []) as ExerciseRole[],
+        heavy_ok: r.heavy_ok ?? false,
+        focus: (r.focus ?? null) as AccessoryFocus | null,
+        role_max_level: r.role_max_level ?? null,
+        power_type: (r.power_type ?? null) as PowerType | null,
+        load_class: loadClassOf(usableSlugs),
+        user_level: filterMaps.hasLevelData && categoryId ? (filterMaps.levelByCategoryId.get(categoryId) ?? null) : null,
+      })
+    }
+    const spec = swapSlotSpec(blockTypeSlug, byId.get(currentExercise.id)!,
+      (row as any).assigned_pattern ?? null, (row as any).pattern_emphasis ?? null)
+    // Blocktyp ohne v3-Rolle (Warm-up, Cooldown) oder Kraft ohne Muster: v2-Tausch.
+    if (spec) v3 = { spec, byId }
+  }
+
   // 3. Pool + Vorgaben
   // Verletzungs-Constraint (Task 7, Review Focus 5): blockierte Übungen raus,
   // BEVOR buildSwapPool alternatives/locked berechnet — currentExercise bleibt
@@ -271,6 +312,7 @@ export async function swapAlternativesHandler(req: Request, res: Response): Prom
     blockEmphasis,
     excludeExerciseIds: sessionExerciseIds,
     injuryExclusions,
+    v3,
   })
 
   const currentPrescription: CurrentPrescription = {
