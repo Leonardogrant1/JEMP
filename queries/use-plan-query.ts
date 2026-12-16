@@ -31,7 +31,7 @@ async function fetchActivePlan(userId: string) {
         supabase
             .from('workout_plan_sessions')
             .select(`
-                id, plan_id, name, description, session_type, day_of_week,
+                id, plan_id, name, description, session_type, day_of_week, week_index,
                 estimated_duration_minutes, mode_slug, flexible_window,
                 workout_plan_session_blocks(
                     emphasis,

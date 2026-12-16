@@ -21,6 +21,7 @@ const MAX_REPEATS = 5;
  * auf workout_sessions selbst (user_id + completed_at treffen den Teilindex).
  */
 async function fetchSessionRepeats({ sessionId, userId, planSessionId, completedAt }: RepeatsArgs): Promise<SessionRepeat[]> {
+    const planSessionIds = await sameUnitPlanSessionIds(planSessionId);
     const { data, error } = await supabase
         .from('workout_sessions')
         .select(`
@@ -34,7 +35,7 @@ async function fetchSessionRepeats({ sessionId, userId, planSessionId, completed
         `)
         .eq('user_id', userId)
         .eq('status', 'completed')
-        .eq('workout_plan_session_id', planSessionId)
+        .in('workout_plan_session_id', planSessionIds)
         .neq('id', sessionId)
         .lt('completed_at', completedAt)
         .order('completed_at', { ascending: false })
@@ -56,6 +57,29 @@ async function fetchSessionRepeats({ sessionId, userId, planSessionId, completed
             }))),
         }))
         .reverse();
+}
+
+/**
+ * v3-Pläne haben je Wochentag vier Vorlagen (week_index 1–4, Spec 2026-12-15
+ * §6) — jede Woche zeigt auf ihre eigene. Dieselbe Einheit sind daher alle
+ * Vorlagen des Plans mit gleichem Wochentag und Session-Typ. Bei Altplänen
+ * ist das genau die eine Vorlage.
+ */
+async function sameUnitPlanSessionIds(planSessionId: string): Promise<string[]> {
+    const { data: template } = await supabase
+        .from('workout_plan_sessions')
+        .select('plan_id, day_of_week, session_type')
+        .eq('id', planSessionId)
+        .maybeSingle();
+    if (!template?.plan_id) return [planSessionId];
+    const { data: siblings } = await supabase
+        .from('workout_plan_sessions')
+        .select('id')
+        .eq('plan_id', template.plan_id)
+        .eq('day_of_week', template.day_of_week)
+        .eq('session_type', template.session_type);
+    const ids = (siblings ?? []).map((s) => s.id);
+    return ids.includes(planSessionId) ? ids : [planSessionId, ...ids];
 }
 
 export function useSessionRepeatsQuery(session: {

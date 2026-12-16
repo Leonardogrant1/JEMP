@@ -21,6 +21,7 @@ import { getDayVariant, isPlanCompleted, toDatabaseDow } from '@/helpers/session
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useGuide } from '@/hooks/use-guide';
 import { useCompletedSessionCountQuery } from '@/queries/use-completed-session-count-query';
+import { templatesForWeek, weekIndexFor } from '@/lib/plan-week-index';
 import { trackerManager } from '@/lib/tracking/tracker-manager';
 import { useOpenNewPlan } from '@/hooks/use-open-new-plan';
 import { useEquipmentSanityCheck } from '@/hooks/use-equipment-sanity-check';
@@ -97,14 +98,19 @@ export default function PlanScreen() {
     // Map day_of_week (1=Mo…7=So) → plan template session. Flexible Templates
     // (Mobility/Sprint) bleiben draußen: ihr day_of_week ist nur die Generator-
     // Empfehlung, der User platziert sie selbst über die FlexibleWeekList.
+    // v3-Pläne haben vier Wochen-Vorlagen: nur die der angezeigten Woche.
+    const planStartDate = plan?.start_date ?? null;
     const planSessionByDow = useMemo(() => {
         const map = new Map<number, PlanSession>();
-        for (const ps of planSessions) {
+        const weekTemplates = planStartDate
+            ? templatesForWeek(planSessions, weekIndexFor(weekDays[0], planStartDate))
+            : planSessions;
+        for (const ps of weekTemplates) {
             if ((ps.flexible_window?.length ?? 0) > 0) continue;
             map.set(ps.day_of_week, ps);
         }
         return map;
-    }, [planSessions]);
+    }, [planSessions, planStartDate, weekDays]);
 
 
     // Days in current week that have at least one session (real or plan-template preview)

@@ -1027,14 +1027,14 @@ isOneToOne: false
                   ]
                 },"workout_plan_sessions": {
                   Row: {
-                    "created_at": string | null,"day_of_week": number,"description": string | null,"dropped_blocks": Json | null,"environment_id": string,"estimated_duration_minutes": number | null,"flexible_window": (number)[] | null,"id": string,"mode_slug": string | null,"name": string,"order_index": number,"pause_between_sets": number,"plan_id": string | null,"session_type": Database["public"]['Enums']["session_type"],"updated_at": string | null
+                    "created_at": string | null,"day_of_week": number,"description": string | null,"dropped_blocks": Json | null,"environment_id": string,"estimated_duration_minutes": number | null,"flexible_window": (number)[] | null,"id": string,"mode_slug": string | null,"name": string,"order_index": number,"pause_between_sets": number,"plan_id": string | null,"session_type": Database["public"]['Enums']["session_type"],"updated_at": string | null,"week_index": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string | null,"day_of_week": number,"description"?: string | null,"dropped_blocks"?: Json | null,"environment_id": string,"estimated_duration_minutes"?: number | null,"flexible_window"?: (number)[] | null,"id"?: string,"mode_slug"?: string | null,"name": string,"order_index": number,"pause_between_sets"?: number,"plan_id"?: string | null,"session_type": Database["public"]['Enums']["session_type"],"updated_at"?: string | null
+                    "created_at"?: string | null,"day_of_week": number,"description"?: string | null,"dropped_blocks"?: Json | null,"environment_id": string,"estimated_duration_minutes"?: number | null,"flexible_window"?: (number)[] | null,"id"?: string,"mode_slug"?: string | null,"name": string,"order_index": number,"pause_between_sets"?: number,"plan_id"?: string | null,"session_type": Database["public"]['Enums']["session_type"],"updated_at"?: string | null,"week_index"?: number
                   }
                   Update: {
-                    "created_at"?: string | null,"day_of_week"?: number,"description"?: string | null,"dropped_blocks"?: Json | null,"environment_id"?: string,"estimated_duration_minutes"?: number | null,"flexible_window"?: (number)[] | null,"id"?: string,"mode_slug"?: string | null,"name"?: string,"order_index"?: number,"pause_between_sets"?: number,"plan_id"?: string | null,"session_type"?: Database["public"]['Enums']["session_type"],"updated_at"?: string | null
+                    "created_at"?: string | null,"day_of_week"?: number,"description"?: string | null,"dropped_blocks"?: Json | null,"environment_id"?: string,"estimated_duration_minutes"?: number | null,"flexible_window"?: (number)[] | null,"id"?: string,"mode_slug"?: string | null,"name"?: string,"order_index"?: number,"pause_between_sets"?: number,"plan_id"?: string | null,"session_type"?: Database["public"]['Enums']["session_type"],"updated_at"?: string | null,"week_index"?: number
                   }
                   Relationships: [
                     {

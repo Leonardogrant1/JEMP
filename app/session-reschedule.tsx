@@ -9,6 +9,7 @@ import { getDayVariant } from '@/helpers/session-helpers';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useTrainingAnimation } from '@/hooks/use-training-animation';
 import { getFlexibleDayWarnings } from '@/lib/flexible-session-warnings';
+import { templatesForWeek, weekIndexFor } from '@/lib/plan-week-index';
 import LottieView from 'lottie-react-native';
 import { useRescheduleAllSessions } from '@/mutations/use-reschedule-all-sessions';
 import { useRescheduleSession } from '@/mutations/use-reschedule-session';
@@ -40,7 +41,7 @@ export default function SessionRescheduleScreen() {
     const router = useRouter();
     const { sessionId } = useLocalSearchParams<{ sessionId: string }>();
 
-    const { sessions, planSessions } = usePlan();
+    const { plan, sessions, planSessions } = usePlan();
     const { profile } = useCurrentUser();
     const trainingAnimation = useTrainingAnimation(profile?.sport);
     const { mutate: rescheduleSession, isPending: isRescheduling } = useRescheduleSession();
@@ -151,14 +152,19 @@ export default function SessionRescheduleScreen() {
     const weekSet = new Set(weekDays.map(toDateStr));
     const inWeek = (s: WorkoutSession) => !!s.scheduled_at && weekSet.has(s.scheduled_at.split('T')[0]);
     // Beintag über die echte Wochen-Instanz (kann selbst verschoben sein),
-    // Fallback auf den Template-Tag
-    const heavyLowerPlan = planSessions.find((ps) => ps.has_heavy_lower);
-    const heavyInstance = heavyLowerPlan
-        ? sessions.find((s) => s.workout_plan_session_id === heavyLowerPlan.id && inWeek(s))
+    // Fallback auf den Template-Tag. v3-Pläne haben vier Wochen-Vorlagen
+    // (week_index 1–4): die Instanz zeigt auf die Vorlage IHRER Woche, daher
+    // über alle Beintag-Vorlagen suchen; der Fallback nimmt die dieser Woche.
+    const heavyLowerIds = new Set(planSessions.filter((ps) => ps.has_heavy_lower).map((ps) => ps.id));
+    const heavyInstance = heavyLowerIds.size > 0
+        ? sessions.find((s) => !!s.workout_plan_session_id && heavyLowerIds.has(s.workout_plan_session_id) && inWeek(s))
         : null;
+    const weekTemplates = plan?.start_date
+        ? templatesForWeek(planSessions, weekIndexFor(weekDays[0], plan.start_date))
+        : planSessions;
     const heavyLowerDow = heavyInstance?.scheduled_at
         ? toDow(new Date(heavyInstance.scheduled_at.split('T')[0]))
-        : heavyLowerPlan?.day_of_week ?? null;
+        : weekTemplates.find((ps) => ps.has_heavy_lower)?.day_of_week ?? null;
     const heavyLowerDayName = heavyLowerDow !== null ? t(`plan.day_${heavyLowerDow}` as never) : '';
     const dayWarnings = (!flexibleWindow || flexibleWindow.length === 0 || !pendingDate || !currentSession)
         ? []
