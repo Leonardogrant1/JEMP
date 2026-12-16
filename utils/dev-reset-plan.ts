@@ -1,36 +1,7 @@
 import { supabase } from '@/services/supabase/client';
+import { computePlanDates, scheduledDatesByTemplate } from '@/lib/plan-schedule';
 
-// Date logic mirrors externals/jemp-temporal-worker/src/activities/save-plan.ts —
-// keep both in sync when the scheduling window changes.
-
-function computePlanDates() {
-    const now = new Date();
-    const today = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
-    const jsDow = today.getUTCDay();
-    const todayDow = jsDow === 0 ? 7 : jsDow;
-    const currentMonday = new Date(today);
-    currentMonday.setUTCDate(today.getUTCDate() - (todayDow - 1));
-    const nextMonday = new Date(currentMonday);
-    nextMonday.setUTCDate(currentMonday.getUTCDate() + 7);
-    const endDate = new Date(nextMonday);
-    endDate.setUTCDate(nextMonday.getUTCDate() + 27);
-    return { today, todayDow, currentMonday, nextMonday, endDate };
-}
-
-function getScheduledDates(sessionDow: number, todayDow: number, currentMonday: Date, nextMonday: Date): Date[] {
-    const dates: Date[] = [];
-    if (sessionDow >= todayDow) {
-        const d = new Date(currentMonday);
-        d.setUTCDate(currentMonday.getUTCDate() + sessionDow - 1);
-        dates.push(d);
-    }
-    for (let week = 0; week < 4; week++) {
-        const d = new Date(nextMonday);
-        d.setUTCDate(nextMonday.getUTCDate() + week * 7 + sessionDow - 1);
-        dates.push(d);
-    }
-    return dates;
-}
+// Termin-Logik in lib/plan-schedule (Spiegel von save-plan.ts im Worker).
 
 /**
  * DEV only: wipes all dated workout_sessions of the active plan (cascades to
@@ -69,14 +40,15 @@ export async function devResetPlan(userId: string): Promise<{ sessionsCreated: n
     const { data: planSessions, error: planSessionsError } = await supabase
         .from('workout_plan_sessions')
         .select(`
-            id, day_of_week, name, description, session_type, estimated_duration_minutes,
+            id, day_of_week, week_index, name, description, session_type, estimated_duration_minutes,
             pause_between_sets, environment_id,
             workout_plan_session_blocks(
                 id, order_index, block_type_id, focused_category_id,
                 workout_plan_session_block_exercises(
                     id, exercise_id, order_index, target_sets, target_reps_min, target_reps_max,
                     target_duration_seconds, target_distance_meters, target_rest_seconds,
-                    target_load_type, target_load_value
+                    target_load_type, target_load_value, is_amrap, target_rounds,
+                    assigned_pattern, pattern_emphasis, slot_key
                 )
             )
         `)
@@ -84,8 +56,10 @@ export async function devResetPlan(userId: string): Promise<{ sessionsCreated: n
     if (planSessionsError) throw new Error(`Failed to load plan sessions: ${planSessionsError.message}`);
     if (!planSessions || planSessions.length === 0) return { sessionsCreated: 0 };
 
-    const workoutSessionsToInsert = planSessions.flatMap(planSession =>
-        getScheduledDates(planSession.day_of_week, todayDow, currentMonday, nextMonday).map(date => ({
+    // v3 (Final-Review I3): je Woche die Vorlage IHRER Woche wie in savePlan —
+    // sonst lägen alle vier Wochen-Vorlagen auf jedem Termin.
+    const workoutSessionsToInsert = scheduledDatesByTemplate(planSessions, { todayDow, currentMonday, nextMonday })
+        .map(({ template: planSession, date }) => ({
             user_id: userId,
             workout_plan_id: plan.id,
             workout_plan_session_id: planSession.id,
@@ -97,8 +71,7 @@ export async function devResetPlan(userId: string): Promise<{ sessionsCreated: n
             estimated_duration_minutes: planSession.estimated_duration_minutes,
             pause_between_sets: planSession.pause_between_sets ?? 90,
             environment_id: planSession.environment_id,
-        }))
-    );
+        }));
 
     const { data: insertedSessions, error: sessionsInsertError } = await supabase
         .from('workout_sessions')
@@ -147,6 +120,11 @@ export async function devResetPlan(userId: string): Promise<{ sessionsCreated: n
             target_rest_seconds: planEx.target_rest_seconds,
             target_load_type: planEx.target_load_type,
             target_load_value: planEx.target_load_value,
+            is_amrap: planEx.is_amrap,
+            target_rounds: planEx.target_rounds,
+            assigned_pattern: planEx.assigned_pattern,
+            pattern_emphasis: planEx.pattern_emphasis,
+            slot_key: planEx.slot_key,
         }))
     );
 
