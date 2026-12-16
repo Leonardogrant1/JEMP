@@ -142,6 +142,7 @@ Profil laden → Katalog filtern (is_live, Verletzung, Sport-Gate)
 
 - Ein **Slot** ist zum Beispiel `{woche-block: A, tag: Mo, block: plyo, richtung: ?}` oder `{block: accessory, thema: ?}`.
 - Kraft-Slots haben ihr Muster aus `composeWeek`.
+- **Hinge und Knie gehören in jeden Plan (Änderung 16.12.).** `composeWeek` ergibt pro Woche oft 2:3. Block B tauscht darum Hinge↔Knie in Unterkörper-Blöcken mit genau einem Muster, vom häufigeren zum selteneren, `ceil(Differenz/2)` Blöcke, Tage aufsteigend. Normale zuerst; einen schweren nur, wenn A ein Muster ganz fehlt (sonst bleibt der schwere Slot über alle 4 Wochen gleich). Titel und Unterzeile der B-Sessions nennen das getauschte Muster. Die Plan-Prüfung meldet Unterkörper-Kraft ohne Hinge oder ohne Knie (außer das Muster ist mangels Kandidaten gestrichen). Power Clean und Power Snatch sind nur noch Power und zählen nicht als Hinge.
 - Plyo- und Accessory-Slots bekommen Richtung bzw. Thema aus den Kontingenten.
 
 **Kontingente** (je Dimension, über alle Slots des Plans):

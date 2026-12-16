@@ -15,6 +15,7 @@ import {
 } from '../v2/run-session-v2'
 import { trainingSessionDescription, trainingSessionTitle } from '../v2/session-title'
 import { deloadPrebuilt } from './prebuilt'
+import { blocksForWeekBlock } from './slots'
 import type { Selection, WeekBlock } from './types'
 
 export type WeekIndex = 1 | 2 | 3 | 4
@@ -260,7 +261,9 @@ export function assemblePlan(input: AssembleInput): { sessions: AssembledSession
     // Woche 4 wiederholt die B-Auswahl von Woche 3: Notes je Wochen-Block nur einmal.
     const weekNotes = weekIndex === 4 ? [] : notes
     trainingDays.forEach((day, orderIndex) => {
-      const workout = layout.workouts.find((w) => w.day_of_week === day.day_of_week)
+      const found = layout.workouts.find((w) => w.day_of_week === day.day_of_week)
+      // B: Unterkörper-Muster wie in den Slots getauscht (Unterzeile nennt das Muster).
+      const workout = found && { ...found, blocks: blocksForWeekBlock(layout, day.day_of_week, weekBlock) }
       if (!workout) {
         weekNotes.push(`Block ${weekBlock} Tag ${day.day_of_week}: kein Blockplan — Session entfällt`)
         return

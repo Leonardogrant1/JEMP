@@ -155,6 +155,18 @@ export function checkPlanProperties(sessions: CheckedSession[], ctx: PlanChecksC
     }
   }
 
+  // 4b. Unterkörper-Kraft hat Hinge UND Knie im Plan (Task 28). Ein Muster ohne
+  //     Kandidaten (gestrichener Slot) ist entschuldigt.
+  const lowerPatterns = new Set(training.flatMap((s) => s.blocks
+    .filter((b) => b.block_type === 'lower_strength')
+    .flatMap((b) => b.exercises.map((e) => extras(e).assigned_pattern))))
+  const lowerStricken = (ctx.strickenSlotKeys ?? []).some((k) => k.includes(':lower_strength:'))
+  if (lowerPatterns.size > 0 && !lowerStricken) {
+    for (const p of ['hinge', 'knee_dominant']) {
+      if (!lowerPatterns.has(p)) violations.push(`Unterkörper-Kraft ohne ${p} im Plan`)
+    }
+  }
+
   // 5. Woche 4 = Woche 3 bei den Slugs (je Session, Block für Block).
   const slugsOf = (s: CheckedSession) => s.blocks.map((b) => `${b.block_type}[${b.exercises.map((e) => e.exercise_slug).join(',')}]`).join(' ')
   const byDay = (week: number) => new Map(sessions.filter((s) => s.week_index === week)

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { buildSlots, BLOCK_SLOTS } from '../slots'
+import { blocksForWeekBlock, buildSlots, BLOCK_SLOTS } from '../slots'
 import type { WeekLayout, PlannedWorkoutBlock } from '../../week-layout'
 
 const mkLayout = (
@@ -28,7 +28,7 @@ const blk = (bt: any, variant: string | null = null, emphasis: any = 'normal'): 
 describe('buildSlots', () => {
   it('3-Tage-Woche: A und B haben identische Strukturen', () => {
     const layout = mkLayout([1, 3, 5].map((dow) => ({
-      dow, minutes: 60, blocks: [strength([['knee_dominant', 'heavy'], ['pull_horizontal', 'normal']]), blk('plyo', 'lower'), blk('core'), blk('accessory'), blk('optional')],
+      dow, minutes: 60, blocks: [strength([['knee_dominant', 'heavy'], ['hinge', 'normal']]), blk('plyo', 'lower'), blk('core'), blk('accessory'), blk('optional')],
     })))
     const slots = buildSlots(layout)
     const strip = (b: string) => slots.filter((s) => s.weekBlock === b).map(({ key, weekBlock, ...r }) => r)
@@ -97,5 +97,41 @@ describe('buildSlots', () => {
     const slots = buildSlots(layout)
     expect(new Set(slots.map((s) => s.key)).size).toBe(slots.length)
     expect(slots[0].key).toBe('A:1:lower_strength:0')
+  })
+
+  it('B tauscht Hinge↔Knie im normalen Ein-Muster-Block, der schwere bleibt', () => {
+    const layout = mkLayout([
+      { dow: 2, minutes: 60, blocks: [strength([['hinge', 'heavy'], ['knee_dominant', 'normal']])] },
+      { dow: 4, minutes: 60, blocks: [strength([['knee_dominant', 'normal']])] },
+      { dow: 6, minutes: 60, blocks: [strength([['knee_dominant', 'heavy'], ['hinge', 'normal']])] },
+    ])
+    const pat = (wb: 'A' | 'B') => buildSlots(layout).filter((s) => s.weekBlock === wb).map((s) => `${s.dayOfWeek}:${s.pattern}:${s.emphasis}`)
+    // A 2:3 → B 3:2, über den Plan 1:1
+    expect(pat('A')).toEqual(['2:hinge:heavy', '2:knee_dominant:normal', '4:knee_dominant:normal', '6:knee_dominant:heavy', '6:hinge:normal'])
+    expect(pat('B')).toEqual(['2:hinge:heavy', '2:knee_dominant:normal', '4:hinge:normal', '6:knee_dominant:heavy', '6:hinge:normal'])
+    // Die Blöcke für Titel/Unterzeile tauschen genauso.
+    expect(blocksForWeekBlock(layout, 4, 'B')[0].patterns).toEqual([{ pattern: 'hinge', emphasis: 'normal' }])
+    expect(blocksForWeekBlock(layout, 4, 'A')[0].patterns).toEqual([{ pattern: 'knee_dominant', emphasis: 'normal' }])
+  })
+
+  it('A schon ausgeglichen: B tauscht nichts; schwerer Ein-Muster-Block bleibt, wenn beide Muster da sind', () => {
+    const layout = mkLayout([
+      { dow: 2, minutes: 60, blocks: [strength([['hinge', 'heavy']])] },
+      { dow: 4, minutes: 60, blocks: [strength([['knee_dominant', 'normal']])] },
+    ])
+    const pat = (wb: 'A' | 'B') => buildSlots(layout).filter((s) => s.weekBlock === wb).map((s) => s.pattern)
+    expect(pat('B')).toEqual(pat('A'))
+    const heavyOnly = mkLayout([
+      { dow: 2, minutes: 60, blocks: [strength([['hinge', 'heavy']])] },
+      { dow: 4, minutes: 60, blocks: [strength([['hinge', 'heavy'], ['knee_dominant', 'normal']])] },
+    ])
+    expect(buildSlots(heavyOnly).filter((s) => s.weekBlock === 'B').map((s) => s.pattern)).toEqual(['hinge', 'hinge', 'knee_dominant'])
+  })
+
+  it('fehlt dem Plan ein Muster ganz, tauscht B auch den schweren', () => {
+    const layout = mkLayout([{ dow: 2, minutes: 30, blocks: [strength([['hinge', 'heavy']])] }])
+    const pat = (wb: 'A' | 'B') => buildSlots(layout).filter((s) => s.weekBlock === wb).map((s) => s.pattern)
+    expect(pat('A')).toEqual(['hinge'])
+    expect(pat('B')).toEqual(['knee_dominant'])
   })
 })

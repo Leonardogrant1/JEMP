@@ -54,14 +54,58 @@ function specsForDay(
   return out
 }
 
-/** Slots für Wochen-Block A und B (gleiche Struktur, `weekBlock` unterschiedlich). */
+type LayoutBlock = NonNullable<WeekLayout['workouts'][number]>['blocks'][number]
+
+const LOWER_MIRROR: Record<string, string> = { hinge: 'knee_dominant', knee_dominant: 'hinge' }
+
+/**
+ * Blöcke eines Tages im Wochen-Block (Task 28, Leonardo 16.12.: Hinge und Knie
+ * gehören in jeden Plan). Die v2-Abwechslung ergibt pro Woche oft 2:3, und mit
+ * nur einem Unterkörper-Muster fehlt das andere ganz. B tauscht darum so viele
+ * Unterkörper-Blöcke mit genau einem Muster vom häufigeren zum selteneren Muster,
+ * dass A+B ausgeglichen ist (ceil(Differenz/2), Tage aufsteigend):
+ * - normale zuerst,
+ * - schwere nur, wenn A ein Muster ganz fehlt — der schwere Slot bleibt sonst
+ *   über alle Wochen dieselbe Hauptübung.
+ * Blöcke mit zwei Mustern bleiben, sie tragen schon beide.
+ */
+export function blocksForWeekBlock(layout: WeekLayout, dayOfWeek: number, weekBlock: WeekBlock): LayoutBlock[] {
+  const blocks = layout.workouts.find((w) => w.day_of_week === dayOfWeek)?.blocks ?? []
+  if (weekBlock === 'A') return blocks
+  const mirrored = mirroredLowerBlocks(layout)
+  return blocks.map((b) => {
+    if (!mirrored.has(b)) return b
+    const only = b.patterns![0]
+    return { ...b, patterns: [{ ...only, pattern: LOWER_MIRROR[only.pattern] }] }
+  })
+}
+
+/** Die Ein-Muster-Unterkörper-Blöcke, die B tauscht (s. blocksForWeekBlock). */
+function mirroredLowerBlocks(layout: WeekLayout): Set<LayoutBlock> {
+  const lower = [...layout.workouts].sort((a, b) => a.day_of_week - b.day_of_week)
+    .flatMap((w) => w.blocks.filter((b) => b.block_type === 'lower_strength'))
+  const count = (p: string) => lower.flatMap((b) => b.patterns ?? []).filter((x) => x.pattern === p).length
+  const hinge = count('hinge')
+  const knee = count('knee_dominant')
+  if (hinge === knee) return new Set()
+  const surplus = hinge > knee ? 'hinge' : 'knee_dominant'
+  const missingOne = Math.min(hinge, knee) === 0
+  const singles = lower.filter((b) => b.patterns?.length === 1 && b.patterns[0].pattern === surplus)
+  const candidates = [
+    ...singles.filter((b) => b.patterns![0].emphasis !== 'heavy'),
+    ...(missingOne ? singles.filter((b) => b.patterns![0].emphasis === 'heavy') : []),
+  ]
+  return new Set(candidates.slice(0, Math.ceil(Math.abs(hinge - knee) / 2)))
+}
+
+/** Slots für Wochen-Block A und B (gleiche Struktur, B mit getauschtem Unterkörper-Muster, s. blocksForWeekBlock). */
 export function buildSlots(layout: WeekLayout): Slot[] {
   // Nur Trainingstage (wie v2: carries_sprint_block zählt nur in der Trainings-Session).
   const days = layout.placement.days.filter((d) => d.session_type === 'training').sort((a, b) => a.day_of_week - b.day_of_week)
   const slots: Slot[] = []
   for (const weekBlock of ['A', 'B'] as WeekBlock[]) {
     for (const day of days) {
-      const blocks = layout.workouts.find((w) => w.day_of_week === day.day_of_week)?.blocks ?? []
+      const blocks = blocksForWeekBlock(layout, day.day_of_week, weekBlock)
       const counters = new Map<string, number>()
       for (const spec of specsForDay(blocks, day.minutes, day.carries_sprint_block)) {
         const index = counters.get(spec.blockType) ?? 0

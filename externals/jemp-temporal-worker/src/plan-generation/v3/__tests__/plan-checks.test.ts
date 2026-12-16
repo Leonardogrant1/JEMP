@@ -186,4 +186,14 @@ describe('checkPlanProperties', () => {
     const v = checkPlanProperties(plan, ctx)
     expect(v.some((m) => m.includes('Woche 4'))).toBe(true)
   })
+  it('Unterkörper-Kraft ohne Hinge im Plan', () => {
+    const plan = cleanPlan().map((s) => ({
+      ...s, blocks: s.blocks.map((b) => b.block_type !== 'lower_strength' ? b
+        : { ...b, exercises: b.exercises.map((e) => ({ ...e, assigned_pattern: 'knee_dominant' })) }),
+    }))
+    expect(checkPlanProperties(plan, ctx)).toContain('Unterkörper-Kraft ohne hinge im Plan')
+    // Muster am Tag ohne Kandidaten (gestrichen): entschuldigt.
+    expect(checkPlanProperties(plan, { ...ctx, strickenSlotKeys: ['A:2:lower_strength:1'] })
+      .some((m) => m.startsWith('Unterkörper-Kraft'))).toBe(false)
+  })
 })
