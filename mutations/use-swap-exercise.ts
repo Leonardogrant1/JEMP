@@ -2,11 +2,12 @@ import { supabase } from '@/services/supabase/client';
 import { useInvalidate } from '@/queries/use-invalidate';
 import { useMutation } from '@tanstack/react-query';
 import type { SwapAlternative } from '@/lib/fetch-swap-alternatives';
+import { planUnitSwapUpdates, type SwapPrescription, type UnitSwapTarget } from '@/lib/swap-targets';
 import type { TablesUpdate } from '@/database.types';
 
 export type SwapScope = 'this_session' | 'this_and_future';
 
-async function swapExercise(input: {
+export async function swapExercise(input: {
     sessionId: string; blockExerciseId: string;
     planBlockExerciseId: string | null;
     scheduledAt: string; currentExerciseId: string;
@@ -26,21 +27,50 @@ async function swapExercise(input: {
     // Generator-Sentinel-Netz (QA 20.10.): -1 ist die In-Memory-Konvention des
     // Workers für bodyweight — savePlan nullt sie vor dem Insert, der Swap
     // schreibt aber direkt (CHECK target_load_value >= 0 schlug fehl).
-    const loadValue = input.alternative.prescription.target_load_value;
-    const patch: TablesUpdate<'workout_session_block_exercises'> = {
-        exercise_id: input.alternative.exercise.id,
-        swapped_from_exercise_id: input.currentExerciseId,
-        ...input.alternative.prescription,
-        target_load_type: input.alternative.prescription.target_load_type as TablesUpdate<'workout_session_block_exercises'>['target_load_type'],
-        target_load_value: loadValue != null && loadValue < 0 ? null : loadValue,
-        recommended_load_value: null,
+    const patchFor = (prescription: SwapPrescription): TablesUpdate<'workout_session_block_exercises'> => {
+        const loadValue = prescription.target_load_value;
+        return {
+            exercise_id: input.alternative.exercise.id,
+            swapped_from_exercise_id: input.currentExerciseId,
+            ...prescription,
+            target_load_type: prescription.target_load_type as TablesUpdate<'workout_session_block_exercises'>['target_load_type'],
+            target_load_value: loadValue != null && loadValue < 0 ? null : loadValue,
+            recommended_load_value: null,
+        };
     };
+    const patch = patchFor(input.alternative.prescription);
 
     if (input.scope === 'this_session' || !input.planBlockExerciseId) {
         const { error } = await supabase
             .from('workout_session_block_exercises').update(patch).eq('id', input.blockExerciseId);
         if (error) throw error;
         return { skipped: 0 };
+    }
+
+    // v3 (Final-Review I2): je Woche eine eigene Vorlage — die Geschwister hängen
+    // nicht an derselben Vorlagen-Zeile, sondern an derselben Stelle in allen
+    // Vorlagen der Einheit (fn_unit_swap_targets). Jede Zielzeile behält ihre
+    // Wochen-Dosierung (Woche 4 Deload). v2 läuft unverändert weiter unten.
+    const { data: sessionRow, error: planError } = await supabase
+        .from('workout_sessions')
+        .select('workout_plans(generator_version)')
+        .eq('id', input.sessionId)
+        .maybeSingle();
+    if (planError) throw planError;
+    if (sessionRow?.workout_plans?.generator_version === 'v3') {
+        const { data: targets, error: targetsError } = await supabase
+            .rpc('fn_unit_swap_targets', { p_block_exercise_id: input.blockExerciseId });
+        if (targetsError) throw targetsError;
+        const { groups, skipped } = planUnitSwapUpdates(input.alternative.prescription, (targets ?? []) as UnitSwapTarget[]);
+        const { error } = await supabase
+            .from('workout_session_block_exercises').update(patch).eq('id', input.blockExerciseId);
+        if (error) throw error;
+        for (const group of groups) {
+            const { error: groupError } = await supabase
+                .from('workout_session_block_exercises').update(patchFor(group.prescription)).in('id', group.ids);
+            if (groupError) throw groupError;
+        }
+        return { skipped };
     }
     // Alle zukünftigen Occurrences derselben Blueprint-Übung (scheduled/in_progress).
     const { data: siblings, error: selError } = await supabase

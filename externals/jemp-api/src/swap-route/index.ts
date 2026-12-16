@@ -52,7 +52,7 @@ export async function swapAlternativesHandler(req: Request, res: Response): Prom
       workout_session_blocks!inner ( block_types ( slug ),
         workout_plan_session_blocks ( emphasis ),
         workout_sessions!inner ( id, user_id, scheduled_at, environment_id,
-          workout_plans ( generator_version ) ) )`)
+          workout_plans ( generator_version ), workout_plan_sessions ( week_index ) ) )`)
     .eq('id', req.params.blockExerciseId)
     .maybeSingle()
   if (rowError) {
@@ -75,7 +75,14 @@ export async function swapAlternativesHandler(req: Request, res: Response): Prom
   // Roundtrips vor/hinter dem Promise.all, obwohl sie nur row/session-Daten
   // brauchen (Sport fährt als Relation im Profil-Select mit).
   const blueprintExerciseId = (row as any).workout_plan_session_block_exercise_id as string | null
-  const futureCountQuery = blueprintExerciseId && session.scheduled_at
+  // v3 (Final-Review I2): „für alle" trifft dieselbe Stelle in allen Wochen-
+  // Vorlagen der Einheit — dieselbe Menge, die die App tauscht (fn_unit_swap_targets).
+  const futureCountQuery = isV3 && blueprintExerciseId && session.scheduled_at
+    ? (async (): Promise<{ count: number | null; error: { message: string } | null }> => {
+        const r = await supabase.rpc('fn_unit_swap_targets', { p_block_exercise_id: (row as any).id })
+        return { count: r.error ? null : (r.data as unknown[] | null)?.length ?? 0, error: r.error }
+      })()
+    : blueprintExerciseId && session.scheduled_at
     ? supabase
         .from('workout_session_block_exercises')
         .select('id, workout_session_blocks!inner(workout_sessions!inner(scheduled_at, status))', { count: 'exact', head: true })
@@ -330,14 +337,20 @@ export async function swapAlternativesHandler(req: Request, res: Response): Prom
     thumbnail_storage_path: e.thumbnail_storage_path ?? null,
     equipment: [...(equipByExercise.get(e.id) ?? [])].map((id) => equipmentNameById.get(id) ?? id),
   })
+  // Deload-Woche eines v3-Plans (Spec 5.5, Ruling T14): kein Satz bis zum Versagen,
+  // auch nicht nach einem Tausch.
+  const deloadWeek = isV3 && (session?.workout_plan_sessions as { week_index?: number | null } | null)?.week_index === 4
   res.json({
-    alternatives: alternatives.map((alt) => ({
-      exercise: toExerciseDto(alt as CatalogExercise),
-      prescription: derivePrescription(currentPrescription, {
+    alternatives: alternatives.map((alt) => {
+      const prescription = derivePrescription(currentPrescription, {
         measurement_type: alt.measurement_type,
         requiresEquipment: (equipByExercise.get(alt.id)?.size ?? 0) > 0,
-      }, blockTypeSlug),
-    })),
+      }, blockTypeSlug)
+      return {
+        exercise: toExerciseDto(alt as CatalogExercise),
+        prescription: deloadWeek ? { ...prescription, is_amrap: false } : prescription,
+      }
+    }),
     locked: locked.map((l) => ({ exercise: toExerciseDto(l.exercise as CatalogExercise), unlock_level: l.unlock_level })),
     future_occurrence_count: futureOccurrenceCount,
   })
