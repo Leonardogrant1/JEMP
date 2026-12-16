@@ -29,7 +29,9 @@ export async function sendPlanNotification(input: { userId: string }): Promise<v
             title: 'Dein Plan ist bereit!',
             body,
             sound: 'default',
-            data: { screen: 'plan' },
+            // type: App blendet die Nachricht bei offener App aus (Task 24);
+            // screen bleibt für alte App-Versionen
+            data: { screen: 'plan', type: 'plan_ready' },
         }),
     });
 

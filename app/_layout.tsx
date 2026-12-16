@@ -1,6 +1,7 @@
 import { Toast } from '@/components/ui/toast';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { initI18n, loadAndApplyLanguage } from '@/i18n';
+import { shouldHidePlanReadyNotification } from '@/lib/plan-ready-notification';
 import { trackerManager } from '@/lib/tracking/tracker-manager';
 // import { AppsFlyerTracker } from '@/lib/tracking/trackers/appsflyer-tracker';
 import { PostHogTracker } from '@/lib/tracking/trackers/posthog-tracker';
@@ -22,6 +23,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { PostHogProvider, PostHogSurveyProvider } from 'posthog-react-native';
 import { useEffect, useState } from 'react';
+import { AppState } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import 'react-native-reanimated';
@@ -40,11 +42,13 @@ const queryClient = new QueryClient();
 Notifications.setNotificationHandler({
   handleNotification: async (notification) => {
     devLog('🔔 handleNotification triggered:', JSON.stringify(notification))
+    // „Plan ist bereit" bei offener App still — die Lade-Ansicht zeigt es schon
+    const hide = shouldHidePlanReadyNotification(notification.request.content.data, AppState.currentState)
     return {
       shouldPlaySound: false,
       shouldSetBadge: false,
-      shouldShowBanner: true,
-      shouldShowList: true,
+      shouldShowBanner: !hide,
+      shouldShowList: !hide,
     }
   },
   handleSuccess: (id) => devLog('✅ handleSuccess:', id),
