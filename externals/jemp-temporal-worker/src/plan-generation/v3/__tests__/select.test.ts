@@ -74,18 +74,30 @@ describe('selectPlan', () => {
     const goodMorning = kraft('good_morning', 'hinge')
     const gym = [deadlift, trapBar, goodMorning]
 
-    it('Home-Tag ohne heavy_ok-Hinge: Gym-Tag bekommt die Langhantel-Übung, Home-Tag null mit Note', () => {
+    it('Home-Tag ohne heavy_ok-Hinge: Gym-Tag bekommt die Langhantel-Übung, Home-Tag die normale mit Note', () => {
       const home = [goodMorning]
       const { selections, notes } = selectPlan(input({ slots, poolForDay: (d) => (d === 1 ? gym : home) }))
       const sel = byKey(selections)
       for (const wb of ['A', 'B']) {
         expect(['barbell_deadlift', 'trap_bar_deadlift']).toContain(sel.get(`${wb}:1:lower_strength:0`)!.exercise!.slug)
-        expect(sel.get(`${wb}:4:lower_strength:0`)!.exercise).toBeNull()
+        expect(sel.get(`${wb}:4:lower_strength:0`)!.exercise!.slug).toBe('good_morning')
       }
       expect(sel.get('A:1:lower_strength:0')!.exercise).toBe(sel.get('B:1:lower_strength:0')!.exercise)
       expect(notes).toEqual([
         'Tag 1, 4: schwerer Slot hinge je Umgebung getrennt gewählt',
-        'Tag 4: schwerer Slot hinge ohne Kandidaten',
+        'Tag 4: schwerer Slot hinge ohne heavy_ok → normale Übung',
+      ])
+    })
+
+    it('Home-Tag ganz ohne Hinge: Gym-Tag gewählt, Home-Tag gestrichen', () => {
+      const { selections, notes } = selectPlan(input({ slots, poolForDay: (d) => (d === 1 ? gym : []) }))
+      const sel = byKey(selections)
+      expect(sel.get('A:1:lower_strength:0')!.exercise).not.toBeNull()
+      expect(sel.get('A:4:lower_strength:0')!.exercise).toBeNull()
+      expect(sel.get('B:4:lower_strength:0')!.exercise).toBeNull()
+      expect(notes).toEqual([
+        'Tag 1, 4: schwerer Slot hinge je Umgebung getrennt gewählt',
+        'Tag 4: hinge ohne Kandidaten → gestrichen',
       ])
     })
 
@@ -110,6 +122,68 @@ describe('selectPlan', () => {
       expect(new Set(slugs(selections))).toEqual(new Set(['barbell_deadlift']))
       expect(notes).toEqual([])
     })
+  })
+
+  describe('Rückfall vor Wiederholung', () => {
+    const core = (slug: string, plane: string) => ex({ slug, roles: ['core'], movement_type: plane })
+    const sidePlank = core('side_plank', 'frontal')
+    const chops = core('half_kneeling_kb_chops', 'transverse')
+    const coreSlot = (dow: number, index: number) => slot('A', dow, 'core', index, { role: 'core', dimension: 'core_plane' })
+    const fallbackOrder = () => ['frontal', 'transverse', 'sagittal']
+    const daySlugs = (sel: Selection[], dow: number) =>
+      sel.filter((s) => s.slot.dayOfWeek === dow && s.exercise).map((s) => s.exercise!.slug)
+
+    it('Schlüssel mit nur benutzten Kandidaten: freier Schlüssel statt Wiederholung', () => {
+      const pool = [sidePlank, chops, core('turkish_get_up', 'sagittal'), core('dead_bug', 'sagittal')]
+      const slots = [coreSlot(3, 0), coreSlot(3, 1), coreSlot(6, 0), coreSlot(6, 1)]
+      const quota = new Map(slots.map((s) => [s.key, s.index === 0 ? 'frontal' : 'transverse']))
+      const { selections, notes } = selectPlan(input({ slots, poolForDay: () => pool, quotaBySlot: quota, fallbackOrder }))
+      expect(daySlugs(selections, 3).sort()).toEqual(['half_kneeling_kb_chops', 'side_plank'])
+      expect(daySlugs(selections, 6).sort()).toEqual(['dead_bug', 'turkish_get_up'])
+      expect(new Set(slugs(selections)).size).toBe(4)
+      expect(notes.some((n) => n.includes('Pool erschöpft'))).toBe(false)
+      expect(notes).toContain('Tag 6: core_plane frontal ohne Kandidaten → sagittal')
+    })
+
+    it('wirklich erschöpfter Pool: Wiederholung nur an anderem Tag, mit Note; nie zweimal am selben Tag', () => {
+      const pool = [sidePlank, chops]
+      const slots = [coreSlot(1, 0), coreSlot(1, 1), coreSlot(1, 2), coreSlot(3, 0), coreSlot(3, 1)]
+      const quota = new Map(slots.map((s) => [s.key, s.index === 1 ? 'transverse' : 'frontal']))
+      const { selections, notes } = selectPlan(input({ slots, poolForDay: () => pool, quotaBySlot: quota, fallbackOrder }))
+      const sel = byKey(selections)
+      expect(daySlugs(selections, 1).sort()).toEqual(['half_kneeling_kb_chops', 'side_plank'])
+      expect(sel.get('A:1:core:2')!.exercise).toBeNull()
+      expect(daySlugs(selections, 3).sort()).toEqual(['half_kneeling_kb_chops', 'side_plank'])
+      expect(notes).toEqual([
+        'Tag 1: A:1:core:2 ohne Kandidaten',
+        'Tag 3: core Pool erschöpft → side_plank wiederholt',
+        'Tag 3: core Pool erschöpft → half_kneeling_kb_chops wiederholt',
+      ])
+    })
+  })
+
+  it('schwerer Slot ohne heavy_ok-Kandidat: normale Übung desselben Musters, in A und B gleich', () => {
+    const pool = [
+      kraft('goblet_squat', 'knee_dominant'),
+      kraft('split_squat', 'knee_dominant', { light_only: true }),
+      kraft('romanian_deadlift', 'hinge', { heavy_ok: true }),
+    ]
+    const slots = both(5, 'lower_strength', 0, heavyKnee)
+    const { selections, notes } = selectPlan(input({ slots, poolForDay: () => pool }))
+    expect(slugs(selections)).toEqual(['goblet_squat', 'goblet_squat'])
+    expect(selections.every((s) => s.slot.emphasis === 'heavy')).toBe(true)
+    expect(notes).toEqual(['Tag 5: schwerer Slot knee_dominant ohne heavy_ok → normale Übung'])
+  })
+
+  it('Muster ohne Kandidaten: Slot null, Note gestrichen', () => {
+    const pullVertical: SlotSpec = { role: 'kraft', pattern: 'pull_vertical', emphasis: 'normal', dimension: 'strength_plane' }
+    const slots = [
+      slot('A', 5, 'upper_strength', 0, { role: 'kraft', pattern: 'pull_vertical', emphasis: 'heavy' }),
+      slot('A', 5, 'upper_strength', 1, pullVertical),
+    ]
+    const { selections, notes } = selectPlan(input({ slots, poolForDay: () => [kraft('push_up', 'push')] }))
+    expect(slugs(selections)).toEqual([null, null])
+    expect(notes).toEqual(['Tag 5: pull_vertical ohne Kandidaten → gestrichen', 'Tag 5: pull_vertical ohne Kandidaten → gestrichen'])
   })
 
   it('keine Familie doppelt in einer Wochenvorlage', () => {

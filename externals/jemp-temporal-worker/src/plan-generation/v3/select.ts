@@ -4,6 +4,7 @@ import { exerciseFamily } from '../v2/week-variation'
 import { fillsSlot, withinRoleLevel } from './candidates'
 import { pickBest, type ScoreContext } from './score'
 import type { PriorityDimension, Selection, Slot, SlotSpec, V3Exercise, WeekBlock } from './types'
+
 export type PreviousPlan = {
   /** Vorheriger Plan war ein schnelles Neu-Generieren-Ziel (Spec 5.2a). */
   quick: boolean
@@ -33,41 +34,45 @@ function baseCandidates(pool: V3Exercise[], spec: SlotSpec): V3Exercise[] {
 const topLoadClass = (cands: V3Exercise[]): 1 | 2 | 3 =>
   cands.reduce<1 | 2 | 3>((top, ex) => (ex.load_class > top ? ex.load_class : top), 1)
 
-/** Erster Schlüssel mit Kandidaten: eigener, dann fallbackOrder, dann ohne Schlüssel. */
-function resolveKey(
+type Choice = { spec: Slot; base: V3Exercise[]; cands: V3Exercise[]; key: string | undefined; repeated: boolean }
+
+/**
+ * Schlüssel und Kandidatenliste eines normalen Slots. Frische Kandidaten (ohne
+ * schwere Übungen des Plans, ohne Familien der Wochenvorlage) gehen vor dem
+ * Schlüssel: eigener Schlüssel → fallbackOrder → ohne Schlüssel. Erst wenn
+ * keiner frische hat, wird gelockert (Familien-Dedupe, dann schwere Übungen) —
+ * dieselbe Übung aber nie zweimal am selben Tag. null: nichts Wählbares.
+ */
+function chooseCandidates(
   slot: Slot,
   pool: V3Exercise[],
   input: SelectInput,
-  notes: string[],
-): { spec: Slot; cands: V3Exercise[]; fallbackFrom: string | null } {
+  heavySlugs: Set<string>,
+  usedFamilies: Set<string>,
+  sameDaySlugs: Set<string>,
+): Choice | null {
   const key = input.quotaBySlot.get(slot.key) ?? slot.quotaKey
   const specFor = (k: string | undefined): Slot => {
     const spec: Slot = { ...slot, quotaKey: k }
     if (k === undefined) delete spec.quotaKey
     return spec
   }
-  const own = baseCandidates(pool, specFor(key))
-  if (own.length > 0 || key === undefined || !slot.dimension) return { spec: specFor(key), cands: own, fallbackFrom: null }
+  const keys: Array<string | undefined> = key === undefined || !slot.dimension
+    ? [key]
+    : [key, ...input.fallbackOrder(slot.dimension).filter((k) => k !== key), undefined]
+  const options = keys.map((k) => ({ k, spec: specFor(k), base: baseCandidates(pool, specFor(k)) }))
 
-  const options: Array<string | undefined> = [...input.fallbackOrder(slot.dimension).filter((k) => k !== key), undefined]
-  for (const k of options) {
-    const cands = baseCandidates(pool, specFor(k))
-    if (cands.length === 0) continue
-    notes.push(`Tag ${slot.dayOfWeek}: ${slot.dimension} ${key} ohne Kandidaten → ${k ?? 'ohne Schlüssel'}`)
-    return { spec: specFor(k), cands, fallbackFrom: key }
+  for (const o of options) {
+    const fresh = o.base.filter((ex) => !heavySlugs.has(ex.slug) && !usedFamilies.has(exerciseFamily(ex.slug)))
+    if (fresh.length > 0) return { spec: o.spec, base: o.base, cands: fresh, key: o.k, repeated: false }
   }
-  // Auch ohne Schlüssel nichts: keine Fallback-Note, der Aufrufer schreibt die null-Note.
-  return { spec: specFor(undefined), cands: [], fallbackFrom: key }
-}
-
-/** Ausschlüsse „sofern Alternativen da sind“: erst beide, dann Familien-Dedupe
- *  gelockert, dann schwere Übungen zugelassen. */
-function withExclusions(cands: V3Exercise[], heavySlugs: Set<string>, usedFamilies: Set<string>): V3Exercise[] {
-  const noHeavy = cands.filter((ex) => !heavySlugs.has(ex.slug))
-  const fresh = noHeavy.filter((ex) => !usedFamilies.has(exerciseFamily(ex.slug)))
-  if (fresh.length > 0) return fresh
-  if (noHeavy.length > 0) return noHeavy
-  return cands
+  for (const o of options) {
+    const notToday = o.base.filter((ex) => !sameDaySlugs.has(ex.slug))
+    const noHeavy = notToday.filter((ex) => !heavySlugs.has(ex.slug))
+    const cands = noHeavy.length > 0 ? noHeavy : notToday
+    if (cands.length > 0) return { spec: o.spec, base: o.base, cands, key: o.k, repeated: true }
+  }
+  return null
 }
 
 export function selectPlan(input: SelectInput): { selections: Selection[]; notes: string[] } {
@@ -80,9 +85,10 @@ export function selectPlan(input: SelectInput): { selections: Selection[]; notes
   })
 
   // 1. Schwere Slots: einmal je Muster für den ganzen Plan, gleich in A und B.
-  //    Zuerst eine Übung für alle Tage des Musters (Schnittmenge der Tages-Pools).
-  //    Ist die leer (z. B. Gym- und Home-Tag), wird je Gruppe von Tagen mit
-  //    gleicher Kandidatenmenge gewählt.
+  //    Je Tag heavy_ok-Kandidaten; ohne solche die normalen desselben Musters
+  //    (Dosierung bleibt heavy). Zuerst eine Übung für alle Tage des Musters
+  //    (Schnittmenge); ist die leer (z. B. Gym- und Home-Tag), wird je Gruppe
+  //    von Tagen mit gleicher Kandidatenmenge gewählt.
   const heavyByPattern = new Map<string, Slot[]>()
   for (const s of input.slots) {
     if (s.emphasis !== 'heavy' || !s.pattern) continue
@@ -92,23 +98,33 @@ export function selectPlan(input: SelectInput): { selections: Selection[]; notes
   const heavyFamilies = new Set<string>()
   for (const [pattern, slots] of [...heavyByPattern].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
     const days = [...new Set(slots.map((s) => s.dayOfWeek))].sort((a, b) => a - b)
-    const byDay = new Map(days.map((d) => [d, baseCandidates(input.poolForDay(d), slots[0])]))
-    const common = byDay.get(days[0])!.filter((ex) => days.every((d) => byDay.get(d)!.some((o) => o.slug === ex.slug)))
+    const byDay = new Map(days.map((d) => {
+      const pool = input.poolForDay(d)
+      const heavy = baseCandidates(pool, slots[0])
+      if (heavy.length > 0) return [d, { cands: heavy, normal: false }] as const
+      const normal = baseCandidates(pool, { ...slots[0], emphasis: 'normal' }).filter((ex) => !ex.light_only)
+      return [d, { cands: normal, normal: normal.length > 0 }] as const
+    }))
+    const first = byDay.get(days[0])!
+    const common = days.every((d) => byDay.get(d)!.normal === first.normal)
+      ? first.cands.filter((ex) => days.every((d) => byDay.get(d)!.cands.some((o) => o.slug === ex.slug)))
+      : []
 
-    let groups: Array<{ days: number[]; cands: V3Exercise[]; slotKey: string }>
+    type Group = { days: number[]; cands: V3Exercise[]; normal: boolean; slotKey: string }
+    let groups: Group[]
     if (common.length > 0 || days.length === 1) {
-      groups = [{ days, cands: common, slotKey: `heavy:${pattern}` }]
+      groups = [{ days, cands: common, normal: first.normal, slotKey: `heavy:${pattern}` }]
     } else {
       // Tage aufsteigend, daher sind die Gruppen nach kleinstem Tag geordnet.
-      const byCandSet = new Map<string, { days: number[]; cands: V3Exercise[]; slotKey: string }>()
+      const bySet = new Map<string, Group>()
       for (const d of days) {
-        const cands = byDay.get(d)!
-        const setKey = cands.map((ex) => ex.slug).sort().join('|')
-        const g = byCandSet.get(setKey)
+        const { cands, normal } = byDay.get(d)!
+        const setKey = `${normal}|${cands.map((ex) => ex.slug).sort().join('|')}`
+        const g = bySet.get(setKey)
         if (g) g.days.push(d)
-        else byCandSet.set(setKey, { days: [d], cands, slotKey: `heavy:${pattern}:${d}` })
+        else bySet.set(setKey, { days: [d], cands, normal, slotKey: `heavy:${pattern}:${d}` })
       }
-      groups = [...byCandSet.values()]
+      groups = [...bySet.values()]
       if (groups.length > 1) notes.push(`Tag ${days.join(', ')}: schwerer Slot ${pattern} je Umgebung getrennt gewählt`)
     }
 
@@ -123,8 +139,10 @@ export function selectPlan(input: SelectInput): { selections: Selection[]; notes
         { ...ctxBase(groupSlots[0]), topLoadClass: topLoadClass(group.cands), heavy: true, usedInA: new Set(), lastPlanSlug: lastSlug },
         { userId: input.userId, planCount: input.planCount, slotKey: group.slotKey },
       )
-      if (best === null) notes.push(`Tag ${group.days.join(', ')}: schwerer Slot ${pattern} ohne Kandidaten`)
-      else {
+      if (best === null) {
+        for (const d of group.days) notes.push(`Tag ${d}: ${pattern} ohne Kandidaten → gestrichen`)
+      } else {
+        if (group.normal) for (const d of group.days) notes.push(`Tag ${d}: schwerer Slot ${pattern} ohne heavy_ok → normale Übung`)
         heavySlugs.add(best.exercise.slug)
         heavyFamilies.add(exerciseFamily(best.exercise.slug))
       }
@@ -138,39 +156,52 @@ export function selectPlan(input: SelectInput): { selections: Selection[]; notes
   const familiesA = new Set<string>()
   for (const weekBlock of ['A', 'B'] as WeekBlock[]) {
     const usedFamilies = new Set(heavyFamilies)
+    // Übungen je Tag (inkl. schwerer), damit eine Lockerung nie am selben Tag wiederholt.
+    const sameDay = new Map<number, Set<string>>()
+    const todayOf = (dow: number) => sameDay.get(dow) ?? sameDay.set(dow, new Set()).get(dow)!
+    for (const sel of bySlotKey.values()) {
+      if (sel.slot.weekBlock === weekBlock && sel.exercise) todayOf(sel.slot.dayOfWeek).add(sel.exercise.slug)
+    }
     const ordered = input.slots
       .map((s, i) => ({ s, i }))
       .filter(({ s }) => s.weekBlock === weekBlock && s.emphasis !== 'heavy')
       .sort((a, b) => a.s.dayOfWeek - b.s.dayOfWeek || a.i - b.i)
       .map(({ s }) => s)
     for (const slot of ordered) {
-      // effectiveSlot trägt den tatsächlich genutzten Schlüssel (nach Fallback).
-      const { spec: effectiveSlot, cands: base, fallbackFrom } = resolveKey(slot, input.poolForDay(slot.dayOfWeek), input, notes)
-      const cands = withExclusions(base, heavySlugs, usedFamilies)
+      const today = todayOf(slot.dayOfWeek)
+      const choice = chooseCandidates(slot, input.poolForDay(slot.dayOfWeek), input, heavySlugs, usedFamilies, today)
+      if (choice === null) {
+        notes.push(slot.role === 'kraft' && slot.pattern
+          ? `Tag ${slot.dayOfWeek}: ${slot.pattern} ohne Kandidaten → gestrichen`
+          : `Tag ${slot.dayOfWeek}: ${slot.key} ohne Kandidaten`)
+        const ownKey = input.quotaBySlot.get(slot.key) ?? slot.quotaKey
+        bySlotKey.set(slot.key, { slot: ownKey === undefined ? slot : { ...slot, quotaKey: ownKey }, exercise: null, reason: '', candidateCount: 0 })
+        continue
+      }
+      const ownKey = input.quotaBySlot.get(slot.key) ?? slot.quotaKey
+      const fellBack = choice.key !== ownKey
+      if (fellBack) notes.push(`Tag ${slot.dayOfWeek}: ${slot.dimension} ${ownKey} ohne Kandidaten → ${choice.key ?? 'ohne Schlüssel'}`)
       // Schnelles Neu-Generieren (Spec 5.2a): vorige Übung an dieser Stelle raus,
       // sofern danach noch eine Kandidatin bleibt — der −40-Abzug allein reicht
       // gegen eine Klasse-1-Alternative nicht.
       const lastSlug = previous?.slugBySlotKey[slot.key] ?? null
-      const withoutLast = previous?.quick && lastSlug !== null ? cands.filter((ex) => ex.slug !== lastSlug) : cands
+      const withoutLast = previous?.quick && lastSlug !== null ? choice.cands.filter((ex) => ex.slug !== lastSlug) : choice.cands
       const best = pickBest(
-        withoutLast.length > 0 ? withoutLast : cands,
+        withoutLast.length > 0 ? withoutLast : choice.cands,
         {
           ...ctxBase(slot),
-          topLoadClass: topLoadClass(base),
+          topLoadClass: topLoadClass(choice.base),
           heavy: false,
           usedInA: weekBlock === 'B' ? familiesA : new Set(),
           lastPlanSlug: lastSlug,
         },
         { userId: input.userId, planCount: input.planCount, slotKey: slot.key },
-      )
-      if (best === null) {
-        notes.push(`Tag ${slot.dayOfWeek}: ${slot.key} ohne Kandidaten`)
-        bySlotKey.set(slot.key, { slot: effectiveSlot, exercise: null, reason: '', candidateCount: 0 })
-        continue
-      }
+      )!
+      if (choice.repeated) notes.push(`Tag ${slot.dayOfWeek}: ${slot.blockType} Pool erschöpft → ${best.exercise.slug} wiederholt`)
       usedFamilies.add(exerciseFamily(best.exercise.slug))
-      const reason = fallbackFrom === null ? best.reason : `${best.reason} · statt ${fallbackFrom}`
-      bySlotKey.set(slot.key, { slot: effectiveSlot, exercise: best.exercise, reason, candidateCount: cands.length })
+      today.add(best.exercise.slug)
+      const reason = fellBack ? `${best.reason} · statt ${ownKey}` : best.reason
+      bySlotKey.set(slot.key, { slot: choice.spec, exercise: best.exercise, reason, candidateCount: choice.cands.length })
     }
     if (weekBlock === 'A') {
       for (const sel of bySlotKey.values()) {
