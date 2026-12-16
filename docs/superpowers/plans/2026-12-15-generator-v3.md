@@ -610,6 +610,73 @@ Ruling: Das Laden wird kopiert und nicht aus prepare-v2 herausgelöst. v2 wird n
 - [ ] **Step 6:** `compare-generators.ts` über alle Profile. 0 Verstöße. Die Seite als Artifact veröffentlichen und Leonardo zur Abnahme geben. Konstanten-Feintuning (`BLOCK_SLOTS`, `SCORE`) nur mit seinem Feedback.
 - [ ] **Step 7: HALT.** Ausführung stoppen und auf Leonardos Abnahme warten. Erst danach Task 16.
 
+### Task 21: Power-Typ (plyometric/ballistic), läuft VOR Task 16
+
+Spec §5.6 (Änderung 16.12., von Leonardo freigegeben). Verifikation wie in den Global Constraints. Lokale Migrationen wie gewohnt per `psql -f` plus Eintrag in `schema_migrations`.
+
+**Files:**
+- Create: `supabase/migrations/20261216120400_power_type.sql` (Migration A, wirkt nur auf v3)
+- Create: `supabase/migrations/20261216120500_power_category_fixes.sql` (Migration B, ändert v2, eigene Datei für eine getrennte Freigabe)
+- Modify: `v3/types.ts`, `v3/priorities.ts`, `v3/slots.ts`, `v3/candidates.ts`, `v3/score.ts`, `v3/select.ts` (Rückfall/Weich-Ziel), `v3/data-check.ts`, `v3/plan-checks.ts`, `v3/prepare-v3.ts` (Spalte laden, Kontingente), `supabase/checks/v3-data-check.sql`, plus Tests
+- Lokal (gitignored): `supabase/test-scripts/v3-debug-lib.ts` (`keysBySlug` um `power_type`), danach `compare-generators.ts` neu laufen lassen
+
+**Migration A:**
+- Enum `power_type ('plyometric','ballistic')` anlegen. Spalte `exercises.power_type power_type null` mit Kommentar. Den „weiches ballistic“-Hinweis aus Spec §5.6 als SQL-Kommentar an die Updates der Kabel- und Landmine-Gruppe.
+- `sport_priorities_dimension_check` um `'power_type'` erweitern, Spalten-Kommentar anpassen.
+- Labels setzen:
+  - **plyometric:** alle Übungen mit Rolle `plyo` aus `lower_body_plyometrics`, außer `double_dumbbell_clean`, `double_dumbbell_clean_and_press`, `dumbbell_clean`, `dumbbell_snatch`, `kettlebell_clean`, `landmine_clean_and_press`, `single_arm_dumbbell_clean_and_press` und `smith_machine_jump_squat`. Dazu `burpee_broad_jump` und aus `upper_body_plyometrics` `clap_push_up`, `crossover_plyo_push_up`, `depth_push_up`, `incline_plyo_push_up`, `kneeling_plyo_push_up`, `wall_plyo_push_up`, `plyo_push_up_taps`, `plyo_push_up_to_single_arm_plank` und `plate_in_and_outs`.
+  - **ballistic:**
+    - die 8 Ausnahmen oben;
+    - alle übrigen Rolle-`plyo`-Übungen aus `upper_body_plyometrics`: Würfe, Slams, `landmine_*`, `explosive_*cable*`;
+    - `power_clean`, `power_snatch`, `push_jerk`, `barbell_clean_and_press`, `kettlebell_swing`, `dumbbell_swing`, `double_dumbbell_swing`, `plate_swing`, `plate_swing_on_plate`.
+  - Am Ende per Check sicherstellen: Jede Übung mit Rolle `plyo` hat `power_type`.
+- Rolle `plyo` ergänzen (zusätzlich zu `kraft`) für `power_clean`, `power_snatch`, `push_jerk`, `barbell_clean_and_press` und die 5 Swings.
+- `plyo_direction` setzen, wo sie fehlt: Cleans, Snatch und Jerk `vertical`, Swings `horizontal`. `plyo_slot` setzen, falls der Datencheck es für `plyo` verlangt: `explosive`.
+- Seed `sport_priorities` dimension `power_type`, 7 Gruppen × 2 Schlüssel, Werte aus Spec §5.6.
+
+**Migration B (Fehlkategorien):**
+- `leg_swing_front_to_back` und `leg_swing_side_to_side` → Kategorie `mobility`.
+- `band_pull_apart`, `scapular_pull_up` und `reverse_lunge_knee_drive` → Kategorie `strength`. Die Rollen bleiben, wie sie sind.
+- `burpee_broad_jump` → `lower_body_plyometrics`.
+- Vorher prüfen und im Bericht auflisten, was sich dadurch an v2 ändert: v2-Pools über Kategorie und Tags, z. B. ob `band_pull_apart` in den v2-Kür-Pool rutscht. Ändert sich v2 ungewollt, z. B. wenn eine Aktivierung im v2-Kraft-, Accessory- oder Kür-Pool landet, die Wirkung über die bestehenden Tags (`exercise_blocks`) neutralisieren und das berichten.
+
+**Code:**
+- **Typen und Prioritäten:**
+  - `PriorityDimension` um `'power_type'` erweitern, `DIMENSION_KEYS.power_type = ['plyometric','ballistic']`.
+  - `V3Exercise.power_type`.
+  - `SlotSpec` um ein weiches Ziel erweitern: z. B. `softDimension?: PriorityDimension` und `softKey?: string`. Das bestehende `strength_plane`/`planeTarget` darf auf denselben Mechanismus umgestellt werden, muss aber nicht.
+- **Slots:** Ein Plyo-Slot hat `dimension: 'power_type'` (fest) und `softDimension: 'plyo_direction'`.
+- **Kontingente:** Beide Dimensionen werden unabhängig über die Plyo-Slots verteilt. Die Regeln aus Spec §5.1 gelten für beide.
+- **Kandidaten** (`fillsSlot` plyo):
+  - Filter über `ex.power_type === quotaKey`, nicht mehr über die Richtung.
+  - `plyoCategoryFits`: Kategorie `strength` zählt als Säule `lower`.
+  - `swapSlotSpec` plyo: `quotaKey = current.power_type`, Richtung als weiches Ziel.
+- **Punktwert:**
+  - `+15` (neue Konstante `directionTarget`, Begründungs-Teil `Richtung <key>`), wenn `ex.plyo_direction` dem weichen Ziel entspricht.
+  - Im Slot mit Schlüssel `plyometric` keine Lastklassen-Wirkung: kein `+30`/`−15`, alle Kandidaten gleich. Der Begründungs-Teil `Klasse N` darf trotzdem stehen.
+  - Die Begründung nennt den Power-Typ.
+- **Rückfall:** `power_type` ohne Kandidaten → anderer Schlüssel, mit Note. Gleiche Reihenfolge wie bei den anderen Dimensionen (b62a4ab).
+- **Datencheck** (TS und SQL): `plyo` ⇒ `power_type`.
+- **Plan-Checks:** `power_type` → Block plyo im Schlüssel-Check. `plyo_direction` fällt dort weg, wie `strength_plane` nur weich.
+- **prepare-v3:** Spalte laden und Gewichte für `power_type` auflösen.
+
+**Steps:**
+- [ ] **1:** Migration A und B schreiben, lokal anwenden, `check-v3-data.ts` → 0 Fehler.
+- [ ] **2:** Tests (RED), mindestens diese Fälle:
+  - Plyo-Slot filtert nach `power_type`.
+  - Richtung gibt nur Bonus: Eine Kandidatin mit passender Richtung schlägt eine sonst gleiche ohne.
+  - Im `plyometric`-Slot gewinnt keine Klasse-2-Übung nur wegen der Lastklasse.
+  - Power Clean (Kategorie strength) füllt einen Unterkörper-Plyo-Slot, keinen Oberkörper-Plyo-Slot.
+  - `ballistic` ohne Kandidaten (kein Equipment) → Rückfall auf `plyometric` mit Note.
+  - Kontingent jump_court 2:1 über 4 Plyo-Slots ergibt mehr plyometric als ballistic.
+  - Datencheck meldet `plyo` ohne `power_type`.
+- [ ] **3:** Implementieren → GREEN, Worker-Suite und `tsc` grün. Die jemp-api-Swap-Tests laufen lassen (`candidates.ts` wird gebündelt).
+- [ ] **4:** `compare-generators.ts` neu laufen lassen (v2 aus dem Cache). 0 Verstöße. Im Bericht festhalten:
+  - Verhältnis plyometric:ballistic je Profil;
+  - Kategorie-Zählung der Notes vorher und nachher;
+  - Fälle, in denen Power Clean oder Swings im Power-Block landen;
+  - ob Dosierung und Last für eine Kraft-Übung im Power-Block plausibel sind (kg-Feld, Wiederholungen).
+
 ### Task 20: Umstieg (nur mit Freigabe, Schritt für Schritt)
 
 Kein Code. Jeder Schritt braucht Leonardos ausdrückliches Okay.

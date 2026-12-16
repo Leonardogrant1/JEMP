@@ -211,6 +211,22 @@ Woche 4 nutzt die Übungen von Woche 3. Die Dosierung läuft im Modus `deload`, 
 - **Gewicht:** 10 % unter dem Woche-3-Wert, gerundet auf die übliche Stufe (2,5 kg). Wird die Session später geöffnet, gilt dasselbe auf den dann aktuellen Wert (letzter Log aus Woche 3).
 - Wiederholungen, Sekunden und Pausen bleiben gleich.
 
+### 5.6 Power-Block: plyometric und ballistic (Änderung 16.12.)
+
+Der Block `plyo` heißt in der App „Power“. Intern bleiben Block-Slug und Rolle `plyo`. Er enthält zwei Qualitäten, die die neue Spalte `exercises.power_type` (Enum `power_type`: `plyometric`, `ballistic`) unterscheidet:
+- **plyometric:** reaktiver Bodenkontakt, Dehnungs-Verkürzungs-Zyklus, meist Körpergewicht. Die Last wird nicht projiziert. Landungs-/Stick-Übungen (`plyo_slot = landing`) zählen dazu.
+- **ballistic:** Last oder Körper wird maximal beschleunigt und projiziert bzw. losgelassen, ohne bremsende Endphase. Beispiele: Cleans, Snatches, Jerks, Swings, Medizinball-Würfe, Sprünge mit Last mit Fokus auf die Beschleunigung. Die `explosive_cable_*`-Gruppe und `landmine_switch_punch` sind „weiches“ ballistic (Schnellkraft ohne echte Projektion). Treibt `power_type` später Geschwindigkeits- oder Lastvorgaben, muss diese Gruppe neu betrachtet werden.
+
+Regeln:
+- `plyo` ⇒ `power_type` (Datencheck).
+- Power Clean, Power Snatch, Push Jerk, Barbell Clean and Press und die Swings bekommen zusätzlich die Rolle `plyo`. Sie bleiben `kraft` bzw. `heavy_ok`. Die Dedupe über die Wochenvorlage verhindert, dass sie in einer Woche doppelt vorkommen.
+- Neue Prioritäts-Dimension `power_type` (Schlüssel `plyometric`, `ballistic`). Seed je Gruppe (plyometric : ballistic): sprint_field 2:2, jump_court 2:1, racket_throw 1:2, combat_striking 2:3, combat_grappling 1:2, combat_hybrid 1:2, general 2:2.
+- Plyo-Slots tragen `power_type` als **festes** Kontingent: Es filtert die Kandidaten, mit Rückfall wie in 5.1 Punkt 5.
+- `plyo_direction` wird zum **weichen** Kontingent wie `strength_plane`: Die Verteilung bleibt gleich, aber nur als Bonus `+15` (Richtungs-Ziel) im Punktwert, kein Filter mehr.
+- In Slots mit Schlüssel `plyometric` zählt die Lastklasse nicht, alle Kandidaten bekommen gleich viel. Der Reiz ist das Körpergewicht, eine Last-Option soll nicht automatisch gewinnen.
+- Säule unten/oben: Übungen der Kategorie `strength` mit Rolle `plyo` zählen als Unterkörper-Power.
+- Folgepunkt, nicht Teil dieser Änderung: Einsteiger sowie Knie- und Sprunggelenk-Constraints verschieben die Gewichtung Richtung ballistic. Das gehört in die Belastungs- und Constraint-Logik, nicht in den Sport-Seed.
+
 ## 6. Persistenz und App
 
 Heute: `workout_plan_sessions` ist **eine** Wochenvorlage; `save-plan` kopiert sie auf die Termine (aktuelle Restwoche + 4 Wochen).
