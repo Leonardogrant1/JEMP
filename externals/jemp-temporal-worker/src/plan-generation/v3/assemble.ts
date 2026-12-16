@@ -24,6 +24,9 @@ export type AssembleContext = {
   loads: LoadContext
   measurementBySlug: Record<string, string>
   bodyweightOnlySlugs: Set<string>
+  /** Übungen mit Langhantel, Kurzhantel, Kettlebell oder Landmine: im
+   *  Power-Block (plyo) mit kg-Vorgabe über resolvePowerLoad (Spec §5.6). */
+  powerLoadSlugs?: Set<string>
   lightOnlySlugs: Set<string>
   mobilityMeta: MobilityMeta
   finisherPool: string[]
@@ -179,7 +182,7 @@ function buildTrainingSession(args: {
   // Wdh., Sekunden und Pausen gleich (Spec 5.5). Der Snapshot trägt das als
   // reduced_base, damit die Dosierungs-Route beim Öffnen dieselbe Stufe nimmt.
   applyDosingRules(blocks, ctx.dosing, dosingModeForWeek(day, weekIndex), { reducedBase: deload && dosingModeFor(day) === 'reduced' })
-  applyLoads(blocks, ctx.loads)
+  applyLoads(blocks, ctx.loads, { powerSlugs: ctx.powerLoadSlugs })
   if (deload) {
     for (const b of blocks) {
       // Nicht regel-dosierte Zeilen (Sprint, Distanz-Übungen) dosiert der Code:

@@ -7,7 +7,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { buildWeekLayout, type WeekLayout } from '../week-layout'
 import type { PrepareResult } from '../generate-plan'
-import { buildLoadInputs, type LoadContext } from '../v2/load'
+import { buildLoadInputs, isPowerLoadable, type LoadContext } from '../v2/load'
 import { isLoadable, isWeightLoaded, type V2Exercise } from '../v2/pool'
 import { toPatternFamily } from '../v2/plane-emphasis'
 import { buildInjuryExclusions, filterRowsByInjury, computeInjuryAdjusted, detectPriorityConflicts } from '../v2/injury-constraints'
@@ -503,6 +503,7 @@ export async function prepareGenerationV3(
     dosing, loads,
     measurementBySlug: Object.fromEntries(allV3.filter((e) => e.measurement_type).map((e) => [e.slug, e.measurement_type as string])),
     bodyweightOnlySlugs: new Set(allV3.filter((e) => isBodyweightOnly(e.id)).map((e) => e.slug)),
+    powerLoadSlugs: new Set(allV3.filter((e) => isPowerLoadable(equipmentSlugsOf(e.id))).map((e) => e.slug)),
     lightOnlySlugs: new Set(allV3.filter((e) => e.light_only).map((e) => e.slug)),
     mobilityMeta: mobilityMetaFor(allV3, allV3.map((e) => e.slug)),
     finisherPool,

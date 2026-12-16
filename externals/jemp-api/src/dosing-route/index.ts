@@ -12,7 +12,7 @@ import {
 } from '../../../jemp-temporal-worker/src/plan-generation/v2/apply-dosing'
 import type { DosingRule } from '../../../jemp-temporal-worker/src/plan-generation/v2/dosing'
 import {
-  buildLoadInputs, isLegacyLoadRow, LOAD_BLOCK_TYPES, planSessionLoadUpdates, type SessionLoadRow,
+  buildLoadInputs, isLegacyLoadRow, isPowerLoadRow, LOAD_BLOCK_TYPES, planSessionLoadUpdates, type SessionLoadRow,
 } from '../../../jemp-temporal-worker/src/plan-generation/v2/load'
 
 function must<T>(r: { data: T | null; error: { message: string } | null }, what: string): T {
@@ -70,8 +70,12 @@ export async function resolveSessionDosingHandler(req: Request, res: Response): 
             target_rest_seconds: e.target_rest_seconds, resolved_dosing: e.resolved_dosing,
           })
         }
-        // Altpläne (vor dem 05.12.) haben keinen Schnappschuss, sonst blieben sie 4 Wochen ohne Gewicht
-        if (LOAD_BLOCK_TYPES.has(blockType) && (e.resolved_load || isLegacyLoadRow(e))) {
+        // Altpläne (vor dem 05.12.) haben keinen Schnappschuss, sonst blieben sie 4 Wochen ohne Gewicht.
+        // v3-Power-Zeilen (Block plyo, Schnappschuss mit power: true) löst planSessionLoadUpdates
+        // wie der Generator über resolvePowerLoad auf — der Blocktyp des letzten Satzes kommt
+        // aus fn_exercise_last_top_sets.
+        const powerRow = isPowerLoadRow({ block_type: blockType, resolved_load: e.resolved_load })
+        if ((LOAD_BLOCK_TYPES.has(blockType) && (e.resolved_load || isLegacyLoadRow(e))) || powerRow) {
           loadRows.push({
             id: e.id, exercise_id: e.exercise_id, block_type: blockType, measurement_type: e.exercises.measurement_type,
             target_reps_min: e.target_reps_min, target_reps_max: e.target_reps_max,
@@ -103,7 +107,8 @@ export async function resolveSessionDosingHandler(req: Request, res: Response): 
       })
     }
 
-    // 4. Lasten (03.12.): letztes Gewicht → Assessment-1RM → Hinweis. Mit den
+    // 4. Lasten (03.12.): letztes Gewicht → Assessment-1RM → Hinweis (Power-Zeilen:
+    //    Spec §5.6, Faktor 0,6). Mit den
     //    eben neu aufgelösten Wiederholungen, weil die Umrechnung daran hängt.
     let loadUpdates: ReturnType<typeof planSessionLoadUpdates> = []
     if (loadRows.length > 0) {

@@ -4,7 +4,7 @@ import type { PlannedSessionLike } from '../../v2/build-speed-session'
 import { planSessionDosingUpdates, type DosingContext, type SessionDosingRow } from '../../v2/apply-dosing'
 import { deloadSets } from '../../v2/dosing'
 import { DOSING_RULE_SEED } from '../../v2/dosing-rules-seed'
-import { deloadLoad, type LoadSnapshot } from '../../v2/load'
+import { deloadLoad, planSessionLoadUpdates, type LoadSnapshot, type SessionLoadRow } from '../../v2/load'
 import { assemblePlan, dosingModeForWeek, frameKey, type AssembleContext } from '../assemble'
 import { buildFrame } from '../frame'
 import { selectPlan } from '../select'
@@ -401,6 +401,70 @@ describe('assemblePlan', () => {
       const amrap = (w: number) => training(sessions, w).flatMap(rows).filter((e) => e.is_amrap).length
       expect(amrap(3)).toBeGreaterThan(0)
       expect(amrap(4)).toBe(0)
+    })
+  })
+
+  describe('Last im Power-Block (Spec §5.6, Task 22)', () => {
+    // jump_0..3 = Power-Übungen mit kg-Equipment, jump_4/5 = Medball (bodyweight).
+    const powerSlugs = new Set(['jump_0', 'jump_1', 'jump_2', 'jump_3'])
+    const powerCtx = (): AssembleContext => {
+      const ctx = ctxFor(pool)
+      return {
+        ...ctx,
+        loads: {
+          ...ctx.loads,
+          exercises: {
+            ...ctx.loads.exercises,
+            ...Object.fromEntries([...powerSlugs].map((s) => [s, { lastSet: { weight: 100, reps: 5, blockType: 'lower_strength' } }])),
+          },
+        },
+        bodyweightOnlySlugs: new Set([...ctx.bodyweightOnlySlugs].filter((s) => !powerSlugs.has(s))),
+        powerLoadSlugs: powerSlugs,
+      }
+    }
+    const plyoRows = (sessions: Array<PlannedSessionLike & { week_index: number }>, w: number) =>
+      training(sessions, w).flatMap(rows).filter((e) => e.block_type === 'plyo')
+
+    it('Power-Zeilen: Kraft-Log 100 × 5 → 67,5 kg in Woche 1–3, Woche 4 10 % darunter; Medball ohne kg', () => {
+      const { sessions } = run(layoutOf(), pool, powerCtx())
+      let power = 0
+      for (const w of [1, 2, 3, 4]) {
+        for (const e of plyoRows(sessions, w)) {
+          if (powerSlugs.has(e.exercise_slug)) {
+            power++
+            const value = w === 4 ? 60 : 67.5
+            expect(e).toMatchObject({ target_load_type: 'kg', target_load_value: value, resolved_load: { type: 'kg', value, source: 'log', power: true } })
+            expect(e.is_amrap).toBeFalsy()
+          } else {
+            expect(e.target_load_type).toBe('bodyweight')
+            expect(e.resolved_load).toBeUndefined()
+          }
+        }
+      }
+      expect(power).toBeGreaterThan(0)
+    })
+
+    it('ohne powerLoadSlugs bleibt der Power-Block ohne Last (wie vor Task 22)', () => {
+      const { powerLoadSlugs: _, ...ctx } = powerCtx()
+      const { sessions } = run(layoutOf(), pool, ctx)
+      const plyo = [1, 3, 4].flatMap((w) => plyoRows(sessions, w))
+      expect(plyo.length).toBeGreaterThan(0)
+      for (const e of plyo) expect(e.resolved_load).toBeUndefined()
+    })
+
+    it('Dosierungs-Route beim Öffnen: Power-Zeilen aller Wochen stabil (kein Sprung)', () => {
+      const ctx = powerCtx()
+      const { sessions } = run(layoutOf(), pool, ctx)
+      for (const w of [1, 3, 4]) {
+        const loadRows: SessionLoadRow[] = plyoRows(sessions, w).filter((e) => e.resolved_load).map((e, i) => ({
+          id: `${w}-${i}`, exercise_id: e.exercise_slug, block_type: 'plyo', measurement_type: 'reps',
+          target_reps_min: e.target_reps_min, target_reps_max: e.target_reps_max, target_distance_meters: null,
+          target_load_type: e.target_load_type, target_load_value: e.target_load_value, resolved_load: e.resolved_load,
+          deload: e.resolved_dosing?.mode === 'deload',
+        }))
+        expect(loadRows.length).toBeGreaterThan(0)
+        expect(planSessionLoadUpdates(loadRows, { bodyweightKg: 80, exercisesById: ctx.loads.exercises })).toEqual([])
+      }
     })
   })
 
