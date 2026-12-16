@@ -35,6 +35,27 @@ export function getScheduledDates(sessionDow: number, todayDow: number, currentM
   return dates
 }
 
+/** v3 (Spec §6): je Woche eine Vorlage. Woche 1 deckt die Restwoche vor dem
+ *  Planstart mit ab, Woche w liegt auf nextMonday + (w−1)·7. */
+export function getScheduledDatesForWeek(
+  sessionDow: number,
+  weekIndex: 1 | 2 | 3 | 4,
+  todayDow: number,
+  currentMonday: Date,
+  nextMonday: Date,
+): Date[] {
+  const dates: Date[] = []
+  if (weekIndex === 1 && sessionDow >= todayDow) {
+    const d = new Date(currentMonday)
+    d.setUTCDate(currentMonday.getUTCDate() + sessionDow - 1)
+    dates.push(d)
+  }
+  const d = new Date(nextMonday)
+  d.setUTCDate(nextMonday.getUTCDate() + (weekIndex - 1) * 7 + sessionDow - 1)
+  dates.push(d)
+  return dates
+}
+
 // ── Main activity ─────────────────────────────────────────────────────────────
 
 export async function savePlan(input: {
@@ -49,8 +70,10 @@ export async function savePlan(input: {
   injuryConflicts?: Array<{ pillar: string; reason: 'pool_emptied' | 'pool_reduced' }>
   /** Trainingsziel (Spec 2026-12-01) — undefined (legacy-Pfad) = Kraft. */
   hypertrophyFocus?: boolean
+  /** Generator v3 (Spec §6): welcher Generator den Plan gebaut hat. */
+  generatorVersion?: 'v2' | 'v3'
 }): Promise<string> {
-  const { userId, planName, planDescription, sessions, environmentIds, injuryAdjusted, injuryConflicts, hypertrophyFocus } = input
+  const { userId, planName, planDescription, sessions, environmentIds, injuryAdjusted, injuryConflicts, hypertrophyFocus, generatorVersion } = input
   const supabase = getSupabaseClient()
 
   // ── 1. Resolve slugs → UUIDs ─────────────────────────────────────────────
@@ -89,6 +112,7 @@ export async function savePlan(input: {
       injury_adjusted: injuryAdjusted ?? false,
       injury_conflicts: injuryConflicts && injuryConflicts.length > 0 ? injuryConflicts : null,
       hypertrophy_focus: hypertrophyFocus ?? false,
+      generator_version: generatorVersion ?? null,
     })
     .select('id')
     .single()
@@ -126,6 +150,9 @@ export async function savePlan(input: {
     // datierten Session-Zeilen, die Plan-Vorlage kennt die Spalte nicht.
     resolved_dosing: unknown | null
     resolved_load: unknown | null
+    // v3 (Spec §6): Auswahlgrund + Slot-Schlüssel, null bei v2
+    selection_reason: string | null
+    slot_key: string | null
   }
 
   const planBlocksBySessionId = new Map<string, PlanBlockRecord[]>()
@@ -148,6 +175,8 @@ export async function savePlan(input: {
         environment_id: (aiSession as any).environment_id ?? environmentIds[0] ?? null,
         // Flexible-Window (Spec 2026-10-09): Sprint/Mobility als Wochen-To-do
         flexible_window: (aiSession as any).flexible_window ?? null,
+        // v3 (Spec §6): Woche des 4-Wochen-Plans, v2 = eine Vorlage für alle Wochen
+        week_index: (aiSession as any).week_index ?? 1,
       })
       .select('id')
       .single()
@@ -227,6 +256,8 @@ export async function savePlan(input: {
             target_rounds: (ex as any).target_rounds ?? null,
             assigned_pattern: (ex as any).assigned_pattern ?? null,
             pattern_emphasis: (ex as any).pattern_emphasis ?? null,
+            selection_reason: (ex as any).selection_reason ?? null,
+            slot_key: (ex as any).slot_key ?? null,
           }
         })
         .filter((x): x is NonNullable<typeof x> => x !== null)
@@ -236,7 +267,7 @@ export async function savePlan(input: {
       const { data: insertedExercises, error: exInsertError } = await supabase
         .from('workout_plan_session_block_exercises')
         .insert(exercisesToInsert)
-        .select('id, exercise_id, order_index, target_sets, target_reps_min, target_reps_max, target_duration_seconds, target_distance_meters, target_rest_seconds, target_load_type, target_load_value, is_amrap, target_rounds, assigned_pattern, pattern_emphasis')
+        .select('id, exercise_id, order_index, target_sets, target_reps_min, target_reps_max, target_duration_seconds, target_distance_meters, target_rest_seconds, target_load_type, target_load_value, is_amrap, target_rounds, assigned_pattern, pattern_emphasis, selection_reason, slot_key')
 
       if (exInsertError || !insertedExercises) {
         console.error('Failed to insert exercises:', exInsertError?.message)
@@ -263,6 +294,8 @@ export async function savePlan(input: {
         target_rounds: e.target_rounds ?? null,
         assigned_pattern: e.assigned_pattern ?? null,
         pattern_emphasis: e.pattern_emphasis ?? null,
+        selection_reason: e.selection_reason ?? null,
+        slot_key: e.slot_key ?? null,
       })))
     }
 
@@ -273,16 +306,21 @@ export async function savePlan(input: {
 
   const { data: allPlanSessions } = await supabase
     .from('workout_plan_sessions')
-    .select('id, day_of_week, name, description, session_type, estimated_duration_minutes, pause_between_sets, environment_id')
+    .select('id, day_of_week, week_index, name, description, session_type, estimated_duration_minutes, pause_between_sets, environment_id')
     .eq('plan_id', planId)
 
   if (!allPlanSessions || allPlanSessions.length === 0) {
     return planId
   }
 
+  // Wochen-Vorlagen (v3) nur, wenn es Vorlagen jenseits von Woche 1 gibt —
+  // sonst (v2/Altpfad) gilt eine Vorlage für Restwoche + 4 Wochen wie bisher.
+  const hasWeekTemplates = allPlanSessions.some((s: any) => (s.week_index ?? 1) > 1)
   const workoutSessionsToInsert: any[] = []
   for (const planSession of allPlanSessions) {
-    const dates = getScheduledDates(planSession.day_of_week, todayDow, currentMonday, nextMonday)
+    const dates = hasWeekTemplates
+      ? getScheduledDatesForWeek(planSession.day_of_week, ((planSession as any).week_index ?? 1) as 1 | 2 | 3 | 4, todayDow, currentMonday, nextMonday)
+      : getScheduledDates(planSession.day_of_week, todayDow, currentMonday, nextMonday)
     for (const date of dates) {
       workoutSessionsToInsert.push({
         user_id: userId,
@@ -358,6 +396,8 @@ export async function savePlan(input: {
         pattern_emphasis: planEx.pattern_emphasis,
         resolved_dosing: planEx.resolved_dosing,
         resolved_load: planEx.resolved_load,
+        selection_reason: planEx.selection_reason,
+        slot_key: planEx.slot_key,
       })
     }
   }
