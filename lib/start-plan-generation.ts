@@ -8,6 +8,8 @@ export async function startPlanGeneration() {
     if (!session) throw new Error('No auth session');
 
     usePlanGenerationStore.getState().subscribe(session.user.id);
+    // Ab hier zählt die Mindestdauer der Lade-Ansicht (nur diese App-Sitzung)
+    usePlanGenerationStore.getState().markStarted();
 
     const backendUrl = process.env.EXPO_PUBLIC_BACKEND_URL;
     const res = await fetch(`${backendUrl}/api/plan-generation/start`, {

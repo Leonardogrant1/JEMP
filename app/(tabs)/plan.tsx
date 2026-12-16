@@ -72,12 +72,17 @@ export default function PlanScreen() {
         }
     }, [profile?.id]);
 
-    // When generation completes, refresh plan data and clear the job state
+    // Bei completed sofort neu laden (die Lade-Ansicht steht noch, Task 24),
+    // den Job aber erst leeren, wenn die Ansicht ihre Mindestdauer hinter sich hat
+    const refreshOnCompleteRef = useRef<Promise<unknown> | null>(null);
     useEffect(() => {
-        if (jobStatus === 'completed') {
-            refresh().then(() => clear());
+        if (jobStatus !== 'completed') {
+            refreshOnCompleteRef.current = null;
+            return;
         }
-    }, [jobStatus]);
+        if (!refreshOnCompleteRef.current) refreshOnCompleteRef.current = refresh();
+        if (!isGenerating) refreshOnCompleteRef.current.then(() => clear());
+    }, [jobStatus, isGenerating]);
 
 
     const [selectedDay, setSelectedDay] = useState<Date>(new Date());

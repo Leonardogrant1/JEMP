@@ -1182,6 +1182,13 @@ const de: Record<TranslationKeys, string> = {
     'planGeneration.hint': 'Dein Plan wird erstellt',
     'planGeneration.hint_tap': 'Fortschritt ansehen',
     'planGeneration.notify_hint': 'Du wirst benachrichtigt, wenn dein Plan fertig ist.',
+    'planGeneration.v3_focus': 'Schwerpunkte für {{sport}}',
+    'planGeneration.v3_focus_generic': 'Schwerpunkte für deinen Sport',
+    'planGeneration.v3_weeks_one_two': 'Woche 1–2: {{n}} Übungen',
+    'planGeneration.v3_weeks_one_two_pending': 'Woche 1–2 wird zusammengestellt',
+    'planGeneration.v3_weeks_three_four': 'Woche 3–4: {{m}} neue Übungen',
+    'planGeneration.v3_weeks_three_four_pending': 'Woche 3–4 wird variiert',
+    'planGeneration.v3_deload': 'Woche 4: Deload, weniger Sätze',
 
     // ── Version / App updates ────────────────────────────────────────────────────
     'version.maintenance_title': 'Wartung',

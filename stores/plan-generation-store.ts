@@ -1,3 +1,4 @@
+import { generationHoldRemaining, generationViewState } from '@/helpers/plan-generation-helpers';
 import { supabase } from '@/services/supabase/client';
 import { AppState, AppStateStatus } from 'react-native';
 import { create } from 'zustand';
@@ -18,16 +19,43 @@ type PlanGenerationState = {
     job: PlanGenerationJob | null;
     isGenerating: boolean;
     isError: boolean;
+    /** Lokaler Start (ms) einer in dieser App-Sitzung gestarteten Generierung */
+    startedAt: number | null;
+    /** Vor dem Start-Request aufrufen — aktiviert die Mindestdauer der Lade-Ansicht */
+    markStarted: () => void;
     subscribe: (userId: string) => Promise<void>;
     unsubscribe: () => void;
     clear: () => void;
 };
 
 
-export const usePlanGenerationStore = create<PlanGenerationState>((set) => {
+export const usePlanGenerationStore = create<PlanGenerationState>((set, get) => {
     let channel: ReturnType<typeof supabase.channel> | null = null;
     let currentUserId: string | null = null;
     let appStateSubscription: ReturnType<typeof AppState.addEventListener> | null = null;
+    let holdTimer: ReturnType<typeof setTimeout> | null = null;
+
+    function clearHoldTimer() {
+        if (holdTimer) clearTimeout(holdTimer);
+        holdTimer = null;
+    }
+
+    // Job-Stand übernehmen. completed hält die Ansicht (isGenerating) bis zur
+    // Mindestdauer offen, wenn der Job in dieser App-Sitzung gestartet wurde;
+    // error zeigt sofort den Fehlerzustand.
+    function applyJob(job: PlanGenerationJob) {
+        clearHoldTimer();
+        const isError = job.status === 'error';
+        const { startedAt } = get();
+        const { finished } = generationViewState({ status: job.status, startedAt, now: Date.now() });
+        set({ job, isGenerating: !finished && !isError, isError });
+        if (job.status === 'completed' && !finished) {
+            holdTimer = setTimeout(() => {
+                holdTimer = null;
+                if (get().job?.id === job.id) set({ isGenerating: false });
+            }, generationHoldRemaining(startedAt, Date.now()));
+        }
+    }
 
     function startChannel(userId: string) {
         if (channel !== null) return;
@@ -42,13 +70,7 @@ export const usePlanGenerationStore = create<PlanGenerationState>((set) => {
                     table: 'plan_generation_jobs',
                     filter: `user_id=eq.${userId}`,
                 },
-                (payload) => {
-                    const job = payload.new as PlanGenerationJob;
-                    const isCompleted = job.status === 'completed';
-                    const isError = job.status === 'error';
-                    set({ job, isGenerating: !isCompleted && !isError, isError });
-
-                },
+                (payload) => applyJob(payload.new as PlanGenerationJob),
             )
             .subscribe();
     }
@@ -64,20 +86,16 @@ export const usePlanGenerationStore = create<PlanGenerationState>((set) => {
             .maybeSingle();
 
         if (!data) return;
-
-        const isCompleted = data.status === 'completed';
-        const isError = data.status === 'error';
-        set({
-            job: data,
-            isGenerating: !isCompleted && !isError,
-            isError,
-        });
+        applyJob(data);
     }
 
     return {
         job: null,
         isGenerating: false,
         isError: false,
+        startedAt: null,
+
+        markStarted: () => set({ startedAt: Date.now() }),
 
         subscribe: async (userId: string) => {
             currentUserId = userId;
@@ -125,6 +143,9 @@ export const usePlanGenerationStore = create<PlanGenerationState>((set) => {
             currentUserId = null;
         },
 
-        clear: () => set({ job: null, isGenerating: false, isError: false }),
+        clear: () => {
+            clearHoldTimer();
+            set({ job: null, isGenerating: false, isError: false, startedAt: null });
+        },
     };
 });

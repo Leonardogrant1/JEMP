@@ -1180,6 +1180,13 @@ const en = {
     'planGeneration.hint': 'Your plan is being created',
     'planGeneration.hint_tap': 'View progress',
     'planGeneration.notify_hint': 'You\'ll be notified when your plan is ready.',
+    'planGeneration.v3_focus': 'Focus areas for {{sport}}',
+    'planGeneration.v3_focus_generic': 'Focus areas for your sport',
+    'planGeneration.v3_weeks_one_two': 'Weeks 1–2: {{n}} exercises',
+    'planGeneration.v3_weeks_one_two_pending': 'Building weeks 1–2',
+    'planGeneration.v3_weeks_three_four': 'Weeks 3–4: {{m}} new exercises',
+    'planGeneration.v3_weeks_three_four_pending': 'Varying weeks 3–4',
+    'planGeneration.v3_deload': 'Week 4: deload, fewer sets',
 
     // ── Version / App updates ────────────────────────────────────────────────────
     'version.maintenance_title': 'Maintenance',

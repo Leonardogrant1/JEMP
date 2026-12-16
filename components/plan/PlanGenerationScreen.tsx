@@ -1,7 +1,11 @@
 import { Colors, GRADIENT, GradientMid } from "@/constants/theme";
-import { getStageLabel } from "@/helpers/plan-generation-helpers";
+import { getSportLabelI18n } from "@/constants/sports";
+import { blockTypeLabelKey } from "@/helpers/block-label";
+import { generationStepMode, generationViewState, getStageLabel } from "@/helpers/plan-generation-helpers";
 import { useColorScheme } from "@/hooks/use-color-scheme";
 import { startPlanGeneration } from "@/lib/start-plan-generation";
+import { useCurrentUser } from "@/providers/current-user-provider";
+import { usePlanGenerationSummaryQuery } from "@/queries/use-plan-generation-summary-query";
 import { ensureInjuryGate } from "@/stores/injury-gate-store";
 import { usePlanGenerationStore } from "@/stores/plan-generation-store";
 import { useToastStore } from "@/stores/toast-store";
@@ -30,7 +34,8 @@ const PREVIEW_STATUSES = ['fetching_data', 'planning_week', 'generating_session'
 
 export function PlanGenerationScreen({ preview = false }: { preview?: boolean } = {}) {
     const { t } = useTranslation();
-    const { job, isGenerating, isError } = usePlanGenerationStore();
+    const { job, isGenerating, isError, startedAt } = usePlanGenerationStore();
+    const { profile } = useCurrentUser();
     const router = useRouter();
     const colorScheme = useColorScheme();
     const theme = Colors[(colorScheme ?? 'dark') as 'light' | 'dark'];
@@ -52,12 +57,44 @@ export function PlanGenerationScreen({ preview = false }: { preview?: boolean } 
 
     const status = job?.status ?? (preview ? PREVIEW_STATUSES[previewStage] : null);
 
-    // Index der aktiven Phase; unbekannte/frühe Status zählen als erste Phase,
-    // completed hakt alles ab
-    const activeIndex = status === 'completed'
-        ? PHASES.length
-        : Math.max(0, PHASES.findIndex(p => p.status === status));
-    const isCompleted = status === 'completed';
+    // Takt für die Mindestdauer (Task 24): nur bei einer in dieser App-Sitzung
+    // gestarteten Generierung. Bei Fehler bleibt der Stand stehen.
+    const holdStart = preview ? null : startedAt;
+    const [now, setNow] = useState(() => Date.now());
+    useEffect(() => {
+        if (holdStart == null || isError) return;
+        setNow(Date.now());
+        const id = setInterval(() => setNow(Date.now()), 250);
+        return () => clearInterval(id);
+    }, [holdStart, isError]);
+
+    // Index der aktiven Phase = Zahl der abgehakten Schritte. Ohne Start in
+    // dieser Sitzung gilt der echte Status; completed hakt alles ab.
+    const { doneSteps: activeIndex } = generationViewState({ status, startedAt: holdStart, now });
+    const isCompleted = activeIndex >= PHASES.length;
+
+    // v3: echte Zahlen aus dem gespeicherten Plan, lesbar erst nach completed.
+    // Bis dahin Platzhalter; v2 oder fehlende Daten → bisherige Phasen-Texte.
+    const summaryQuery = usePlanGenerationSummaryQuery(status === 'completed' ? job?.plan_id : null);
+    const stepMode = generationStepMode({
+        profileVersion: profile?.generator_version,
+        planLoaded: summaryQuery.isSuccess || summaryQuery.isError,
+        planVersion: summaryQuery.data?.generatorVersion,
+        summary: summaryQuery.data?.summary,
+    });
+    const summary = stepMode === 'v3' ? summaryQuery.data?.summary ?? null : null;
+    const sportSlug = profile?.sport?.slug;
+    const sportLabel = sportSlug && sportSlug !== 'other' ? getSportLabelI18n(sportSlug, t) : null;
+    const focusLine = (summary?.focusBlocks ?? [])
+        .map(slug => t(blockTypeLabelKey(slug, []) ?? `block_type.${slug}`))
+        .join(' · ');
+    const v3Labels = [
+        sportLabel ? t('planGeneration.v3_focus', { sport: sportLabel }) : t('planGeneration.v3_focus_generic'),
+        summary ? t('planGeneration.v3_weeks_one_two', { n: summary.weekOneCount }) : t('planGeneration.v3_weeks_one_two_pending'),
+        summary ? t('planGeneration.v3_weeks_three_four', { m: summary.newInWeekThreeCount }) : t('planGeneration.v3_weeks_three_four_pending'),
+        t('planGeneration.v3_deload'),
+    ];
+    const isV3Steps = stepMode !== 'legacy';
     // Vertikal etwas nach oben zentrieren — der halbe Tab-Bar-Inset trifft die optische Mitte
     const bottomInset = useTabBarInset() / 2;
 
@@ -112,12 +149,17 @@ export function PlanGenerationScreen({ preview = false }: { preview?: boolean } 
                 </JempText>
 
                 {/* ── Phasen-Checkliste: ✓ erledigt, Spinner aktiv (✕ bei Fehler), offen muted ── */}
-                <View style={styles.pgPhases}>
+                <View style={[styles.pgPhases, isV3Steps && styles.pgPhasesFixed]}>
                     {PHASES.map((phase, i) => {
                         const state = i < activeIndex ? 'done' : i === activeIndex ? 'active' : 'pending';
-                        const label = phase.status === 'generating_session' && state === 'active' && job?.phase_detail
-                            ? getStageLabel(t, 'generating_session', job.phase_detail)
-                            : t(phase.labelKey);
+                        const label = isV3Steps
+                            ? v3Labels[i]
+                            : phase.status === 'generating_session' && state === 'active' && job?.phase_detail
+                                ? getStageLabel(t, 'generating_session', job.phase_detail)
+                                : t(phase.labelKey);
+                        // Stichworte unter Schritt 1: Zeile steht im v3-Modus immer
+                        // (leer bis die Daten da sind), damit die Liste nicht springt
+                        const subline = isV3Steps && i === 0 ? focusLine : null;
                         return (
                             <Animated.View
                                 key={phase.status}
@@ -144,7 +186,8 @@ export function PlanGenerationScreen({ preview = false }: { preview?: boolean } 
                                         )}
                                     </Animated.View>
                                 </View>
-                                <Animated.View key={state} entering={FadeIn.duration(300)}>
+                                {/* key mit Label: eintreffende Zahlen faden weich ein statt hart zu tauschen */}
+                                <Animated.View key={`${state}-${label}`} entering={FadeIn.duration(300)} style={isV3Steps && styles.pgPhaseText}>
                                     <JempText
                                         type="body-l"
                                         color={state === 'active' ? theme.text : state === 'done' ? theme.textMuted : theme.textSubtle}
@@ -152,6 +195,11 @@ export function PlanGenerationScreen({ preview = false }: { preview?: boolean } 
                                     >
                                         {label}
                                     </JempText>
+                                    {subline !== null && (
+                                        <JempText type="caption" color={theme.textMuted} style={styles.pgPhaseSub} numberOfLines={1}>
+                                            {subline}
+                                        </JempText>
+                                    )}
                                 </Animated.View>
                             </Animated.View>
                         );
@@ -222,6 +270,10 @@ const styles = StyleSheet.create({
     pgAnimation: { width: 120, height: 120, alignSelf: 'center', marginBottom: -8 },
     pgTitle: { textAlign: 'center' },
     pgPhases: { gap: 22, marginTop: 12, alignSelf: 'center' },
+    // v3-Schritte: feste Spaltenbreite, damit eintreffende Zahlen die zentrierte Liste nicht verschieben
+    pgPhasesFixed: { width: '100%', maxWidth: 320 },
+    pgPhaseText: { flex: 1 },
+    pgPhaseSub: { minHeight: 18, marginTop: 2 },
     pgPhaseRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
     pgPhaseIcon: { width: 28, height: 28, alignItems: 'center', justifyContent: 'center' },
     pgSpinner: { width: 30, height: 30 },
