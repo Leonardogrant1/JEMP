@@ -1,0 +1,126 @@
+// Generator v3: Rahmen je Trainingstag und Wochen-Block (Spec 5.3). Pure.
+// Warm-up: Mobility → Aktivierung → Mini-Dosis; Cool-down: dynamisch vorn.
+// Auswahl über denselben Punktwert wie die Slots, ohne Lastklasse.
+import { COMPACT_SESSION_THRESHOLD_MINUTES } from '../week-layout-constants'
+import type { FinalWorkout, PlacedDay } from '../week-layout'
+import { matchesPrepRegions, needsCnsMicroDose, RUNNING_LANE_DRILL_SLUGS, sessionPrepRegions, SPEED_FRAMING_SLUGS } from '../v2/pool'
+import { codMicroCnsPool } from '../v2/prepare-v2'
+import { exerciseFamily } from '../v2/week-variation'
+import { pickBest, type ScoreContext } from './score'
+import type { ExerciseRole, Selection, Slot, V3Exercise, WeekBlock } from './types'
+
+export type FrameInput = {
+  workout: FinalWorkout
+  day: PlacedDay
+  weekBlock: WeekBlock
+  /** Gefilterter Katalog des Tages (is_live, Ort/Equipment, Verletzung, Sport-Gate). */
+  pool: V3Exercise[]
+  /** exerciseFamily der im A-Block gewählten Rahmen-Übungen (nur in B wirksam). */
+  usedInA: Set<string>
+  seed: { userId: string; planCount: number }
+  /** COD-Mikro-Dosis (wie v2 codMicroCnsPool): Mini-Dosis nur aus Kategorie cod. */
+  codNarrow: boolean
+}
+
+const LOWER_STRENGTH_BLOCKS = new Set(['lower_strength', 'lower_body'])
+const LOWER_ACTIVATION_REGIONS = new Set(['hip', 'glute'])
+const UPPER_ACTIVATION_REGIONS = new Set(['shoulder', 'upper_back'])
+
+/** Rahmen-Rollen haben kein Höchstlevel (v2: above_max_level im Rahmen erlaubt). */
+const levelOk = (ex: V3Exercise): boolean => ex.user_level == null || ex.user_level >= ex.min_level
+
+/** v2-Regel: Traben/Steigerungsläufe und Bahn-Drills nie im Workout-Warm-up
+ *  (QA 09.10.: easy_jog im Gym-Warm-up; 27.11.: A-Skips vor Oberkörper-Zug). */
+const offLane = (ex: V3Exercise): boolean => !SPEED_FRAMING_SLUGS.has(ex.slug) && !RUNNING_LANE_DRILL_SLUGS.has(ex.slug)
+
+const byRole = (pool: V3Exercise[], role: ExerciseRole): V3Exercise[] =>
+  pool.filter((ex) => ex.roles.includes(role) && levelOk(ex))
+
+/** Auf die Prep-Regionen des Tages; unter 2 Treffern bleibt der volle Pool (wie v2). */
+function targeted(cands: V3Exercise[], regions: Set<string>): V3Exercise[] {
+  if (regions.size === 0) return cands
+  const hit = cands.filter((ex) => matchesPrepRegions(ex, regions))
+  return hit.length >= 2 ? hit : cands
+}
+
+export function buildFrame(input: FrameInput): { warmup: Selection[]; cooldown: Selection[] } {
+  const { workout, day, weekBlock, seed } = input
+  const dow = workout.day_of_week
+  const compact = day.minutes <= COMPACT_SESSION_THRESHOLD_MINUTES
+  const blocks = workout.blocks
+  const prepRegions = sessionPrepRegions(blocks)
+  const ctx: ScoreContext = {
+    // Keine Lastklasse im Rahmen: Klasse 1 gilt wie Klasse 2/3 (neutral).
+    topLoadClass: 1,
+    heavy: false,
+    usedInA: weekBlock === 'B' ? input.usedInA : new Set(),
+    lastPlanSlug: null,
+    quickRegen: false,
+    planeTarget: null,
+  }
+
+  // Innerhalb eines Rahmen-Teils keine Übung/Familie doppelt, sofern Alternativen da sind.
+  type Used = { slugs: Set<string>; families: Set<string> }
+  const pick = (blockType: 'warmup' | 'cooldown', index: number, role: ExerciseRole, cands: V3Exercise[], used: Used): Selection | null => {
+    const unused = cands.filter((ex) => !used.slugs.has(ex.slug))
+    const fresh = unused.filter((ex) => !used.families.has(exerciseFamily(ex.slug)))
+    const options = fresh.length > 0 ? fresh : unused
+    const key = `${weekBlock}:${dow}:${blockType}:${index}`
+    const best = pickBest(options, ctx, { ...seed, slotKey: key })
+    if (best === null) return null
+    used.slugs.add(best.exercise.slug)
+    used.families.add(exerciseFamily(best.exercise.slug))
+    const slot: Slot = { role, key, weekBlock, dayOfWeek: dow, blockType, index }
+    return { slot, exercise: best.exercise, reason: best.reason, candidateCount: options.length }
+  }
+
+  // Warm-up
+  const warmup: Selection[] = []
+  const usedWarmup: Used = { slugs: new Set(), families: new Set() }
+  const warmupPool = input.pool.filter(offLane)
+  const mobility = targeted(byRole(warmupPool, 'warmup_mobility'), prepRegions)
+  for (let i = 0; i < (compact ? 2 : 3); i++) {
+    const sel = pick('warmup', warmup.length, 'warmup_mobility', mobility, usedWarmup)
+    if (sel) warmup.push(sel)
+  }
+
+  const activationRegions = blocks.some((b) => LOWER_STRENGTH_BLOCKS.has(b.block_type))
+    ? LOWER_ACTIVATION_REGIONS
+    : UPPER_ACTIVATION_REGIONS
+  const activationAll = byRole(warmupPool, 'aktivierung')
+  const activationHit = activationAll.filter((ex) => (ex.regions ?? []).some((r) => activationRegions.has(r.region)))
+  const activation = pick('warmup', warmup.length, 'aktivierung', activationHit.length > 0 ? activationHit : activationAll, usedWarmup)
+  if (activation) warmup.push(activation)
+
+  if (needsCnsMicroDose(blocks) && !day.suppress_micro_dose) {
+    const all = byRole(warmupPool, 'mini_dosis')
+    const narrowed = new Set(codMicroCnsPool(
+      all.map((ex) => ex.slug),
+      all.filter((ex) => ex.category_slug === 'cod').map((ex) => ex.slug),
+      input.codNarrow ? 2 : 0, false, 0,
+    ))
+    const dose = pick('warmup', warmup.length, 'mini_dosis', all.filter((ex) => narrowed.has(ex.slug)), usedWarmup)
+    if (dose) warmup.push(dose)
+  }
+
+  // Cool-down: höchstens eine dynamische Übung, und die steht vorn (v2 enforceCooldownOrder).
+  const picked: Selection[] = []
+  const usedCooldown: Used = { slugs: new Set(), families: new Set() }
+  let cooldownPool = targeted(byRole(input.pool, 'cooldown'), prepRegions)
+  for (let i = 0; i < (compact ? 2 : 3); i++) {
+    const sel = pick('cooldown', i, 'cooldown', cooldownPool, usedCooldown)
+    if (!sel) break
+    picked.push(sel)
+    if (sel.exercise!.mobility_type === 'dynamic') cooldownPool = cooldownPool.filter((ex) => ex.mobility_type !== 'dynamic')
+  }
+  const ordered = [
+    ...picked.filter((s) => s.exercise!.mobility_type === 'dynamic'),
+    ...picked.filter((s) => s.exercise!.mobility_type !== 'dynamic'),
+  ]
+  const cooldown = ordered.map((s, index) => ({
+    ...s,
+    slot: { ...s.slot, index, key: `${weekBlock}:${dow}:cooldown:${index}` },
+  }))
+
+  return { warmup, cooldown }
+}

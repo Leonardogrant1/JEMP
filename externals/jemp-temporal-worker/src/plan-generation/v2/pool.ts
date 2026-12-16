@@ -488,7 +488,8 @@ export function sessionPrepRegions(blocks: PlannedWorkoutBlock[]): Set<string> {
 // secondary) zählt, full_body-Row ist Wildcard. Ohne regions-Daten greift die
 // v1-Spalten-Semantik (filterByBodyRegion): full_body ohne dominant_region
 // passt immer; mit dominant_region zählt die dominante Region; ungetaggt passt.
-function matchesPrepRegions(ex: V2Exercise, regions: Set<string>): boolean {
+// Exportiert für den v3-Rahmen (frame.ts).
+export function matchesPrepRegions(ex: V2Exercise, regions: Set<string>): boolean {
   if (ex.regions && ex.regions.length > 0) {
     return ex.regions.some((r) => r.region === 'full_body' || regions.has(r.region))
   }
