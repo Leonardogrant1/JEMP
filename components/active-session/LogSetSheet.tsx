@@ -79,7 +79,10 @@ export function LogSetSheet() {
         ? current.target_reps_max
         : null;
     // Power-Block mit Gewicht: kein Kraft-Richtwert („1–2 im Tank"), sondern leicht und explosiv
-    const pickWeightKey = isLoadedPower(current) ? 'hint.power_loaded.line1' : 'ui.load_hint_pick_weight';
+    // (Wdh. wie in der HintBox: untere Grenze)
+    const isPower = isLoadedPower(current);
+    const pickWeightKey = isPower ? 'hint.power_loaded.line1' : 'ui.load_hint_pick_weight';
+    const pickWeightParam = isPower ? (current.target_reps_min ?? pickWeightReps) : pickWeightReps;
     const effortHintKey = rpeTarget == null ? null
         : rpeTarget >= 8 ? 'ui.effort_hint_high'
         : rpeTarget >= 7 ? 'ui.effort_hint_medium'
@@ -130,7 +133,7 @@ export function LogSetSheet() {
                         </JempText>
                     ) : pickWeightReps != null ? (
                         <JempText type="caption" color={theme.textMuted} style={styles.hint}>
-                            {t(pickWeightKey as any, { reps: pickWeightReps })}
+                            {t(pickWeightKey as any, { reps: pickWeightParam })}
                         </JempText>
                     ) : effortHintKey ? (
                         <JempText type="caption" color={theme.textMuted} style={styles.hint}>

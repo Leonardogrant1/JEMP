@@ -1,3 +1,4 @@
+import { fetchSameUnitPlanSessionIds } from '@/queries/same-unit-plan-sessions';
 import { useInvalidate } from '@/queries/use-invalidate';
 import { supabase } from '@/services/supabase/client';
 import { useMutation } from '@tanstack/react-query';
@@ -20,10 +21,12 @@ async function adjustRestTimes({ sessionId, workoutPlanSessionId, restAdjustSeco
     if (error) throw error;
 
     if (scope === 'all' && workoutPlanSessionId) {
+        // v3: jede Woche hat ihre eigene Vorlage — „alle" heißt alle Wochen
+        const planSessionIds = await fetchSameUnitPlanSessionIds(workoutPlanSessionId);
         const { error: bulkError } = await supabase
             .from('workout_sessions')
             .update({ rest_adjust_seconds: restAdjustSeconds })
-            .eq('workout_plan_session_id', workoutPlanSessionId)
+            .in('workout_plan_session_id', planSessionIds)
             .eq('status', 'scheduled');
 
         if (bulkError) throw bulkError;
