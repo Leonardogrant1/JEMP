@@ -10,7 +10,7 @@ import type { Slot, SlotSpec, WeekBlock } from './types'
 export const BLOCK_SLOTS = { plyo: 2, core: 1, accessory: 1, optional: 1 }
 
 /** Ab diesen Minuten bekommen Core und Accessory einen Slot mehr. */
-const EXTRA_SLOT_MIN_MINUTES = 75
+export const EXTRA_SLOT_MIN_MINUTES = 75
 
 function specsForDay(
   blocks: NonNullable<WeekLayout['workouts'][number]>['blocks'],
@@ -26,11 +26,15 @@ function specsForDay(
     if (bt === 'lower_strength' || bt === 'upper_strength') {
       const patterns = b.patterns ?? []
       for (const p of patterns) {
-        out.push({ role: ROLE_BLOCK[bt], blockType: bt, pattern: p.pattern, emphasis: p.emphasis, dimension: 'strength_plane' })
+        out.push({
+          role: ROLE_BLOCK[bt], blockType: bt, pattern: p.pattern, emphasis: p.emphasis,
+          // Nur normale Slots tragen das Ebenen-Kontingent (v2: schwere nie im Ebenen-Zyklus).
+          ...(p.emphasis === 'normal' ? { dimension: 'strength_plane' as const } : {}),
+        })
       }
       const heavy = patterns.find((p) => p.emphasis === 'heavy')
       if (heavy && minutes >= LIGHT_ADDITION_MIN_MINUTES) {
-        out.push({ role: ROLE_BLOCK[bt], blockType: bt, pattern: heavy.pattern, emphasis: 'light', dimension: 'strength_plane' })
+        out.push({ role: ROLE_BLOCK[bt], blockType: bt, pattern: heavy.pattern, emphasis: 'light' })
       }
     } else if (bt === 'plyo') {
       const variant = b.variant === 'lower' || b.variant === 'upper' ? b.variant : null
@@ -49,7 +53,8 @@ function specsForDay(
 
 /** Slots für Wochen-Block A und B (gleiche Struktur, `weekBlock` unterschiedlich). */
 export function buildSlots(layout: WeekLayout): Slot[] {
-  const days = [...layout.placement.days].sort((a, b) => a.day_of_week - b.day_of_week)
+  // Nur Trainingstage (wie v2: carries_sprint_block zählt nur in der Trainings-Session).
+  const days = layout.placement.days.filter((d) => d.session_type === 'training').sort((a, b) => a.day_of_week - b.day_of_week)
   const slots: Slot[] = []
   for (const weekBlock of ['A', 'B'] as WeekBlock[]) {
     for (const day of days) {

@@ -42,7 +42,8 @@ describe('buildSlots', () => {
     expect(a.map((s) => s.emphasis)).toEqual(['heavy', 'normal'])
     const c = buildSlots(mkLayout([{ dow: 1, minutes: 90, blocks: b() }])).filter((s) => s.weekBlock === 'A')
     expect(c.map((s) => s.emphasis)).toEqual(['heavy', 'normal', 'light'])
-    expect(c[2]).toMatchObject({ role: 'kraft', pattern: 'hinge', dimension: 'strength_plane' })
+    expect(c[2]).toMatchObject({ role: 'kraft', pattern: 'hinge' })
+    expect(c.map((x) => x.dimension)).toEqual([undefined, 'strength_plane', undefined])
   })
 
   it('kein leichter Slot ohne schweres Muster', () => {
@@ -74,9 +75,9 @@ describe('buildSlots', () => {
   })
 
   it('Sprint-Slot nur bei carries_sprint_block', () => {
-    const without = buildSlots(mkLayout([{ dow: 1, minutes: 40, blocks: [] }]))
+    const without = buildSlots(mkLayout([{ dow: 1, minutes: 40, blocks: [blk('core')] }]))
     expect(without.some((s) => s.role === 'sprint')).toBe(false)
-    const withS = buildSlots(mkLayout([{ dow: 1, minutes: 40, sprint: true, blocks: [] }])).filter((s) => s.weekBlock === 'A')
+    const withS = buildSlots(mkLayout([{ dow: 1, minutes: 40, sprint: true, blocks: [blk('core')] }])).filter((s) => s.weekBlock === 'A' && s.role === 'sprint')
     expect(withS).toHaveLength(1)
     expect(withS[0]).toMatchObject({ role: 'sprint', dimension: 'sprint_type', blockType: 'sprint' })
   })
