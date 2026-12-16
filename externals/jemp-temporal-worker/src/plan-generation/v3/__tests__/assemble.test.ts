@@ -232,14 +232,22 @@ describe('assemblePlan', () => {
     }
   })
 
-  it('leichter Slot (ab 75 min): assigned_pattern null, als light dosiert', () => {
+  it('leichter Slot (ab 75 min): assigned_pattern und pattern_emphasis null (DB-Check), als light dosiert', () => {
     const layout = layoutOf()
     layout.placement.days = layout.placement.days.map((d) => (d.day_of_week === 1 ? { ...d, minutes: 80 } : d))
     const { sessions } = run(layout, pool)
-    const light = rows(training(sessions, 1)[0]).find((e) => e.pattern_emphasis === 'light')!
+    const strengthRows = training(sessions, 1)[0].blocks
+      .filter((b) => b.block_type === 'lower_strength' || b.block_type === 'upper_strength')
+      .flatMap((b) => b.exercises as any[])
+    // Kein Wert außerhalb des DB-Checks (heavy|normal|null).
+    for (const e of strengthRows) expect([null, 'heavy', 'normal']).toContain(e.pattern_emphasis)
+    const light = strengthRows.find((e) => e.assigned_pattern === null)!
     expect(light).toBeDefined()
-    expect(light.assigned_pattern).toBeNull()
+    expect(light.pattern_emphasis).toBeNull()
     expect(light.resolved_dosing.role).toBe('light')
+    // Kennzeichnung bleibt über slot_key und selection_reason erhalten.
+    expect(light.slot_key).toMatch(/^A:1:(lower|upper)_strength:\d+$/)
+    expect(light.selection_reason).toContain('leichte Ergänzung')
   })
 
   it('selection_reason, slot_key, assigned_pattern, pattern_emphasis an jeder Übung außerhalb des Prebuilt', () => {

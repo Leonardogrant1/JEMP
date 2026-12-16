@@ -86,6 +86,7 @@ function categoryFor(blockType: string, variant: string | null): string {
 function rowFor(sel: Selection, order: number, measurement: string | undefined): Row {
   const slot = sel.slot
   const distance = measurement === 'distance'
+  const light = slot.emphasis === 'light'
   return {
     exercise_slug: sel.exercise!.slug, order_index: order, notes: '',
     target_sets: distance ? DISTANCE_DEFAULT.sets : 1,
@@ -93,11 +94,14 @@ function rowFor(sel: Selection, order: number, measurement: string | undefined):
     target_distance_meters: distance ? DISTANCE_DEFAULT.meters : -1,
     target_rest_seconds: distance ? DISTANCE_DEFAULT.rest : 0,
     target_load_type: 'bodyweight', target_load_value: -1,
-    selection_reason: sel.reason,
+    // Der leichte Slot bleibt über Begründung und slot_key erkennbar.
+    selection_reason: light ? `${sel.reason} · leichte Ergänzung` : sel.reason,
     slot_key: slot.key,
-    // Der leichte Slot zählt als Ergänzung: ohne Muster dosiert applyDosingRules ihn als light.
-    assigned_pattern: slot.emphasis === 'light' ? null : slot.pattern ?? null,
-    pattern_emphasis: slot.emphasis ?? null,
+    // Der leichte Slot zählt als Ergänzung: ohne Muster und Gewichtung dosiert
+    // applyDosingRules ihn als light. 'light' selbst verbietet der DB-Check
+    // (pattern_emphasis nur heavy|normal).
+    assigned_pattern: light ? null : slot.pattern ?? null,
+    pattern_emphasis: light ? null : slot.emphasis ?? null,
   }
 }
 
