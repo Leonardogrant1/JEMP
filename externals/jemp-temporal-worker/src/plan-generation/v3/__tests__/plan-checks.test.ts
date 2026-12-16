@@ -134,6 +134,42 @@ describe('checkPlanProperties', () => {
     expect(v).toEqual([expect.stringMatching(/Woche 4.*Woche 3.*Dienstag|Woche 4.*Tag 2/)])
   })
 
+  it('erlaubte Wiederholung: Pool erschöpft laut Note für genau Slug und Tag', () => {
+    const plan = cleanPlan()
+    plan[1] = session(1, 5, [{ type: 'core', rows: [row('nordic_curl', 0, { slot_key: 'A:5:core:0' })] }])
+    const noCtx = { ...ctx, quotaKeysWithCandidates: [] }
+    expect(checkPlanProperties(plan, { ...noCtx, allowedRepeats: [{ slug: 'nordic_curl', dayOfWeek: 5 }] })).toEqual([])
+    // Note für einen anderen Tag oder Slug erlaubt nichts.
+    expect(checkPlanProperties(plan, { ...noCtx, allowedRepeats: [{ slug: 'nordic_curl', dayOfWeek: 2 }] }))
+      .toEqual([expect.stringMatching(/Woche 1.*nordic_curl doppelt/)])
+    expect(checkPlanProperties(plan, { ...noCtx, allowedRepeats: [{ slug: 'box_jump', dayOfWeek: 5 }] }))
+      .toEqual([expect.stringMatching(/Woche 1.*nordic_curl doppelt/)])
+  })
+
+  it('zweimal am selben Tag bleibt Verstoß, auch mit Note', () => {
+    const plan = cleanPlan()
+    plan[0] = session(1, 2, dayBlocks(1, { plyo: ['box_jump', 'box_jump'] }))
+    const v = checkPlanProperties(plan, { ...ctx, quotaKeysWithCandidates: [], allowedRepeats: [{ slug: 'box_jump', dayOfWeek: 2 }] })
+    expect(v).toEqual([expect.stringMatching(/Woche 1.*box_jump doppelt am selben Tag/)])
+  })
+
+  it('gestrichener Slot (Muster ohne Kandidaten) ist kein Pflicht-Slot', () => {
+    const plan = cleanPlan().map((s) => (s.day_of_week === 5
+      ? { ...s, dropped_blocks: [{ block_type: 'upper_strength', reason: 'coverage' as const }] }
+      : s))
+    const withPull = { ...ctx, requiredSlotKeys: [...ctx.requiredSlotKeys!, 'A:5:upper_strength:0', 'B:5:upper_strength:0'] }
+    // Ohne Streichung: Slot leer und Block gedroppt.
+    expect(checkPlanProperties(plan, withPull).length).toBeGreaterThan(0)
+    // Gestrichen: kein Verstoß.
+    expect(checkPlanProperties(plan, { ...withPull, strickenSlotKeys: ['A:5:upper_strength:0', 'B:5:upper_strength:0'] })).toEqual([])
+    // Nur ein Teil des Blocks gestrichen: der gedroppte Block bleibt ein Verstoß.
+    const partial = { ...withPull, requiredSlotKeys: [...withPull.requiredSlotKeys, 'A:5:upper_strength:1'], strickenSlotKeys: ['A:5:upper_strength:0', 'B:5:upper_strength:0'] }
+    const v = checkPlanProperties(plan, partial)
+    expect(v.some((m) => m.includes('A:5:upper_strength:1'))).toBe(true)
+    expect(v.some((m) => m.includes('Woche 1') && m.includes('upper_strength ohne Übung gedroppt'))).toBe(true)
+    expect(v.some((m) => m.includes('Woche 3') && m.includes('gedroppt'))).toBe(false)
+  })
+
   it('Woche 4: Session fehlt gegenüber Woche 3', () => {
     const plan = cleanPlan().filter((s) => !(s.week_index === 4 && s.day_of_week === 5))
     const v = checkPlanProperties(plan, ctx)

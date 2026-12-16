@@ -15,6 +15,14 @@ export type PlanChecksContext = {
   /** Slot-Schlüssel aus buildSlots (`A:2:plyo:1`); fehlt die Liste, prüft der
    *  Pflicht-Slot-Check nur gedroppte und leere Blöcke. */
   requiredSlotKeys?: string[]
+  /** Slots, deren Muster am Tag gar keine Kandidaten hat (Note „… ohne
+   *  Kandidaten → gestrichen“, wie v2). Ihr Fehlen ist kein Verstoß, auch nicht
+   *  der gedroppte/leere Block, wenn alle seine Slots gestrichen sind. */
+  strickenSlotKeys?: string[]
+  /** Erlaubte Wiederholungen (Note „Tag X: … Pool erschöpft → <slug> wiederholt“):
+   *  dieselbe Übung an einem weiteren Tag der Wochenvorlage. Zweimal am selben
+   *  Tag bleibt immer ein Verstoß. */
+  allowedRepeats?: Array<{ slug: string; dayOfWeek: number }>
 }
 
 /** Dimension → Blocktypen, in denen ihr Schlüssel zählt. strength_plane (nur
@@ -44,13 +52,22 @@ export function checkPlanProperties(sessions: CheckedSession[], ctx: PlanChecksC
   const weeks = [...new Set(sessions.map((s) => s.week_index))].sort((a, b) => a - b)
   const training = sessions.filter((s) => s.session_type === 'training')
 
-  // 1. Kein leerer Pflicht-Slot.
+  // 1. Kein leerer Pflicht-Slot. Gestrichene Slots (Muster ohne Kandidaten) sind
+  //    nicht pflichtig; ein Block, dessen Slots alle gestrichen sind, darf fehlen.
+  const stricken = new Set(ctx.strickenSlotKeys ?? [])
+  const blockStricken = (week: number, dow: number, blockType: string): boolean => {
+    const prefix = `${weekBlockOf(week)}:${dow}:${blockType}:`
+    const keys = [...new Set([...(ctx.requiredSlotKeys ?? []), ...stricken])].filter((k) => k.startsWith(prefix))
+    return keys.length > 0 && keys.every((k) => stricken.has(k))
+  }
   for (const s of training) {
     for (const d of s.dropped_blocks ?? []) {
-      if (d.reason === 'coverage') violations.push(`Woche ${s.week_index} ${sessionLabel(s)}: Block ${d.block_type} ohne Übung gedroppt`)
+      if (d.reason === 'coverage' && !blockStricken(s.week_index, s.day_of_week, d.block_type)) {
+        violations.push(`Woche ${s.week_index} ${sessionLabel(s)}: Block ${d.block_type} ohne Übung gedroppt`)
+      }
     }
     for (const b of s.blocks) {
-      if (!FRAME_BLOCKS.has(b.block_type) && b.exercises.length === 0) {
+      if (!FRAME_BLOCKS.has(b.block_type) && b.exercises.length === 0 && !blockStricken(s.week_index, s.day_of_week, b.block_type)) {
         violations.push(`Woche ${s.week_index} ${sessionLabel(s)}: Block ${b.block_type} ohne Übung`)
       }
     }
@@ -62,7 +79,7 @@ export function checkPlanProperties(sessions: CheckedSession[], ctx: PlanChecksC
         .filter((k): k is string => !!k))
       const prefix = `${weekBlockOf(week)}:`
       for (const key of ctx.requiredSlotKeys) {
-        if (key.startsWith(prefix) && !present.has(key)) violations.push(`Woche ${week}: Pflicht-Slot ${key} leer`)
+        if (key.startsWith(prefix) && !present.has(key) && !stricken.has(key)) violations.push(`Woche ${week}: Pflicht-Slot ${key} leer`)
       }
     }
   }
@@ -81,9 +98,12 @@ export function checkPlanProperties(sessions: CheckedSession[], ctx: PlanChecksC
   }
 
   // 3. Keine Übung doppelt in einer Wochenvorlage (Blöcke der Wochen-Variation).
-  //    Ausnahme: der schwere Slot desselben Musters an mehreren Tagen (eine Übung je Muster).
+  //    Ausnahmen: der schwere Slot desselben Musters an mehreren Tagen (eine Übung
+  //    je Muster) und erschöpfte Pools laut Note (allowedRepeats) — aber nie
+  //    zweimal am selben Tag.
+  const allowed = new Set((ctx.allowedRepeats ?? []).map((r) => `${r.slug}|${r.dayOfWeek}`))
   for (const week of weeks) {
-    const seen = new Map<string, { label: string; heavyPattern: string | null }[]>()
+    const seen = new Map<string, { label: string; heavyPattern: string | null; day: number }[]>()
     for (const s of training.filter((x) => x.week_index === week)) {
       for (const b of s.blocks) {
         if (!VARIATION_BLOCK_TYPES.has(b.block_type)) continue
@@ -91,15 +111,25 @@ export function checkPlanProperties(sessions: CheckedSession[], ctx: PlanChecksC
           const x = extras(e)
           const heavyPattern = x.pattern_emphasis === 'heavy' ? x.assigned_pattern ?? null : null
           const list = seen.get(e.exercise_slug) ?? []
-          list.push({ label: `${sessionLabel(s)} ${b.block_type}`, heavyPattern })
+          list.push({ label: `${sessionLabel(s)} ${b.block_type}`, heavyPattern, day: s.day_of_week })
           seen.set(e.exercise_slug, list)
         }
       }
     }
     for (const [slug, uses] of seen) {
       if (uses.length < 2) continue
+      const list = uses.map((u) => u.label).join(', ')
+      const days = uses.map((u) => u.day)
+      if (new Set(days).size < days.length) {
+        violations.push(`Woche ${week}: ${slug} doppelt am selben Tag (${list})`)
+        continue
+      }
       const sameHeavy = uses.every((u) => u.heavyPattern !== null && u.heavyPattern === uses[0].heavyPattern)
-      if (!sameHeavy) violations.push(`Woche ${week}: ${slug} doppelt (${uses.map((u) => u.label).join(', ')})`)
+      // Die Auswahl läuft je Block nach Tag aufsteigend: jeder Einsatz nach dem
+      // frühesten Tag braucht seine Pool-erschöpft-Note für genau diesen Tag.
+      const first = Math.min(...days)
+      const excused = days.every((d) => d === first || allowed.has(`${slug}|${d}`))
+      if (!sameHeavy && !excused) violations.push(`Woche ${week}: ${slug} doppelt (${list})`)
     }
   }
 
