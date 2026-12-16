@@ -720,6 +720,25 @@ Von Leonardo freigegeben am 16.12. Das ändert auch v2: Die drei RDLs können in
 - Die v2-Wirkung per `exerciseMatchesBlock` vorher und nachher als Tabelle in den Bericht schreiben.
 - `check-v3-data.ts` → 0 Fehler. compare-generators neu laufen lassen → 0 Verstöße.
 
+### Task 25: Curl to Press nach Kür, Abzug für zu leichte Kraft-Übungen (Leonardo 16.12.)
+
+- **Migration `20261216121100_curl_to_press_kuer.sql`:**
+  - `dumbbell_curl_to_press` verliert die Rolle `kraft` und bekommt `kuer` (Block Optional, nicht Accessory).
+  - `strength_pattern` wird `null`, damit auch v2 die Übung nicht mehr als Kraft-Drücken nimmt.
+  - Die v2-Wirkung per `exerciseMatchesBlock` vorher/nachher als Tabelle in den Bericht schreiben.
+  - Prüfen, dass die Übung im v2-Kür-Pool landet (Kategorie strength, Region shoulder). Sonst über Tags korrigieren und berichten.
+- **`landmine_squat_to_press`:** nur prüfen, nichts ändern. Kurze Einschätzung im Bericht, ob `kraft`/`knee_dominant` fachlich trägt.
+- **`v3/score.ts`:**
+  - Neue Konstante `levelTooLow: -20`, Begründungs-Teil `zu leicht für Level`.
+  - Gilt nur in Kraft-Slots (Rolle `kraft`, alle Gewichtungen), wenn `ex.min_level < user_level / 3` und `ctx.hasLevelFitAlternative` (eine Kandidatin des Slots mit `min_level ≥ user_level / 3`). Den Kontext füllt der Aufrufer in `select.ts`, so wie `topLoadClass`.
+  - Bei `user_level` null gibt es keinen Abzug.
+- **Tests:**
+  - Level 90, Kandidaten mit min 1 und min 40 → min 40 gewinnt trotz Ebenen-Bonus der leichten.
+  - Level 90, nur Kandidaten mit min 1 → kein Abzug.
+  - Level 20 → kein Abzug, weil 1 ≥ 20/3 nicht gilt (der Abzug greift erst, wenn min_level < Level/3; prüfe die Grenze mit min 6 vs. 7).
+  - Accessory-Slot → kein Abzug.
+- **Danach:** `check-v3-data.ts` → 0 Fehler, compare-generators → 0 Verstöße. Im Bericht festhalten, wie oft der Abzug über alle Profile greift, mit Beispielen.
+
 ### Task 20: Umstieg (nur mit Freigabe, Schritt für Schritt)
 
 Kein Code. Jeder Schritt braucht Leonardos ausdrückliches Okay.

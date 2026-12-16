@@ -169,6 +169,7 @@ Weil A und B je 2 Wochen gelten, wird über **die Slots eines A-Blocks plus eine
    - Sport-Präferenz (`exercise_sport_groups`): `+10`
    - Ebenen-Fokus: `+15`, wenn die Ebene der Übung dem Ebenen-Ziel des Slots entspricht (Kontingent `strength_plane`)
    - Level-Nähe: `+5`, wenn `min_level` im oberen Drittel unter dem Nutzer-Level liegt
+   - Zu leicht (Kraft-Slots, Leonardo 16.12.): `−20`, wenn `min_level` unter einem Drittel des Nutzer-Levels liegt und der Slot eine Kandidatin mit `min_level` ≥ Level/3 hat
    - Schwerer Slot: zusätzlich `+intensity_score × 3`
 3. **Gleichstand:** Rotation mit Startwert `hash(user_id, plan_count, slot_key)`.
 4. **Begründung** speichern, z. B. `"hinge · Klasse 2 (Kurzhantel) · neu im Block B"`. Sie landet in `workout_plan_session_block_exercises.selection_reason` (text).
