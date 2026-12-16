@@ -10,7 +10,9 @@
 -- - „nicht explosiv“ = is_explosive = false.
 -- - „dynamisch“ (mobility_main) = mobility_type = 'dynamic'.
 -- - Intensität ohne Wert wie im Worker: Plyo/Kondition ?? 5, Mini-Dosis ?? 10
---   (aktuell hat jede Übung einen intensity_score).
+--   (aktuell hat jede Übung einen intensity_score). heavy_ok und mobility_main
+--   haben kein Worker-Vorbild: ohne Intensität ?? 0, also nie schwer bzw.
+--   nicht mobility_main (NULL-sicher, heavy_ok ist NOT NULL).
 -- - focus nur bei Rolle accessory (Spec §4.1: „Accessory-Thema“).
 
 with tags as (
@@ -91,7 +93,7 @@ derived as (
         then 'kondition'::exercise_role end,
       -- mobility_main
       case when b.cat = 'mobility' and (b.mobility_type = 'loaded'
-          or (b.mobility_type = 'dynamic' and b.intensity_score >= 3))
+          or (b.mobility_type = 'dynamic' and coalesce(b.intensity_score, 0) >= 3))
         then 'mobility_main'::exercise_role end
     ], null) as roles,
     b.slug, b.region, b.movement_type, b.intensity_score, b.isometric_type, b.tags
@@ -100,7 +102,7 @@ derived as (
 final as (
   select d.id, d.roles,
     -- heavy_ok: kraft, sagittal, Intensität ≥ 5, Tag primary, keine überwindende Isometrie
-    ('kraft' = any(d.roles) and d.movement_type = 'sagittal' and d.intensity_score >= 5
+    ('kraft' = any(d.roles) and d.movement_type = 'sagittal' and coalesce(d.intensity_score, 0) >= 5
       and 'primary' = any(d.tags) and d.isometric_type is distinct from 'overcoming') as heavy_ok,
     case
       when not ('accessory' = any(d.roles)) then null
