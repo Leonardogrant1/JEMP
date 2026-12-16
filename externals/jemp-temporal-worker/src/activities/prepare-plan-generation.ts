@@ -8,6 +8,19 @@ import { activeInjuryConstraints, type InjuryConstraintRow } from 'src/plan-gene
 import { freezeLegacyCategories, freezeLegacySportCategories } from 'src/plan-generation/legacy-categories'
 import { intensityToPoints, pointsToLoadProfile } from 'src/plan-generation/helpers'
 
+/** Sportgruppe und Sport-ID für v3. Ohne sport_id (Profile ohne Sport) keine
+ *  Abfrage — `eq('id', null)` wäre ein uuid-Fehler —, dann beide null und die
+ *  Prioritäten fallen auf general bzw. Gewicht 1 zurück. Ein Ladefehler wirft. */
+export async function v3SportFields(
+  sportId: string | null | undefined,
+  load: (id: string) => PromiseLike<{ data: { id: string; athletic_group: string | null } | null; error: { message: string } | null }>,
+): Promise<{ athletic_group: string | null; sport_id: string | null }> {
+  if (!sportId) return { athletic_group: null, sport_id: null }
+  const { data, error } = await load(sportId)
+  if (error) throw new Error(`Failed to load sport for v3: ${error.message}`)
+  return { athletic_group: data?.athletic_group ?? null, sport_id: data?.id ?? null }
+}
+
 export async function preparePlanGeneration(input: { userId: string }): Promise<PrepareResult> {
   const { userId } = input
   const supabase = getSupabaseClient()
@@ -165,16 +178,9 @@ export async function preparePlanGeneration(input: { userId: string }): Promise<
     // Ohne Spalte oder Flag läuft alles exakt wie bisher. Sport-Gruppe und -ID
     // in eigener Abfrage, damit der bestehende Sport-Select unverändert bleibt.
     if ((userProfile as any).generator_version === 'v3') {
-      const { data: sportV3, error: sportV3Error } = await supabase
-        .from('sports')
-        .select('id, athletic_group')
-        .eq('id', userProfile.sport_id)
-        .maybeSingle()
-      if (sportV3Error) throw new Error(`Failed to load sport for v3: ${sportV3Error.message}`)
-      return prepareGenerationV3(
-        { ...v2Input, athletic_group: (sportV3 as any)?.athletic_group ?? null, sport_id: (sportV3 as any)?.id ?? null },
-        supabase,
-      )
+      const sportFields = await v3SportFields(userProfile.sport_id, async (id) =>
+        supabase.from('sports').select('id, athletic_group').eq('id', id).maybeSingle())
+      return prepareGenerationV3({ ...v2Input, ...sportFields }, supabase)
     }
     return prepareGenerationV2(v2Input, supabase, openai)
   }
