@@ -24,7 +24,9 @@ const region = (r: string) => [{ region: r, role: 'primary' }]
 const mob = (slug: string, r: string, over: Partial<V3Exercise> = {}) =>
   ex({ slug, category_slug: 'mobility', roles: ['warmup_mobility'], regions: region(r), ...over })
 const akt = (slug: string, r: string) => ex({ slug, roles: ['aktivierung'], regions: region(r) })
-const mini = (slug: string, category_slug = 'lower_body_plyometrics') => ex({ slug, category_slug, roles: ['mini_dosis'] })
+// Mini-Dosis-Fixtures erfüllen isCnsMicroDoseExercise (explosive Plyo bzw. warm-up-getaggter COD-Drill, Int ≤ 4).
+const mini = (slug: string, category_slug = 'lower_body_plyometrics') =>
+  ex({ slug, category_slug, roles: ['mini_dosis'], intensity_score: 4, is_explosive: true, legacy_block_slugs: ['warmup'] })
 const cool = (slug: string, r: string, mobility_type: string = 'static') =>
   ex({ slug, category_slug: 'mobility', roles: ['cooldown'], regions: region(r), mobility_type })
 
@@ -119,6 +121,23 @@ describe('buildFrame', () => {
       const pool = [...lane, mob('hip_circle', 'hip'), ...lowerPool.filter((e) => !e.roles.includes('warmup_mobility'))]
       const { warmup } = run(1, lowerDay, 'A', { pool, seed: { userId: 'u', planCount: p } })
       for (const s of warmup) expect(laneOnly.has(s.exercise?.slug ?? '')).toBe(false)
+    }
+  })
+
+  it('Gym-Tag: sprint_in_place (Int 5) nie im Warm-up, stationäre Drills bis Int 4 schon', () => {
+    const sprints = { category_slug: 'sprints' }
+    const pool = [
+      mob('sprint_in_place', 'full_body', { ...sprints, intensity_score: 5 }),
+      mob('wall_drill_march', 'hip', { ...sprints, intensity_score: 3 }),
+      mob('hip_circle', 'hip', { intensity_score: 1 }),
+      ex({ slug: 'sprint_in_place_dose', category_slug: 'sprints', roles: ['mini_dosis'], intensity_score: 5 }),
+      ...lowerPool.filter((e) => !e.roles.includes('warmup_mobility') && !e.roles.includes('mini_dosis')),
+    ]
+    for (let p = 0; p < 10; p++) {
+      const { warmup } = run(1, lowerDay, 'A', { pool, seed: { userId: 'u', planCount: p } })
+      expect(slugs(warmup)).not.toContain('sprint_in_place')
+      expect(slugs(warmup)).not.toContain('sprint_in_place_dose')
+      expect(slugs(warmup)).toContain('wall_drill_march')
     }
   })
 

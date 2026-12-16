@@ -3,7 +3,7 @@
 // Auswahl über denselben Punktwert wie die Slots, ohne Lastklasse.
 import { COMPACT_SESSION_THRESHOLD_MINUTES } from '../week-layout-constants'
 import type { FinalWorkout, PlacedDay } from '../week-layout'
-import { matchesPrepRegions, needsCnsMicroDose, RUNNING_LANE_DRILL_SLUGS, sessionPrepRegions, SPEED_FRAMING_SLUGS } from '../v2/pool'
+import { isCnsMicroDoseExercise, matchesPrepRegions, needsCnsMicroDose, RUNNING_LANE_DRILL_SLUGS, sessionPrepRegions, SPEED_FRAMING_SLUGS } from '../v2/pool'
 import { codMicroCnsPool } from '../v2/prepare-v2'
 import { exerciseFamily } from '../v2/week-variation'
 import { pickBest, type ScoreContext } from './score'
@@ -26,12 +26,18 @@ const LOWER_STRENGTH_BLOCKS = new Set(['lower_strength', 'lower_body'])
 const LOWER_ACTIVATION_REGIONS = new Set(['hip', 'glute'])
 const UPPER_ACTIVATION_REGIONS = new Set(['shoulder', 'upper_back'])
 
-/** Rahmen-Rollen haben kein Höchstlevel (v2: above_max_level im Rahmen erlaubt). */
+/** Rahmen-Rollen haben laut Spec kein Höchstlevel (v2: above_max_level im Rahmen
+ *  erlaubt) — darum nicht withinRoleLevel, das ohne role_max_level max_level anwendet. */
 const levelOk = (ex: V3Exercise): boolean => ex.user_level == null || ex.user_level >= ex.min_level
 
 /** v2-Regel: Traben/Steigerungsläufe und Bahn-Drills nie im Workout-Warm-up
  *  (QA 09.10.: easy_jog im Gym-Warm-up; 27.11.: A-Skips vor Oberkörper-Zug). */
 const offLane = (ex: V3Exercise): boolean => !SPEED_FRAMING_SLUGS.has(ex.slug) && !RUNNING_LANE_DRILL_SLUGS.has(ex.slug)
+
+/** v2-Parität (exerciseMatchesBlock 'warmup'): Sprint-Drills kommen nur als
+ *  CNS-Mikro-Dosis ins Workout-Warm-up — isCnsMicroDoseExercise, also ohne
+ *  sprint_type und bis Intensität 4 (sprint_in_place, Int 5, bleibt draußen). */
+const warmupMobilityOk = (ex: V3Exercise): boolean => ex.category_slug !== 'sprints' || isCnsMicroDoseExercise(ex)
 
 const byRole = (pool: V3Exercise[], role: ExerciseRole): V3Exercise[] =>
   pool.filter((ex) => ex.roles.includes(role) && levelOk(ex))
@@ -78,7 +84,7 @@ export function buildFrame(input: FrameInput): { warmup: Selection[]; cooldown: 
   const warmup: Selection[] = []
   const usedWarmup: Used = { slugs: new Set(), families: new Set() }
   const warmupPool = input.pool.filter(offLane)
-  const mobility = targeted(byRole(warmupPool, 'warmup_mobility'), prepRegions)
+  const mobility = targeted(byRole(warmupPool, 'warmup_mobility').filter(warmupMobilityOk), prepRegions)
   for (let i = 0; i < (compact ? 2 : 3); i++) {
     const sel = pick('warmup', warmup.length, 'warmup_mobility', mobility, usedWarmup)
     if (sel) warmup.push(sel)
@@ -93,7 +99,8 @@ export function buildFrame(input: FrameInput): { warmup: Selection[]; cooldown: 
   if (activation) warmup.push(activation)
 
   if (needsCnsMicroDose(blocks) && !day.suppress_micro_dose) {
-    const all = byRole(warmupPool, 'mini_dosis')
+    // Mini-Dosis = v2-CNS-Mikro-Dosis: dieselbe Bedingung (u. a. Intensität ≤ 4).
+    const all = byRole(warmupPool, 'mini_dosis').filter(isCnsMicroDoseExercise)
     const narrowed = new Set(codMicroCnsPool(
       all.map((ex) => ex.slug),
       all.filter((ex) => ex.category_slug === 'cod').map((ex) => ex.slug),
