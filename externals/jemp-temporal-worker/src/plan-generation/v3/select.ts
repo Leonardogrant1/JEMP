@@ -2,7 +2,7 @@
 // Reihenfolge: schwere Slots je Muster (gelten in A und B), dann Block A, dann Block B.
 import { exerciseFamily } from '../v2/week-variation'
 import { fillsSlot, withinRoleLevel } from './candidates'
-import { pickBest, type ScoreContext } from './score'
+import { pickBest, hasLevelFitAlternative, type ScoreContext } from './score'
 import type { PriorityDimension, Selection, Slot, SlotSpec, V3Exercise, WeekBlock } from './types'
 
 export type PreviousPlan = {
@@ -146,7 +146,7 @@ export function selectPlan(input: SelectInput): { selections: Selection[]; notes
       if (previous?.quick && lastSlug !== null && cands.length >= 2) cands = cands.filter((ex) => ex.slug !== lastSlug)
       const best = pickBest(
         cands,
-        { ...ctxBase(groupSlots[0]), topLoadClass: topLoadClass(group.cands), heavy: true, usedInA: new Set(), lastPlanSlug: lastSlug },
+        { ...ctxBase(groupSlots[0]), topLoadClass: topLoadClass(group.cands), hasLevelFitAlternative: hasLevelFitAlternative(group.cands), heavy: true, usedInA: new Set(), lastPlanSlug: lastSlug },
         { userId: input.userId, planCount: input.planCount, slotKey: group.slotKey },
       )
       if (best === null) {
@@ -203,6 +203,7 @@ export function selectPlan(input: SelectInput): { selections: Selection[]; notes
           // Lastklassen-Neutralität hängt am tatsächlich benutzten Schlüssel (auch nach Rückfall).
           ...(slot.dimension === 'power_type' ? { powerType: choice.key ?? null } : {}),
           topLoadClass: topLoadClass(choice.base),
+          ...(slot.role === 'kraft' ? { hasLevelFitAlternative: hasLevelFitAlternative(choice.base) } : {}),
           heavy: false,
           usedInA: weekBlock === 'B' ? familiesA : new Set(),
           lastPlanSlug: lastSlug,

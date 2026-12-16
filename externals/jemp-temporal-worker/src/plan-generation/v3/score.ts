@@ -26,6 +26,8 @@ export const SCORE = {
   levelNear: 5,
   /** Schwerer Slot: + intensity_score × Faktor. */
   heavyIntensityFactor: 3,
+  /** Kraft-Slot: min_level unter einem Drittel des Nutzer-Levels (zu leicht), obwohl eine passende Kandidatin existiert. */
+  levelTooLow: -20,
 } as const
 
 export type ScoreContext = {
@@ -42,7 +44,14 @@ export type ScoreContext = {
   /** Nur Plyo-Slots: tatsächlich benutzter power_type-Schlüssel (null = ohne
    *  Schlüssel). Bei plyometric zählt die Lastklasse nicht (Spec 5.6). */
   powerType?: string | null
+  /** Nur Kraft-Slots: der Slot hat eine Kandidatin mit min_level ≥ user_level / 3.
+   *  Fehlt der Wert (andere Rollen), gibt es keinen Abzug „zu leicht“. */
+  hasLevelFitAlternative?: boolean
 }
+
+/** Hat eine Kandidatin des Kraft-Slots min_level ≥ user_level / 3? (Kontext für levelTooLow.) */
+export const hasLevelFitAlternative = (cands: V3Exercise[]): boolean =>
+  cands.some((ex) => ex.user_level != null && ex.min_level >= ex.user_level / 3)
 
 /** Punktwert einer Kandidatin; parts ergeben die Begründung. */
 export function scoreCandidate(ex: V3Exercise, ctx: ScoreContext): { score: number; parts: string[] } {
@@ -92,6 +101,11 @@ export function scoreCandidate(ex: V3Exercise, ctx: ScoreContext): { score: numb
   if (ex.user_level != null && ex.min_level <= ex.user_level && ex.min_level >= (ex.user_level * 2) / 3) {
     score += SCORE.levelNear
     parts.push('Level-Nähe')
+  }
+
+  if (ctx.hasLevelFitAlternative && ex.user_level != null && ex.min_level < ex.user_level / 3) {
+    score += SCORE.levelTooLow
+    parts.push('zu leicht für Level')
   }
 
   if (ctx.heavy) {

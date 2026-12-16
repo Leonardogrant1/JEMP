@@ -20,7 +20,7 @@ describe('SCORE', () => {
     expect(SCORE).toEqual({
       loadClassHigh: 30, loadClass1WithAlternative: -15, loadClass1Only: 30,
       usedInA: -25, lastPlan: -10, lastPlanQuick: -40,
-      preferred: 10, planeTarget: 15, directionTarget: 15, levelNear: 5, heavyIntensityFactor: 3,
+      preferred: 10, planeTarget: 15, directionTarget: 15, levelNear: 5, heavyIntensityFactor: 3, levelTooLow: -20,
     })
   })
 })
