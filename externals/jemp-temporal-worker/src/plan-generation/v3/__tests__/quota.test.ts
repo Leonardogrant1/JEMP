@@ -64,3 +64,66 @@ describe('spreadQuota', () => {
     expect([...a.entries()]).toEqual([...b.entries()])
   })
 })
+
+describe('spreadQuota: Nachlauf gegen Gier', () => {
+  const mk = (specs: [number, number][], block: 'A' | 'B') => specs.map(([d, i]) => slot(block, d, i))
+
+  it('Review-Beispiel {p:1,q:3,r:1}, 10 Slots: q 3/3, keine Doppelung am selben Tag', () => {
+    const weights = { p: 1, q: 3, r: 1 }
+    const counts = allocateQuota(weights, 10)
+    expect(counts.q).toBe(6)
+    const slots10 = [...mk([[2, 0], [5, 0], [6, 0], [6, 1]], 'A'), ...mk([[2, 0], [5, 0], [6, 0], [6, 1], [7, 0], [7, 1]], 'B')]
+    const m = spreadQuota(slots10, counts, weights)
+    const q = (b: string) => slots10.filter((s) => s.weekBlock === b && m.get(s.key) === 'q').length
+    expect([q('A'), q('B')]).toEqual([3, 3])
+    for (const b of ['A', 'B'])
+      for (const d of [2, 5, 6, 7]) {
+        const keys = slots10.filter((s) => s.weekBlock === b && s.dayOfWeek === d).map((s) => m.get(s.key))
+        expect(new Set(keys).size).toBe(keys.length)
+      }
+  })
+
+  // Test-Orakel: probiert alle Verteilungen durch und prüft, dass kein vermeidbarer (a)-Verstoß bleibt.
+  const sameDayViolations = (slots: Slot[], assign: (s: Slot) => string) => {
+    let n = 0
+    for (let i = 0; i < slots.length; i++)
+      for (let j = i + 1; j < slots.length; j++)
+        if (slots[i].weekBlock === slots[j].weekBlock && slots[i].dayOfWeek === slots[j].dayOfWeek && assign(slots[i]) === assign(slots[j])) n++
+    return n
+  }
+  const bruteMin = (slots: Slot[], counts: Record<string, number>) => {
+    const rem = { ...counts }
+    const cur: string[] = []
+    let best = Infinity
+    const rec = (i: number) => {
+      if (i === slots.length) {
+        best = Math.min(best, sameDayViolations(slots, (s) => cur[slots.indexOf(s)]))
+        return
+      }
+      for (const k of Object.keys(rem)) {
+        if (rem[k] === 0) continue
+        rem[k]--; cur[i] = k; rec(i + 1); rem[k]++
+      }
+    }
+    rec(0)
+    return best
+  }
+
+  it('kein vermeidbarer Verstoß am selben Tag (feste Fälle gegen Brute-Force)', () => {
+    const cases: { slots: Slot[]; counts: Record<string, number> }[] = [
+      { slots: [...mk([[2, 0], [5, 0], [6, 0]], 'A'), ...mk([[2, 0], [5, 0], [6, 0], [6, 1]], 'B')], counts: { p: 1, q: 6 } },
+      { slots: [...mk([[1, 0], [1, 1], [4, 0]], 'A'), ...mk([[1, 0], [4, 0], [4, 1]], 'B')], counts: { x: 3, y: 3 } },
+      { slots: [...mk([[1, 0], [2, 0], [3, 0], [3, 1]], 'A'), ...mk([[1, 0], [2, 0], [3, 0], [3, 1]], 'B')], counts: { a: 4, b: 2, c: 2 } },
+      { slots: [...mk([[2, 0], [5, 0], [6, 0]], 'A'), ...mk([[2, 0], [5, 0], [6, 0], [6, 1]], 'B')], counts: { p: 1, q: 4, r: 2 } },
+      { slots: [...mk([[1, 0], [3, 0], [3, 1], [5, 0]], 'A'), ...mk([[1, 0], [1, 1], [3, 0], [5, 0]], 'B')], counts: { u: 3, v: 3, w: 2 } },
+    ]
+    for (const c of cases) {
+      const weights = Object.fromEntries(Object.keys(c.counts).map((k) => [k, c.counts[k]]))
+      const m = spreadQuota(c.slots, c.counts, weights)
+      const tally: Record<string, number> = {}
+      for (const v of m.values()) tally[v] = (tally[v] ?? 0) + 1
+      expect(tally).toEqual(c.counts)
+      expect(sameDayViolations(c.slots, (s) => m.get(s.key)!)).toBe(bruteMin(c.slots, c.counts))
+    }
+  })
+})
