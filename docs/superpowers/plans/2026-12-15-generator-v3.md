@@ -677,6 +677,49 @@ Spec §5.6 (Änderung 16.12., von Leonardo freigegeben). Verifikation wie in den
   - Fälle, in denen Power Clean oder Swings im Power-Block landen;
   - ob Dosierung und Last für eine Kraft-Übung im Power-Block plausibel sind (kg-Feld, Wiederholungen).
 
+### Task 22: Last im Power-Block (vor Task 16)
+
+Spec §5.6, Abschnitt „Last im Power-Block“. Deploy-Kopplung: `v2/load.ts` wird von jemp-api gebündelt (dosing-route).
+
+**Files:**
+- Modify: `v2/load.ts`. Nur additiv: neuer optionaler Modus, der v2-Aufruf ändert sich nicht.
+- Modify: die v3-Aufrufer (`v3/assemble.ts` bzw. `prepare-v3.ts`) und den Lade-Pfad für den letzten Satz. Der letzte Satz muss wissen, aus welchem Blocktyp er stammt. Dafür die Abfrage für `topSets` erweitern, ohne das v2-Verhalten zu ändern.
+- Modify: jemp-api dosing-route (Neu-Auflösung beim Öffnen). Bei v3-Plänen muss eine Power-Zeile beim Öffnen auf dieselbe Weise aufgelöst werden. Kennzeichen ist z. B. ein `power: true` im Snapshot oder der Blocktyp `plyo` zusammen mit `generator_version` des Plans.
+- Tests in `v2/__tests__/load.test.ts`, v3-Tests und, falls vorhanden, API-Tests.
+
+**Regeln:**
+- kg-fähig im Power-Block sind Übungen, deren Equipment `barbell`, `dumbbell`, `kettlebell` oder `landmine` enthält. Alle anderen behalten `bodyweight`, ohne Last-Zeile.
+- `POWER_LOAD_FACTOR = 0.6` als exportierte Konstante in `load.ts`.
+- **Auflösung:**
+  1. Letzter Satz aus einem Power-Block: Gewicht übernehmen (Quelle `log`).
+  2. Sonst letzter Satz aus einem anderen Block: 1RM per Brzycki schätzen (≤ 12 Wdh.), × 0,6, auf 2,5 kg runden.
+  3. Sonst Assessment-1RM × 0,6.
+  4. Sonst Hinweis (`rpe` 6, Quelle `hint`).
+- Deload wie bisher über `deloadLoad`.
+- Kein Wert ≤ 0. Für `addsBodyweight` gilt die Logik wie im bestehenden Code.
+
+**Steps:**
+- [ ] **1:** Tests (RED):
+  - Power-Zeile mit Kraft-Log 100 kg × 5 → 1RM ≈ 112,5 → 67,5 kg.
+  - Power-Log 40 kg × 4 → 40 kg.
+  - Nur 1RM 80 → 47,5 kg (80 × 0,6 = 48 → 47,5).
+  - Medball-Übung → keine kg.
+  - v2-Aufruf mit Blocktyp plyo → unverändert keine Last.
+  - Deload-Zeile → 10 % darunter.
+- [ ] **2:** Implementieren → GREEN. Worker-Suite, `tsc` und jemp-api-Tests grün.
+- [ ] **3:** compare-generators neu laufen lassen und im Bericht 3 Beispiele mit kg im Power-Block zeigen, z. B. aus den leo-Profilen, falls dort ein Log existiert. 0 Verstöße.
+
+### Task 23: Kurzhantel-RDL als Kraft-Übung
+
+Von Leonardo freigegeben am 16.12. Das ändert auch v2: Die drei RDLs können in v2 in den Kraftblock kommen und fallen aus dem v2-Accessory-Pool.
+
+- Migration `20261216120600_rdl_strength.sql`:
+  - `strength_pattern = 'hinge'` und zusätzlich die Rolle `kraft` für `dumbbell_rdl`, `sl_romanian_deadlift` und `banded_romanian_deadlift`. Die Rolle `accessory` und `focus = hamstring` bleiben.
+  - `heavy_ok = true` nur für `dumbbell_rdl`.
+  - `movement_type` prüfen und, falls leer, auf `sagittal` setzen.
+- Die v2-Wirkung per `exerciseMatchesBlock` vorher und nachher als Tabelle in den Bericht schreiben.
+- `check-v3-data.ts` → 0 Fehler. compare-generators neu laufen lassen → 0 Verstöße.
+
 ### Task 20: Umstieg (nur mit Freigabe, Schritt für Schritt)
 
 Kein Code. Jeder Schritt braucht Leonardos ausdrückliches Okay.

@@ -225,6 +225,15 @@ Regeln:
 - `plyo_direction` wird zum **weichen** Kontingent wie `strength_plane`: Die Verteilung bleibt gleich, aber nur als Bonus `+15` (Richtungs-Ziel) im Punktwert, kein Filter mehr.
 - In Slots mit Schlüssel `plyometric` zählt die Lastklasse nicht, alle Kandidaten bekommen gleich viel. Der Reiz ist das Körpergewicht, eine Last-Option soll nicht automatisch gewinnen.
 - Säule unten/oben: Übungen der Kategorie `strength` mit Rolle `plyo` zählen als Unterkörper-Power.
+- **Last im Power-Block (Leonardo 16.12.):**
+  - Übungen mit Langhantel, Kurzhantel, Kettlebell oder Landmine bekommen eine kg-Vorgabe. Medball, Platte, Kabel und Körpergewicht bekommen keine.
+  - Die Last muss explosiv-tauglich sein, nicht die Kraft-Last:
+    - Basis ist das geschätzte 1RM, aus dem letzten Satz derselben Übung oder dem Assessment-1RM.
+    - Davon gilt im Power-Block `POWER_LOAD_FACTOR = 0,6`. Ein „Reps + 2“-Wert aus der Kraft-Formel gilt hier nicht.
+    - Stammt der letzte Satz aus einem Power-Block, wird sein Gewicht übernommen. So wächst die Last mit dem Log, statt mit jedem Zyklus zu schrumpfen.
+    - Ohne Log und ohne 1RM gibt es einen Hinweis, keine Zahl.
+  - Das gilt nur in v3-Plänen, v2 bleibt unverändert. Der Deload (−10 %) greift wie in den anderen Blöcken.
+  - Level-Gate: Für Kraft-Übungen mit Rolle `plyo` gilt auch im Power-Block das Kraft-Level.
 - Folgepunkt, nicht Teil dieser Änderung: Einsteiger sowie Knie- und Sprunggelenk-Constraints verschieben die Gewichtung Richtung ballistic. Das gehört in die Belastungs- und Constraint-Logik, nicht in den Sport-Seed.
 
 ## 6. Persistenz und App
