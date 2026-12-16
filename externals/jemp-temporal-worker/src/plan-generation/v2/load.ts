@@ -43,6 +43,16 @@ const STEP_KG = 2.5
 
 const roundToStep = (kg: number) => Math.round(kg / STEP_KG) * STEP_KG
 
+/** Deload (Generator v3, Woche 4): Gewicht 10 % unter dem Woche-3-Wert. */
+export const DELOAD_LOAD_FACTOR = 0.9
+
+/** kg → 10 % weniger, auf 2,5 kg gerundet; rpe und Werte, die auf 0 fielen, bleiben. */
+export function deloadLoad(snap: LoadSnapshot): LoadSnapshot {
+  if (snap.type !== 'kg') return snap
+  const value = roundToStep(snap.value * DELOAD_LOAD_FACTOR)
+  return value > 0 ? { ...snap, value } : snap
+}
+
 export function resolveLoad(args: {
   blockType: string
   repsMin: number | null
@@ -148,6 +158,8 @@ export type SessionLoadRow = {
   target_load_type: string | null
   target_load_value: number | null
   resolved_load: LoadSnapshot | null
+  /** Woche-4-Zeile eines v3-Plans (Snapshot-Modus deload): Last 10 % unter dem aufgelösten Wert. */
+  deload?: boolean
 }
 
 export type SessionLoadPatch = {
@@ -182,10 +194,11 @@ export function planSessionLoadUpdates(
     if ((!snap && !legacy) || !exercise || !LOAD_BLOCK_TYPES.has(row.block_type)) continue
     if (snap && (row.target_load_type !== snap.type || (row.target_load_value ?? 0) !== snap.value)) continue
     if (row.measurement_type === 'distance' || (row.target_distance_meters ?? 0) > 0) continue
-    const next = resolveLoad({
+    const resolved = resolveLoad({
       blockType: row.block_type, repsMin: positive(row.target_reps_min), repsMax: positive(row.target_reps_max),
       exercise, bodyweightKg: args.bodyweightKg,
     })
+    const next = row.deload ? deloadLoad(resolved) : resolved
     if (snap && next.type === snap.type && next.value === snap.value && next.source === snap.source) continue
     if (legacy && row.target_load_type === 'kg' && next.source === 'hint') continue
     updates.push({ id: row.id, patch: { target_load_type: next.type, target_load_value: next.value, resolved_load: next } })

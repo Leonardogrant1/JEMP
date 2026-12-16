@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyLoads, buildLoadInputs, planSessionLoadUpdates, resolveLoad, type LoadContext, type SessionLoadRow } from '../load'
+import { applyLoads, buildLoadInputs, deloadLoad, planSessionLoadUpdates, resolveLoad, type LoadContext, type SessionLoadRow } from '../load'
 
 const strength = { blockType: 'lower_strength', repsMin: 3, repsMax: 5, bodyweightKg: 80 }
 
@@ -123,5 +123,40 @@ describe('buildLoadInputs', () => {
     expect(inputs.get('squat')).toEqual({ oneRm: 120 })
     expect(inputs.get('pull')).toEqual({ addsBodyweight: true })
     expect(inputs.get('curl')).toEqual({ lastSet: { weight: 12.5, reps: 10 } })
+  })
+})
+
+describe('deloadLoad', () => {
+  it('nimmt 10 % und rundet auf 2,5 kg', () => {
+    expect(deloadLoad({ type: 'kg', value: 60, source: 'log' })).toEqual({ type: 'kg', value: 55, source: 'log' })
+    expect(deloadLoad({ type: 'kg', value: 100, source: 'log' }).value).toBe(90)
+  })
+  it('rpe bleibt unverändert', () => {
+    const hint = { type: 'rpe' as const, value: 7, source: 'hint' as const }
+    expect(deloadLoad(hint)).toEqual(hint)
+  })
+  it('ein Ergebnis von 0 oder weniger lässt den Wert stehen', () => {
+    expect(deloadLoad({ type: 'kg', value: 2.5, source: 'log' }).value).toBe(2.5)
+  })
+})
+
+describe('planSessionLoadUpdates: deload', () => {
+  const row = (over: Partial<SessionLoadRow> = {}): SessionLoadRow => ({
+    id: 'r1', exercise_id: 'e1', block_type: 'lower_strength', measurement_type: 'reps',
+    target_reps_min: 3, target_reps_max: 5, target_distance_meters: null,
+    target_load_type: 'kg', target_load_value: 55, resolved_load: { type: 'kg', value: 55, source: 'log' }, deload: true, ...over,
+  })
+  const args = (lastWeight: number) => ({ bodyweightKg: 80, exercisesById: { e1: { lastSet: { weight: lastWeight, reps: 5 } } } })
+
+  it('wendet deloadLoad auf den neu aufgelösten Wert an', () => {
+    expect(planSessionLoadUpdates([row()], args(70))).toEqual([{
+      id: 'r1', patch: { target_load_type: 'kg', target_load_value: 62.5, resolved_load: { type: 'kg', value: 62.5, source: 'log' } },
+    }])
+  })
+  it('gleicher Stand → kein Update (idempotent)', () => {
+    expect(planSessionLoadUpdates([row()], args(60))).toEqual([])
+  })
+  it('ohne deload gilt der volle Wert', () => {
+    expect(planSessionLoadUpdates([row({ deload: false })], args(70))[0].patch.target_load_value).toBe(70)
   })
 })

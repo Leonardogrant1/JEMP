@@ -148,6 +148,16 @@ describe('planSessionDosingUpdates', () => {
     })
     expect(planSessionDosingUpdates([heavy], args({ e1: 2 }))[0].patch).toMatchObject({ target_sets: 4, target_reps_min: 3 })
   })
+  it('bleibt im Modus deload und senkt die Sätze', () => {
+    const heavy = row({
+      block_type: 'lower_strength', exercise: meta('squat'), target_sets: 2, target_reps_min: 3, target_reps_max: 5, target_rest_seconds: 180,
+      resolved_dosing: { sets: 2, reps_min: 3, reps_max: 5, seconds: null, rest_seconds: 180, stufe: 1, mode: 'deload', role: 'heavy' },
+    })
+    expect(planSessionDosingUpdates([heavy], args())).toEqual([])
+    // 2 Abschlüsse: Stufe 2 (4x3-5) → deload 3 Sätze
+    const [u] = planSessionDosingUpdates([heavy], args({ e1: 2 }))
+    expect(u.patch).toMatchObject({ target_sets: 3, resolved_dosing: { mode: 'deload', sets: 3, stufe: 2 } })
+  })
   it('überspringt eine Zeile ohne Regel und meldet sie, statt zu werfen', () => {
     const missing: string[] = []
     const broken = row({ exercise: meta('box_jump') })

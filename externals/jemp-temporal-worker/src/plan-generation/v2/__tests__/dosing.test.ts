@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DosingRuleMissingError, dosingSlot, resolveDosing, stufeFor, type DosingExercise } from '../dosing'
+import { deloadSets, DosingRuleMissingError, dosingSlot, resolveDosing, stufeFor, type DosingExercise } from '../dosing'
 import { DOSING_RULE_SEED } from '../dosing-rules-seed'
 
 const exercise = (over: Partial<DosingExercise> = {}): DosingExercise => ({
@@ -190,5 +190,33 @@ describe('Startwerte', () => {
   it('kennen keine doppelte Kombination', () => {
     const keys = DOSING_RULE_SEED.map((r) => [r.block_type, r.goal, r.slot, r.stufe, r.unit].join('|'))
     expect(new Set(keys).size).toBe(keys.length)
+  })
+})
+
+describe('deloadSets', () => {
+  it.each([[7, 5], [5, 4], [4, 3], [3, 2], [2, 1], [1, 1]])('%i Sätze → %i', (sets, expected) => {
+    expect(deloadSets(sets)).toBe(expected)
+  })
+})
+
+describe('resolveDosing — deload', () => {
+  it('senkt die Stufe nicht', () => {
+    expect(stufeFor(5, 'deload')).toBe(3)
+    expect(stufeFor(0, 'deload')).toBe(1)
+  })
+  it('senkt nur die Sätze, Wdh., Sekunden und Pause bleiben wie bei normal', () => {
+    const over = { blockType: 'lower_strength', role: 'heavy' as const, completedCount: 0 }
+    expect(dose({ ...over, mode: 'normal' })).toBe('3x3-5 r180')
+    expect(dose({ ...over, mode: 'deload' })).toBe('2x3-5 r180')
+    const stufe3 = { ...over, completedCount: 4 }
+    expect(dose({ ...stufe3, mode: 'normal' })).toBe('4x3-5 r180')
+    expect(dose({ ...stufe3, mode: 'deload' })).toBe('3x3-5 r180')
+  })
+  it('Ein-Satz-Regeln bleiben bei 1', () => {
+    expect(dose({ blockType: 'warmup', mode: 'deload' })).toBe('1x8-10 r0')
+  })
+  it('der Deckel greift nach dem Deload-Abzug', () => {
+    const ex = exercise({ plyo_slot: 'explosive', dosing_override: { max_sets: 2 } })
+    expect(dose({ exercise: ex, completedCount: 4, mode: 'deload' })).toBe('2x5 r105')
   })
 })

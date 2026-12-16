@@ -77,6 +77,7 @@ export async function resolveSessionDosingHandler(req: Request, res: Response): 
             target_reps_min: e.target_reps_min, target_reps_max: e.target_reps_max,
             target_distance_meters: e.target_distance_meters,
             target_load_type: e.target_load_type, target_load_value: e.target_load_value, resolved_load: e.resolved_load,
+            deload: e.resolved_dosing?.mode === 'deload',
             exercise: { id: e.exercise_id, one_rm_metric_id: e.exercises.one_rm_metric_id, load_adds_bodyweight: e.exercises.load_adds_bodyweight },
           })
         }

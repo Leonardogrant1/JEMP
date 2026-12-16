@@ -6,7 +6,7 @@
 import { STRENGTH_BLOCK_TYPES } from './pool'
 
 export type DosingGoal = 'strength' | 'hypertrophy'
-export type DosingMode = 'normal' | 'reduced'
+export type DosingMode = 'normal' | 'reduced' | 'deload'
 export type DosingUnit = 'reps' | 'seconds'
 /** Rolle eines Kraft-Slots in der Session — vergibt der Generator, nicht die Übung. */
 export type StrengthRole = 'heavy' | 'normal' | 'light'
@@ -63,6 +63,11 @@ export function stufeFor(completedCount: number, mode: DosingMode): 1 | 2 | 3 {
   return Math.max(1, mode === 'reduced' ? base - 1 : base) as 1 | 2 | 3
 }
 
+/** Deload (Generator v3, Woche 4): ab 4 Sätzen ×0,65 aufgerundet, bei 2–3 ein Satz weniger, 1 bleibt. */
+export function deloadSets(sets: number): number {
+  return sets >= 4 ? Math.ceil(sets * 0.65) : sets >= 2 ? sets - 1 : sets
+}
+
 /** Slot der Übung im Block; null = die Übung trägt das nötige Merkmal nicht. */
 export function dosingSlot(exercise: DosingExercise, blockType: string, role?: StrengthRole | null): string | null {
   if (blockType === 'plyo') return exercise.plyo_slot
@@ -116,7 +121,9 @@ export function resolveDosing(args: {
 
   // reduced: Volumen runter, Intensität bleibt — ein Satz weniger, nie unter 2
   // (Ein-Satz-Regeln bleiben, wie sie sind).
-  let sets = mode === 'reduced' && rule.sets > 2 ? rule.sets - 1 : rule.sets
+  // deload: Stufe bleibt, nur die Sätze sinken (deloadSets), vor dem Deckel.
+  let sets = mode === 'deload' ? deloadSets(rule.sets)
+    : mode === 'reduced' && rule.sets > 2 ? rule.sets - 1 : rule.sets
   let repsMin = rule.reps_min
   let repsMax = rule.reps_max
 
