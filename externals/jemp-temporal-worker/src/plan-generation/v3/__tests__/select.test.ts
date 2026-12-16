@@ -1,0 +1,254 @@
+import { describe, it, expect } from 'vitest'
+import { selectPlan, type PreviousPlan, type SelectInput } from '../select'
+import { exerciseFamily } from '../../v2/week-variation'
+import type { Selection, Slot, SlotSpec, WeekBlock } from '../types'
+import { ex } from './helpers'
+
+function slot(weekBlock: WeekBlock, dayOfWeek: number, blockType: string, index: number, spec: SlotSpec): Slot {
+  return { ...spec, key: `${weekBlock}:${dayOfWeek}:${blockType}:${index}`, weekBlock, dayOfWeek, blockType, index }
+}
+
+/** Gleiche Slots in A und B. */
+function both(dayOfWeek: number, blockType: string, index: number, spec: SlotSpec): Slot[] {
+  return [slot('A', dayOfWeek, blockType, index, spec), slot('B', dayOfWeek, blockType, index, spec)]
+}
+
+const heavyKnee: SlotSpec = { role: 'kraft', pattern: 'knee_dominant', emphasis: 'heavy' }
+const normalKnee: SlotSpec = { role: 'kraft', pattern: 'knee_dominant', emphasis: 'normal', dimension: 'strength_plane' }
+const normalHinge: SlotSpec = { role: 'kraft', pattern: 'hinge', emphasis: 'normal', dimension: 'strength_plane' }
+
+const kraft = (slug: string, pattern: string, over: Parameters<typeof ex>[0] = {}) =>
+  ex({ slug, roles: ['kraft'], strength_pattern: pattern, load_class: 2, ...over })
+
+function input(over: Partial<SelectInput> & Pick<SelectInput, 'slots'>): SelectInput {
+  return {
+    quotaBySlot: new Map(),
+    fallbackOrder: () => [],
+    poolForDay: () => [],
+    planeTargetBySlot: new Map(),
+    userId: 'user-1',
+    planCount: 1,
+    previous: null,
+    ...over,
+  }
+}
+
+const slugs = (sel: Selection[]) => sel.map((s) => s.exercise?.slug ?? null)
+const byKey = (sel: Selection[]) => new Map(sel.map((s) => [s.slot.key, s]))
+
+function previousFrom(sel: Selection[], quick: boolean): PreviousPlan {
+  const slugBySlotKey: Record<string, string> = {}
+  const heavySlugByPattern: Record<string, string> = {}
+  for (const s of sel) {
+    if (!s.exercise) continue
+    slugBySlotKey[s.slot.key] = s.exercise.slug
+    if (s.slot.emphasis === 'heavy' && s.slot.pattern) heavySlugByPattern[s.slot.pattern] = s.exercise.slug
+  }
+  return { quick, slugBySlotKey, heavySlugByPattern }
+}
+
+describe('selectPlan', () => {
+  it('schwerer Slot in A und B gleich', () => {
+    const pool = [
+      kraft('back_squat', 'knee_dominant', { heavy_ok: true, load_class: 3, intensity_score: 8 }),
+      kraft('front_squat', 'knee_dominant', { heavy_ok: true, load_class: 3, intensity_score: 8 }),
+      kraft('safety_squat', 'knee_dominant', { heavy_ok: true, load_class: 3, intensity_score: 8 }),
+      kraft('goblet_squat', 'knee_dominant'),
+    ]
+    const slots = [...both(1, 'lower_strength', 0, heavyKnee), ...both(4, 'lower_strength', 0, heavyKnee)]
+    for (let p = 0; p < 6; p++) {
+      const { selections } = selectPlan(input({ slots, poolForDay: () => pool, planCount: p }))
+      const picked = new Set(slugs(selections))
+      expect(picked.size).toBe(1)
+      expect(['back_squat', 'front_squat', 'safety_squat']).toContain([...picked][0])
+    }
+  })
+
+  it('keine Familie doppelt in einer Wochenvorlage', () => {
+    // goblet_squat und kettlebell_goblet_squat sind dieselbe Familie (Klasse 2, +30);
+    // split_squat ist Klasse 1 (−15) und gewinnt nur, weil die Familie schon vorkommt.
+    const pool = [
+      kraft('goblet_squat', 'knee_dominant'),
+      kraft('kettlebell_goblet_squat', 'knee_dominant'),
+      kraft('split_squat', 'knee_dominant', { load_class: 1 }),
+    ]
+    const slots = [slot('A', 1, 'lower_strength', 0, normalKnee), slot('A', 3, 'lower_strength', 0, normalKnee)]
+    const { selections } = selectPlan(input({ slots, poolForDay: () => pool }))
+    const families = selections.map((s) => exerciseFamily(s.exercise!.slug))
+    expect(new Set(families).size).toBe(2)
+    expect(selections[1].exercise!.slug).toBe('split_squat')
+
+    // Ohne Alternative: die Familie darf doppelt vorkommen, statt den Slot leer zu lassen.
+    const onlyGoblet = pool.slice(0, 2)
+    const relaxed = selectPlan(input({ slots, poolForDay: () => onlyGoblet })).selections
+    expect(relaxed.every((s) => s.exercise !== null)).toBe(true)
+  })
+
+  it('B vermeidet A, wenn Alternativen da sind', () => {
+    const pool = [kraft('romanian_deadlift', 'hinge'), kraft('good_morning', 'hinge')]
+    const slots = both(2, 'lower_strength', 0, normalHinge)
+    for (let p = 0; p < 6; p++) {
+      const { selections } = selectPlan(input({ slots, poolForDay: () => pool, planCount: p }))
+      expect(selections[0].exercise!.slug).not.toBe(selections[1].exercise!.slug)
+      expect(selections[1].reason).toContain('neu im Block B')
+    }
+    // Nur eine Kandidatin: B nimmt sie trotzdem.
+    const single = selectPlan(input({ slots, poolForDay: () => pool.slice(0, 1) })).selections
+    expect(slugs(single)).toEqual(['romanian_deadlift', 'romanian_deadlift'])
+  })
+
+  it('Schlüssel ohne Kandidat fällt auf den nächsten Schlüssel', () => {
+    const plyo = (slug: string, direction: string) =>
+      ex({ slug, category_slug: 'jumps', roles: ['plyo'], plyo_slot: 'explosive', plyo_direction: direction })
+    const pool = [
+      plyo('box_jump', 'vertical'),
+      plyo('broad_jump', 'horizontal'),
+      ex({ slug: 'nordic_curl', roles: ['accessory'], focus: 'hamstring' }),
+    ]
+    const plyoSlot = slot('A', 2, 'plyo', 0, { role: 'plyo', dimension: 'plyo_direction', plyoVariant: 'lower' })
+    const accSlot = slot('A', 2, 'accessory', 0, { role: 'accessory', dimension: 'accessory_focus' })
+    const { selections, notes } = selectPlan(input({
+      slots: [plyoSlot, accSlot],
+      poolForDay: () => pool,
+      quotaBySlot: new Map([[plyoSlot.key, 'lateral'], [accSlot.key, 'nacken']]),
+      fallbackOrder: (dim) => (dim === 'plyo_direction' ? ['lateral', 'vertical', 'horizontal'] : ['nacken']),
+    }))
+    const sel = byKey(selections)
+    expect(sel.get(plyoSlot.key)!.exercise!.slug).toBe('box_jump')
+    expect(sel.get(plyoSlot.key)!.slot.quotaKey).toBe('vertical')
+    expect(sel.get(plyoSlot.key)!.reason).toContain('statt lateral')
+    expect(sel.get(accSlot.key)!.exercise!.slug).toBe('nordic_curl')
+    expect(sel.get(accSlot.key)!.slot.quotaKey).toBeUndefined()
+    expect(notes).toEqual([
+      'Tag 2: plyo_direction lateral ohne Kandidaten → vertical',
+      'Tag 2: accessory_focus nacken ohne Kandidaten → ohne Schlüssel',
+    ])
+  })
+
+  it('ohne jeden Kandidaten: exercise null und Note', () => {
+    const coreSlot = slot('A', 5, 'core', 0, { role: 'core', dimension: 'core_plane' })
+    const { selections, notes } = selectPlan(input({
+      slots: [coreSlot],
+      poolForDay: () => [kraft('goblet_squat', 'knee_dominant')],
+      quotaBySlot: new Map([[coreSlot.key, 'frontal']]),
+      fallbackOrder: () => ['frontal'],
+    }))
+    expect(selections).toHaveLength(1)
+    expect(selections[0].exercise).toBeNull()
+    expect(selections[0].candidateCount).toBe(0)
+    expect(notes).toContain('Tag 5: core_plane frontal ohne Kandidaten → ohne Schlüssel')
+    expect(notes).toContain('Tag 5: A:5:core:0 ohne Kandidaten')
+  })
+
+  it('schneller Neustart: normale Slots wechseln, wenn es Alternativen gibt', () => {
+    // favorit: +30 Klasse, +10 Sport, +5 Level-Nähe = 45; andere: 30.
+    // Regulär (−10) bleibt der Favorit, schneller Neustart (−40) wechselt.
+    const pool = [
+      kraft('hip_thrust', 'hinge', { preferred: true, min_level: 45, user_level: 60 }),
+      kraft('romanian_deadlift', 'hinge', { user_level: 60 }),
+    ]
+    const slots = [slot('A', 2, 'lower_strength', 0, normalHinge)]
+    const first = selectPlan(input({ slots, poolForDay: () => pool })).selections
+    expect(first[0].exercise!.slug).toBe('hip_thrust')
+
+    const regular = selectPlan(input({ slots, poolForDay: () => pool, previous: previousFrom(first, false) })).selections
+    expect(regular[0].exercise!.slug).toBe('hip_thrust')
+
+    const quick = selectPlan(input({ slots, poolForDay: () => pool, previous: previousFrom(first, true) })).selections
+    expect(quick[0].exercise!.slug).toBe('romanian_deadlift')
+    expect(quick[0].reason).not.toContain('Neustart')
+
+    // Ohne Alternative bleibt die Übung.
+    const alone = selectPlan(input({ slots, poolForDay: () => pool.slice(0, 1), previous: previousFrom(first, true) })).selections
+    expect(alone[0].exercise!.slug).toBe('hip_thrust')
+  })
+
+  it('schneller Neustart mit nur einem heavy_ok-Kandidaten: schwerer Slot bleibt', () => {
+    const backSquat = kraft('back_squat', 'knee_dominant', { heavy_ok: true, load_class: 3, intensity_score: 9 })
+    const frontSquat = kraft('front_squat', 'knee_dominant', { heavy_ok: true, load_class: 3, intensity_score: 5 })
+    const goblet = kraft('goblet_squat', 'knee_dominant')
+    const slots = both(1, 'lower_strength', 0, heavyKnee)
+    const previous: PreviousPlan = { quick: true, slugBySlotKey: {}, heavySlugByPattern: { knee_dominant: 'back_squat' } }
+
+    const one = selectPlan(input({ slots, poolForDay: () => [backSquat, goblet], previous })).selections
+    expect(slugs(one)).toEqual(['back_squat', 'back_squat'])
+
+    // Gegenprobe: mit zwei heavy_ok-Kandidaten wechselt er, obwohl back_squat intensiver ist.
+    const two = selectPlan(input({ slots, poolForDay: () => [backSquat, frontSquat, goblet], previous })).selections
+    expect(slugs(two)).toEqual(['front_squat', 'front_squat'])
+    // Regulär bleibt die intensivere (30 + 27 − 10 = 47 gegen 30 + 15 = 45).
+    const reg = selectPlan(input({ slots, poolForDay: () => [backSquat, frontSquat, goblet], previous: { ...previous, quick: false } })).selections
+    expect(slugs(reg)).toEqual(['back_squat', 'back_squat'])
+  })
+
+  // Ein kleiner, voller Plan: zwei Tage, A und B, schwer/normal/Plyo/Core/Accessory.
+  const plyo = (slug: string, direction: string) =>
+    ex({ slug, category_slug: 'jumps', roles: ['plyo'], plyo_slot: 'explosive', plyo_direction: direction })
+  const fullPool = [
+    kraft('back_squat', 'knee_dominant', { heavy_ok: true, load_class: 3 }),
+    kraft('front_squat', 'knee_dominant', { heavy_ok: true, load_class: 3 }),
+    kraft('goblet_squat', 'knee_dominant'),
+    kraft('reverse_lunge', 'knee_dominant'),
+    kraft('step_up', 'knee_dominant'),
+    kraft('romanian_deadlift', 'hinge'),
+    kraft('good_morning', 'hinge'),
+    kraft('hip_thrust', 'hinge'),
+    kraft('push_up', 'push'),
+    kraft('dumbbell_bench_press', 'push'),
+    kraft('landmine_press', 'push'),
+    plyo('box_jump', 'vertical'), plyo('squat_jump', 'vertical'), plyo('tuck_jump', 'vertical'),
+    plyo('broad_jump', 'horizontal'), plyo('bounding', 'horizontal'), plyo('hurdle_hop', 'horizontal'),
+    ex({ slug: 'dead_bug', roles: ['core'], movement_type: 'sagittal' }),
+    ex({ slug: 'hollow_hold', roles: ['core'], movement_type: 'sagittal' }),
+    ex({ slug: 'ab_rollout', roles: ['core'], movement_type: 'sagittal' }),
+    ex({ slug: 'nordic_curl', roles: ['accessory'], focus: 'hamstring' }),
+    ex({ slug: 'slider_leg_curl', roles: ['accessory'], focus: 'hamstring' }),
+    ex({ slug: 'swiss_ball_leg_curl', roles: ['accessory'], focus: 'hamstring' }),
+  ]
+  const fullSlots: Slot[] = (['A', 'B'] as WeekBlock[]).flatMap((wb) => [
+    slot(wb, 1, 'lower_strength', 0, heavyKnee),
+    slot(wb, 1, 'lower_strength', 1, normalHinge),
+    slot(wb, 1, 'plyo', 0, { role: 'plyo', dimension: 'plyo_direction', plyoVariant: 'lower' }),
+    slot(wb, 1, 'plyo', 1, { role: 'plyo', dimension: 'plyo_direction', plyoVariant: 'lower' }),
+    slot(wb, 4, 'upper_strength', 0, { role: 'kraft', pattern: 'push', emphasis: 'normal', dimension: 'strength_plane' }),
+    slot(wb, 4, 'lower_strength', 0, normalKnee),
+    slot(wb, 4, 'core', 0, { role: 'core', dimension: 'core_plane' }),
+    slot(wb, 4, 'accessory', 0, { role: 'accessory', dimension: 'accessory_focus' }),
+  ])
+  const fullQuota = new Map<string, string>()
+  for (const s of fullSlots) {
+    if (s.blockType === 'plyo') fullQuota.set(s.key, s.index === 0 ? 'vertical' : 'horizontal')
+    if (s.blockType === 'core') fullQuota.set(s.key, 'sagittal')
+    if (s.blockType === 'accessory') fullQuota.set(s.key, 'hamstring')
+  }
+  const fullInput = (over: Partial<SelectInput> = {}) =>
+    input({ slots: fullSlots, poolForDay: () => fullPool, quotaBySlot: fullQuota, ...over })
+
+  it('zwei schnelle Generierungen unterscheiden sich in jedem Slot mit ≥ 2 Kandidaten', () => {
+    for (let p = 1; p <= 5; p++) {
+      const first = selectPlan(fullInput({ planCount: p })).selections
+      const second = selectPlan(fullInput({ planCount: p + 1, previous: previousFrom(first, true) })).selections
+      const prev = byKey(first)
+      let checked = 0
+      for (const s of second) {
+        expect(s.exercise).not.toBeNull()
+        if (s.candidateCount < 2) continue
+        checked++
+        expect(s.exercise!.slug, s.slot.key).not.toBe(prev.get(s.slot.key)!.exercise!.slug)
+      }
+      expect(checked).toBe(fullSlots.length)
+    }
+  })
+
+  it('bestimmt: gleiche Eingabe → gleiche Auswahl', () => {
+    const a = selectPlan(fullInput({ planCount: 3 }))
+    const b = selectPlan(fullInput({ planCount: 3 }))
+    expect(b).toEqual(a)
+    // Unabhängig von der Pool-Reihenfolge.
+    const reversed = selectPlan(fullInput({ planCount: 3, poolForDay: () => [...fullPool].reverse() }))
+    expect(slugs(reversed.selections)).toEqual(slugs(a.selections))
+    // Ausgabe in der Reihenfolge der Eingabe-Slots, alle gefüllt.
+    expect(a.selections.map((s) => s.slot.key)).toEqual(fullSlots.map((s) => s.key))
+    expect(a.selections.every((s) => s.exercise !== null)).toBe(true)
+  })
+})
