@@ -52,15 +52,15 @@ insert into new_ex values
   ('seated_straddle_kettlebell_pass', 'landmine_rotation', 'Seated Straddle Kettlebell Pass', 10, 4,
    'transverse', 'reps', 'alternating', null, 'obliques',
    array['kettlebell'], array['gym', 'home'],
-   '{"de": "Im Grätschsitz aufrecht auf dem Boden sitzen, Beine gestreckt. Die Kettlebell mit beiden Händen vor dem Körper halten und kontrolliert zur einen Hüfte und dann zur anderen führen. Die Rotation kommt aus dem Oberkörper, der Rücken bleibt lang. Trainiert Rotation und Rumpfkontrolle. Führe die Kettlebell von einer Seite durch die Beine zur anderen Seite – das ist eine Wiederholung. Wechsle mit jeder Wiederholung die Richtung.", "en": "Sit tall on the floor in a wide straddle, legs straight. Hold the kettlebell in front of you with both hands and move it under control to one hip, then the other. The rotation comes from the upper body; keep your back long. Trains rotation and trunk control. Move the kettlebell from one side through your legs to the other side — that is one rep. Switch direction with every rep."}'),
+   '{"de": "Im Grätschsitz aufrecht auf dem Boden sitzen, Beine gestreckt. Die Kettlebell mit beiden Händen vor dem Körper halten und kontrolliert zur einen Hüfte und dann zur anderen führen. Die Rotation kommt aus dem Oberkörper, der Rücken bleibt lang. Trainiert Rotation und Rumpfkontrolle. Jeder Pass zu einer Seite ist eine Wiederholung, die Vorgabe gilt pro Seite. Wechsle mit jeder Wiederholung die Richtung.", "en": "Sit tall on the floor in a wide straddle, legs straight. Hold the kettlebell in front of you with both hands and move it under control to one hip, then the other. The rotation comes from the upper body; keep your back long. Trains rotation and trunk control. Each pass to one side is one rep; the target is per side. Switch direction with every rep."}'),
   ('single_leg_kettlebell_lateral_sweep', 'landmine_rotation', 'Single-Leg Lateral Sweep over Kettlebell', 10, 4,
    'frontal', 'reps', 'alternating', null, 'core',
    array['kettlebell'], array['gym', 'home'],
    '{"de": "Im Sitz mit gestreckten Beinen auf die Hände hinter dem Körper stützen, Kettlebell neben einem Bein. Das Bein gestreckt anheben und seitlich über die Kettlebell und zurück führen, ohne sie zu berühren. Oberkörper ruhig halten, Seite wechseln. Kräftigt Hüftbeuger und seitliche Rumpfmuskulatur. Einmal hinüber und zurück ist eine Wiederholung, die Vorgabe gilt pro Bein.", "en": "Sit with straight legs, hands on the floor behind you, a kettlebell beside one leg. Lift the straight leg and sweep it sideways over the kettlebell and back without touching it. Keep your upper body still, then switch sides. Strengthens the hip flexors and lateral core. Over and back once is one rep; the target is per leg."}'),
   ('double_leg_kettlebell_lateral_sweep', 'landmine_rotation', 'Double-Leg Lateral Sweep over Kettlebell', 30, 6,
-   'frontal', 'reps', 'alternating', null, 'core',
+   'frontal', 'reps', 'bilateral', null, 'core',
    array['kettlebell'], array['gym', 'home'],
-   '{"de": "Auf die Unterarme oder Hände zurückgelehnt sitzen, Kettlebell seitlich neben den Beinen. Beide Beine zusammen anheben und in einem Bogen über die Kettlebell auf die andere Seite führen, dann zurück. Rumpf fest, Beine berühren den Boden nicht. Fortgeschrittene Variante für Hüftbeuger und seitliche Rumpfmuskulatur. Jeder Schwung auf eine Seite ist eine Wiederholung, die Vorgabe gilt pro Seite.", "en": "Sit leaning back on your forearms or hands, kettlebell beside your legs. Lift both legs together and sweep them in an arc over the kettlebell to the other side, then back. Keep the core tight and the feet off the floor. Advanced variation for the hip flexors and lateral core. Each sweep to one side is one rep; the target is per side."}'),
+   '{"de": "Auf die Unterarme oder Hände zurückgelehnt sitzen, Kettlebell seitlich neben den Beinen. Beide Beine zusammen anheben und in einem Bogen über die Kettlebell auf die andere Seite führen, dann zurück. Rumpf fest, Beine berühren den Boden nicht. Fortgeschrittene Variante für Hüftbeuger und seitliche Rumpfmuskulatur. Einmal über die Kettlebell und zurück ist eine Wiederholung.", "en": "Sit leaning back on your forearms or hands, kettlebell beside your legs. Lift both legs together and sweep them in an arc over the kettlebell to the other side, then back. Keep the core tight and the feet off the floor. Advanced variation for the hip flexors and lateral core. Over the kettlebell and back once is one rep."}'),
   ('plank_kettlebell_pull_through', 'landmine_rotation', 'Plank Kettlebell Pull-Through', 10, 5,
    'transverse', 'reps', 'alternating', null, 'core',
    array['kettlebell'], array['gym', 'home'],
@@ -72,7 +72,7 @@ insert into new_ex values
   ('plank_landmine_steering_wheel', 'landmine_rotation', 'Plank Landmine Steering Wheel', 30, 6,
    'transverse', 'reps', 'alternating', null, 'obliques',
    array['landmine'], array['gym'],
-   '{"de": "Hohe Plank mit den Händen auf der Hantelscheibe am Ende der Landmine-Stange. Die Scheibe wie ein Lenkrad abwechselnd nach links und rechts drehen. Hüfte und Schultern bleiben ruhig, der Körper bildet eine Linie. Trainiert Anti-Rotation und Schulterstabilität. Jede Drehung zu einer Seite ist eine Wiederholung, die Vorgabe gilt pro Seite.", "en": "High plank with your hands on the weight plate at the end of the landmine bar. Turn the plate left and right like a steering wheel. Keep your hips and shoulders still with your body in a straight line. Trains anti-rotation and shoulder stability. Each turn to one side is one rep; the target is per side."}');
+   '{"de": "Hohe Plank, die Hände auf der Hantelscheibe am Ende der Landmine-Stange. Die Scheibe wie ein Lenkrad abwechselnd nach links und rechts drehen und die Drehung bewusst aus dem Oberkörper führen. Die Hüfte bleibt stabil, der Rücken lang. Trainiert Rotationskraft und Rumpfstabilität. Jede Drehung zu einer Seite ist eine Wiederholung, die Vorgabe gilt pro Seite.", "en": "High plank with your hands on the weight plate at the end of the landmine bar. Turn the plate left and right like a steering wheel, driving the rotation from your upper body. Keep your hips stable and your back long. Trains rotational strength and trunk stability. Each turn to one side is one rep; the target is per side."}');
 
 insert into exercises (name, slug, category_id, body_region, dominant_region, movement_pattern, strength_pattern,
   covered_patterns, core_type, min_level, max_level, intensity_score, exercise_type, mobility_type,
@@ -114,7 +114,7 @@ where not exists (select 1 from exercise_blocks y where y.exercise_id = e.id and
 
 -- Kontraindikationen je Übung (nicht von der Vorlage: landmine_rotation trägt
 -- spinal_rotation_loaded, das gilt nur für aktive Rotation: Straddle Pass und
--- Steering Wheel). Anti-Rotation (Pallof) und Side Plank bleiben ohne Tag.
+-- Steering Wheel). Anti-Rotation (Pallof, Pull-Through) und Side Plank bleiben ohne Tag.
 insert into exercise_contraindications (exercise_id, contraindication_tag_id)
 select e.id, t.id
 from (values
