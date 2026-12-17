@@ -113,12 +113,13 @@ join exercise_blocks b on b.exercise_id = k.id
 where not exists (select 1 from exercise_blocks y where y.exercise_id = e.id and y.block_type_id = b.block_type_id);
 
 -- Kontraindikationen je Übung (nicht von der Vorlage: landmine_rotation trägt
--- spinal_rotation_loaded, das gilt nur für den Straddle Pass). Anti-Rotation
--- (Pallof, Steering Wheel) und Side Plank bleiben ohne Tag.
+-- spinal_rotation_loaded, das gilt nur für aktive Rotation: Straddle Pass und
+-- Steering Wheel). Anti-Rotation (Pallof) und Side Plank bleiben ohne Tag.
 insert into exercise_contraindications (exercise_id, contraindication_tag_id)
 select e.id, t.id
 from (values
   ('seated_straddle_kettlebell_pass', 'spinal_rotation_loaded'),
+  ('plank_landmine_steering_wheel', 'spinal_rotation_loaded'),
   ('double_leg_kettlebell_lateral_sweep', 'hip_flexion_loaded_deep'),
   ('plank_kettlebell_pull_through', 'wrist_extension_loaded'),
   ('v_sit_landmine_press', 'overhead_pressing')
