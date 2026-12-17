@@ -103,7 +103,7 @@ join exercises e on e.slug = n.slug
 join environments v on v.slug = any(n.environments)
 where not exists (select 1 from exercise_environments y where y.exercise_id = e.id and y.environment_id = v.id);
 
--- Blöcke, Kontraindikationen und Sportgruppen der Vorlage
+-- Blöcke und Sportgruppen der Vorlage
 insert into exercise_blocks (exercise_id, block_type_id)
 select e.id, b.block_type_id
 from new_ex n
@@ -112,15 +112,22 @@ join exercises k on k.slug = n.src
 join exercise_blocks b on b.exercise_id = k.id
 where not exists (select 1 from exercise_blocks y where y.exercise_id = e.id and y.block_type_id = b.block_type_id);
 
+-- Kontraindikationen je Übung (nicht von der Vorlage: landmine_rotation trägt
+-- spinal_rotation_loaded, das gilt nur für den Straddle Pass). Anti-Rotation
+-- (Pallof, Steering Wheel) und Side Plank bleiben ohne Tag.
 insert into exercise_contraindications (exercise_id, contraindication_tag_id)
-select e.id, c.contraindication_tag_id
-from new_ex n
-join exercises e on e.slug = n.slug
-join exercises k on k.slug = n.src
-join exercise_contraindications c on c.exercise_id = k.id
+select e.id, t.id
+from (values
+  ('seated_straddle_kettlebell_pass', 'spinal_rotation_loaded'),
+  ('double_leg_kettlebell_lateral_sweep', 'hip_flexion_loaded_deep'),
+  ('plank_kettlebell_pull_through', 'wrist_extension_loaded'),
+  ('v_sit_landmine_press', 'overhead_pressing')
+) as v(slug, tag)
+join exercises e on e.slug = v.slug
+join contraindication_tags t on t.slug = v.tag
 where not exists (
   select 1 from exercise_contraindications x
-  where x.exercise_id = e.id and x.contraindication_tag_id = c.contraindication_tag_id);
+  where x.exercise_id = e.id and x.contraindication_tag_id = t.id);
 
 insert into exercise_sport_groups (exercise_id, sport_group)
 select e.id, g.sport_group
