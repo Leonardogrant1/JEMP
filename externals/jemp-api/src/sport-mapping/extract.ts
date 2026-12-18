@@ -34,7 +34,7 @@ const GROUP_DESCRIPTIONS: Record<AthleticGroup, string> = {
   sprint_field: 'sprint and field sports (soccer, American football, rugby, hockey, ice hockey, sprinting) — horizontal, sprint, lateral',
   jump_court: 'jumping and court sports (basketball, volleyball, handball, gymnastics, jumping) — vertical, reactive',
   racket_throw: 'racket and throwing sports (tennis, badminton, squash, padel, table tennis, baseball, golf, throwing) — rotational, lateral, upper body',
-  general: 'general / endurance / strength sports (running, cycling, swimming, triathlon, climbing, powerlifting, weightlifting, crossfit, bodybuilding) — balanced',
+  general: 'general / endurance sports (running, cycling, swimming, triathlon, climbing) — balanced',
 }
 
 function buildSystemPrompt(sports: SportRow[], language: SportMappingLanguage): string {

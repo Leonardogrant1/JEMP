@@ -38,16 +38,6 @@ export const SPORT_GROUPS: { title: string; titleKey: string; sports: SportItem[
         ],
     },
     {
-        title: 'Kraft',
-        titleKey: 'sport_group.strength',
-        sports: [
-            { slug: 'powerlifting', label: 'Powerlifting' },
-            { slug: 'weightlifting', label: 'Gewichtheben' },
-            { slug: 'crossfit', label: 'CrossFit' },
-            { slug: 'bodybuilding', label: 'Bodybuilding' },
-        ],
-    },
-    {
         title: 'Ausdauer',
         titleKey: 'sport_group.endurance',
         sports: [
