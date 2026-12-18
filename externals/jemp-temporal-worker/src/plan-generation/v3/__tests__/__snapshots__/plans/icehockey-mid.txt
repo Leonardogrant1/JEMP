@@ -1,4 +1,4 @@
-W1 Mo training · 56 min · Schwerpunkt Oberkörper
+W1 Mo training · 54 min · Schwerpunkt Oberkörper
   warmup
     rowing_erg 1×150s p0
     cossack_squat 1×8-10 p0
@@ -6,11 +6,11 @@ W1 Mo training · 56 min · Schwerpunkt Oberkörper
     standing_hip_extension 1×8-10 p0
     carioca 1×25s p0
   plyo
-    lateral_box_jump 3×4 p105
+    skater_jump_to_stick 3×3 p75
     single_leg_pogo_hop 3×6 p75
     rapid_single_leg_side_plate_taps 3×10s p50
   upper_strength
-    tall_kneeling_alternating_landmine_press 3×5-8 p90 rpe 7
+    machine_shoulder_press 3×5-8 p90 rpe 7
     pendlay_row 4×3-5 p150 rpe 7
   lower_strength
     zercher_squat 3×5-8 p120 rpe 7
@@ -28,7 +28,7 @@ W1 Mi training · 59 min · Schwerpunkt Beine
     stationary_bike_ride 1×150s p0
     dowel_overhead_squat 1×8-10 p0
     dynamic_arm_swings 1×8-10 p0
-    banded_hip_thrust 1×8-10 p0
+    glute_bridge 1×8-10 p0
     lateral_shuffle 1×25s p0
   plyo
     dumbbell_split_drop_catches 3×3 p75
@@ -48,12 +48,12 @@ W1 Mi training · 59 min · Schwerpunkt Beine
     hip_flexor_lunge_stretch 1×45s p0
     wall_supported_butterfly_stretch 1×45s p0
 
-W1 Fr training · 37 min · Schwerpunkt Oberkörper
+W1 Fr training · 36 min · Schwerpunkt Oberkörper
   warmup
-    air_bike_ride 1×150s p0
-    banded_ankle_distraction 1×8-10 p0
+    butt_kicks 1×75s p0
+    prone_ytw_raise 1×8-10 p0
     wall_slide 1×8-10 p0
-    standing_banded_hip_abduction 1×8-10 p0
+    reverse_lunge_knee_drive 1×8-10 p0
     wall_drill_march 1×8-10 p0
   upper_strength
     overhead_press 2×3-5 p150 rpe 7
@@ -62,7 +62,7 @@ W1 Fr training · 37 min · Schwerpunkt Oberkörper
   lower_strength
     dumbbell_single_leg_hip_thrust 2×5-8 p120 rpe 7
   core
-    plank_landmine_steering_wheel 2×8-12 p50 rpe 6
+    half_kneeling_kb_chops 2×8-12 p50 rpe 6
   accessory
     barbell_standing_calf_raise 2×8-12 p60 rpe 6
     vertical_bar_catch 2×20s p30 rpe 6
@@ -73,7 +73,7 @@ W1 Fr training · 37 min · Schwerpunkt Oberkörper
     kneeling_adductor_stretch 1×45s p0
     wall_supported_butterfly_stretch 1×45s p0
 
-W2 Mo training · 56 min · Schwerpunkt Oberkörper
+W2 Mo training · 54 min · Schwerpunkt Oberkörper
   warmup
     rowing_erg 1×150s p0
     cossack_squat 1×8-10 p0
@@ -81,11 +81,11 @@ W2 Mo training · 56 min · Schwerpunkt Oberkörper
     standing_hip_extension 1×8-10 p0
     carioca 1×25s p0
   plyo
-    lateral_box_jump 3×4 p105
+    skater_jump_to_stick 3×3 p75
     single_leg_pogo_hop 3×6 p75
     rapid_single_leg_side_plate_taps 3×10s p50
   upper_strength
-    tall_kneeling_alternating_landmine_press 3×5-8 p90 rpe 7
+    machine_shoulder_press 3×5-8 p90 rpe 7
     pendlay_row 4×3-5 p150 rpe 7
   lower_strength
     zercher_squat 3×5-8 p120 rpe 7
@@ -103,7 +103,7 @@ W2 Mi training · 59 min · Schwerpunkt Beine
     stationary_bike_ride 1×150s p0
     dowel_overhead_squat 1×8-10 p0
     dynamic_arm_swings 1×8-10 p0
-    banded_hip_thrust 1×8-10 p0
+    glute_bridge 1×8-10 p0
     lateral_shuffle 1×25s p0
   plyo
     dumbbell_split_drop_catches 3×3 p75
@@ -123,12 +123,12 @@ W2 Mi training · 59 min · Schwerpunkt Beine
     hip_flexor_lunge_stretch 1×45s p0
     wall_supported_butterfly_stretch 1×45s p0
 
-W2 Fr training · 37 min · Schwerpunkt Oberkörper
+W2 Fr training · 36 min · Schwerpunkt Oberkörper
   warmup
-    air_bike_ride 1×150s p0
-    banded_ankle_distraction 1×8-10 p0
+    butt_kicks 1×75s p0
+    prone_ytw_raise 1×8-10 p0
     wall_slide 1×8-10 p0
-    standing_banded_hip_abduction 1×8-10 p0
+    reverse_lunge_knee_drive 1×8-10 p0
     wall_drill_march 1×8-10 p0
   upper_strength
     overhead_press 2×3-5 p150 rpe 7
@@ -137,7 +137,7 @@ W2 Fr training · 37 min · Schwerpunkt Oberkörper
   lower_strength
     dumbbell_single_leg_hip_thrust 2×5-8 p120 rpe 7
   core
-    plank_landmine_steering_wheel 2×8-12 p50 rpe 6
+    half_kneeling_kb_chops 2×8-12 p50 rpe 6
   accessory
     barbell_standing_calf_raise 2×8-12 p60 rpe 6
     vertical_bar_catch 2×20s p30 rpe 6
@@ -148,19 +148,19 @@ W2 Fr training · 37 min · Schwerpunkt Oberkörper
     kneeling_adductor_stretch 1×45s p0
     wall_supported_butterfly_stretch 1×45s p0
 
-W3 Mo training · 55 min · Schwerpunkt Oberkörper
+W3 Mo training · 54 min · Schwerpunkt Oberkörper
   warmup
-    air_bike_ride 1×150s p0
+    butt_kicks 1×75s p0
     atg_split_squat 1×8-10 p0
     lunge_with_twist 1×8-10 p0
-    banded_clamshell 1×8-10 p0
+    fire_hydrant 1×8-10 p0
     lateral_shuffle 1×25s p0
   plyo
-    mb_skater_hops 3×4 p105
-    lateral_hurdle_hop 3×6 p75
+    lateral_bounds 3×4 p105
     side_to_side_hops 3×6 p75
+    rapid_single_leg_side_plate_taps 3×10s p50
   upper_strength
-    eccentric_landmine_press 3×5-8 p90 rpe 7
+    elevated_pike_push_up 3×5-8 p90
     pendlay_row 4×3-5 p150 rpe 7
   lower_strength
     front_squat 3×5-8 p120 rpe 7
@@ -173,22 +173,22 @@ W3 Mo training · 55 min · Schwerpunkt Oberkörper
     cobra_stretch 1×45s p0
     seated_forward_fold 1×45s p0
 
-W3 Mi training · 57 min · Schwerpunkt Beine
+W3 Mi training · 58 min · Schwerpunkt Beine
   warmup
     rowing_erg 1×150s p0
     cossack_squat 1×8-10 p0
     bodyweight_good_morning 1×8-10 p0
-    banded_side_lying_hip_abduction 1×8-10 p0
+    single_leg_glute_bridge 1×8-10 p0
     carioca 1×25s p0
   plyo
-    hurdle_hops 3×2 p75
+    single_leg_pogo_hop 3×6 p75
     dumbbell_swing 3×4 p105 rpe 6
   lower_strength
     conventional_deadlift 4×3-5 p180 rpe 7
     barbell_reverse_lunge_with_rotation 3×5-8 p120 rpe 7
   upper_strength
     bench_press 3×5-8 p90 rpe 7
-    chin_up 3×5-8 p90 rpe 7
+    chin_up 3×5-8 p90
   core
     turkish_get_up 4×3 p50 rpe 6
   accessory
@@ -198,13 +198,13 @@ W3 Mi training · 57 min · Schwerpunkt Beine
     seated_forward_fold 1×45s p0
     diaphragmatic_breathing 1×45s p0
 
-W3 Fr training · 37 min · Schwerpunkt Oberkörper
+W3 Fr training · 39 min · Schwerpunkt Oberkörper
   warmup
     high_knees 1×75s p0
     shoulder_pass_through 1×8-10 p0
     shoulder_cars 1×25s p0
-    banded_kickback 1×8-10 p0
-    banded_hip_flexor_march 1×8-10 p0
+    standing_hip_extension 1×8-10 p0
+    pogos 1×8-10 p0
   upper_strength
     overhead_press 2×3-5 p150 rpe 7
     single_arm_dumbbell_row_rotation 2×5-8 p90 rpe 7
@@ -214,7 +214,7 @@ W3 Fr training · 37 min · Schwerpunkt Oberkörper
   core
     plank_kettlebell_pull_through 2×8-12 p50 rpe 6
   accessory
-    kettlebell_spanish_squat 2×20s p45 rpe 6
+    kettlebell_tibialis_raise 2×8-12 p60 rpe 6
     vertical_bar_catch 2×20s p30 rpe 6
   optional
     single_arm_dumbbell_curl_to_press 2×10-15 p45 rpe 6
@@ -223,19 +223,19 @@ W3 Fr training · 37 min · Schwerpunkt Oberkörper
     standing_calf_stretch 1×45s p0
     kneeling_lat_stretch 1×45s p0
 
-W4 Mo training · 36 min · Schwerpunkt Oberkörper
+W4 Mo training · 35 min · Schwerpunkt Oberkörper
   warmup
-    air_bike_ride 1×150s p0
+    butt_kicks 1×75s p0
     atg_split_squat 1×8-10 p0
     lunge_with_twist 1×8-10 p0
-    banded_clamshell 1×8-10 p0
+    fire_hydrant 1×8-10 p0
     lateral_shuffle 1×25s p0
   plyo
-    mb_skater_hops 2×4 p105
-    lateral_hurdle_hop 2×6 p75
+    lateral_bounds 2×4 p105
     side_to_side_hops 2×6 p75
+    rapid_single_leg_side_plate_taps 2×10s p50
   upper_strength
-    eccentric_landmine_press 2×5-8 p90 rpe 7
+    elevated_pike_push_up 2×5-8 p90
     pendlay_row 2×3-5 p150 rpe 7
   lower_strength
     front_squat 2×5-8 p120 rpe 7
@@ -253,17 +253,17 @@ W4 Mi training · 37 min · Schwerpunkt Beine
     rowing_erg 1×150s p0
     cossack_squat 1×8-10 p0
     bodyweight_good_morning 1×8-10 p0
-    banded_side_lying_hip_abduction 1×8-10 p0
+    single_leg_glute_bridge 1×8-10 p0
     carioca 1×25s p0
   plyo
-    hurdle_hops 2×2 p75
+    single_leg_pogo_hop 2×6 p75
     dumbbell_swing 2×4 p105 rpe 6
   lower_strength
     conventional_deadlift 2×3-5 p180 rpe 7
     barbell_reverse_lunge_with_rotation 2×5-8 p120 rpe 7
   upper_strength
     bench_press 2×5-8 p90 rpe 7
-    chin_up 2×5-8 p90 rpe 7
+    chin_up 2×5-8 p90
   core
     turkish_get_up 2×3 p50 rpe 6
   accessory
@@ -273,13 +273,13 @@ W4 Mi training · 37 min · Schwerpunkt Beine
     seated_forward_fold 1×45s p0
     diaphragmatic_breathing 1×45s p0
 
-W4 Fr training · 22 min · Schwerpunkt Oberkörper
+W4 Fr training · 23 min · Schwerpunkt Oberkörper
   warmup
     high_knees 1×75s p0
     shoulder_pass_through 1×8-10 p0
     shoulder_cars 1×25s p0
-    banded_kickback 1×8-10 p0
-    banded_hip_flexor_march 1×8-10 p0
+    standing_hip_extension 1×8-10 p0
+    pogos 1×8-10 p0
   upper_strength
     overhead_press 1×3-5 p150 rpe 7
     single_arm_dumbbell_row_rotation 1×5-8 p90 rpe 7
@@ -289,7 +289,7 @@ W4 Fr training · 22 min · Schwerpunkt Oberkörper
   core
     plank_kettlebell_pull_through 1×8-12 p50 rpe 6
   accessory
-    kettlebell_spanish_squat 1×20s p45 rpe 6
+    kettlebell_tibialis_raise 1×8-12 p60 rpe 6
     vertical_bar_catch 1×20s p30 rpe 6
   optional
     single_arm_dumbbell_curl_to_press 1×10-15 p45 rpe 6

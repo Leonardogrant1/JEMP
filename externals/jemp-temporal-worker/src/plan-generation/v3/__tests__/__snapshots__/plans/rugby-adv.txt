@@ -18,7 +18,7 @@ W1 Mo speed · 34 min · Sprint-Einheit
 
 W1 Di training · 81 min · Schwerpunkt Ganzkörper
   warmup
-    jump_rope_standard 1×150s p0
+    butt_kicks 1×75s p0
     cossack_squat 1×8-10 p0
     cat_cow_stretch 1×25s p0
     standing_hip_abduction 1×8-10 p0
@@ -26,7 +26,7 @@ W1 Di training · 81 min · Schwerpunkt Ganzkörper
     lateral_skater_hop_to_plate 3×4 p105
     rapid_single_leg_side_plate_taps 3×10s p50
   lower_strength
-    trap_bar_deadlift 4×3-5 p180 rpe 7
+    romanian_deadlift 4×3-5 p180 rpe 7
     front_squat 3×5-8 p120 rpe 7
   upper_strength
     overhead_press 3×5-8 p90 rpe 7
@@ -38,9 +38,9 @@ W1 Di training · 81 min · Schwerpunkt Ganzkörper
   optional
     dumbbell_lateral_raise 2×10-15 p45 rpe 6
   conditioning
-    air_bike_ride 1×30s 5R p30
     bear_crawl 1×30s 5R p30
     burpee 1×30s 5R p30
+    jumping_jacks 1×30s 5R p30
   cooldown
     kneeling_adductor_stretch 1×45s p0
     wall_supported_butterfly_stretch 1×45s p0
@@ -48,11 +48,11 @@ W1 Di training · 81 min · Schwerpunkt Ganzkörper
 
 W1 Do training · 44 min · Schwerpunkt Oberkörper
   warmup
-    air_bike_ride 1×150s p0
+    stationary_bike_ride 1×150s p0
     prone_ytw_raise 1×8-10 p0
     segmental_spinal_roll 1×8-10 p0
     glute_bridge 1×8-10 p0
-    butt_kicks 1×25s p0
+    carioca 1×25s p0
   upper_strength
     single_arm_cable_press_rotation 2×5-8 p90 rpe 7
     close_grip_pull_up 2×3-5 p150
@@ -80,7 +80,7 @@ W1 Fr training · 21 min · Lockerer Tag
     deep_lunge_rotation 1×8-10 p0
     cable_external_rotation 1×8-10 p0
   upper_strength
-    split_stance_landmine_press 2×5-8 p90 rpe 7
+    dumbbell_shoulder_press 2×5-8 p90 rpe 7
     dumbbell_hip_hinge_row 2×5-8 p90 rpe 7
   core
     seated_straddle_kettlebell_pass 2×8-12 p50 rpe 6
@@ -109,7 +109,7 @@ W2 Mo speed · 34 min · Sprint-Einheit
 
 W2 Di training · 81 min · Schwerpunkt Ganzkörper
   warmup
-    jump_rope_standard 1×150s p0
+    butt_kicks 1×75s p0
     cossack_squat 1×8-10 p0
     cat_cow_stretch 1×25s p0
     standing_hip_abduction 1×8-10 p0
@@ -117,7 +117,7 @@ W2 Di training · 81 min · Schwerpunkt Ganzkörper
     lateral_skater_hop_to_plate 3×4 p105
     rapid_single_leg_side_plate_taps 3×10s p50
   lower_strength
-    trap_bar_deadlift 4×3-5 p180 rpe 7
+    romanian_deadlift 4×3-5 p180 rpe 7
     front_squat 3×5-8 p120 rpe 7
   upper_strength
     overhead_press 3×5-8 p90 rpe 7
@@ -129,9 +129,9 @@ W2 Di training · 81 min · Schwerpunkt Ganzkörper
   optional
     dumbbell_lateral_raise 2×10-15 p45 rpe 6
   conditioning
-    air_bike_ride 1×30s 5R p30
     bear_crawl 1×30s 5R p30
     burpee 1×30s 5R p30
+    jumping_jacks 1×30s 5R p30
   cooldown
     kneeling_adductor_stretch 1×45s p0
     wall_supported_butterfly_stretch 1×45s p0
@@ -139,11 +139,11 @@ W2 Di training · 81 min · Schwerpunkt Ganzkörper
 
 W2 Do training · 44 min · Schwerpunkt Oberkörper
   warmup
-    air_bike_ride 1×150s p0
+    stationary_bike_ride 1×150s p0
     prone_ytw_raise 1×8-10 p0
     segmental_spinal_roll 1×8-10 p0
     glute_bridge 1×8-10 p0
-    butt_kicks 1×25s p0
+    carioca 1×25s p0
   upper_strength
     single_arm_cable_press_rotation 2×5-8 p90 rpe 7
     close_grip_pull_up 2×3-5 p150
@@ -171,7 +171,7 @@ W2 Fr training · 21 min · Lockerer Tag
     deep_lunge_rotation 1×8-10 p0
     cable_external_rotation 1×8-10 p0
   upper_strength
-    split_stance_landmine_press 2×5-8 p90 rpe 7
+    dumbbell_shoulder_press 2×5-8 p90 rpe 7
     dumbbell_hip_hinge_row 2×5-8 p90 rpe 7
   core
     seated_straddle_kettlebell_pass 2×8-12 p50 rpe 6
@@ -189,7 +189,7 @@ W3 Mo speed · 34 min · Sprint-Einheit
     carioca 2×20s p30
     build_up_run 3×30m p60
   sprint
-    banded_sprint_resistance_run 3×20m p150
+    stair_sprint 3×20m p150
   cod
     pro_agility_shuttle 4×20m p90
     agility_505 4×20m p90
@@ -198,20 +198,20 @@ W3 Mo speed · 34 min · Sprint-Einheit
     hamstring_foam_roll 1×45s p0
     hip_90_90_stretch 1×45s p0
 
-W3 Di training · 84 min · Schwerpunkt Ganzkörper
+W3 Di training · 83 min · Schwerpunkt Ganzkörper
   warmup
     high_knees 1×75s p0
     scap_push_up 1×8-10 p0
     hip_cars 1×25s p0
-    banded_clamshell 1×8-10 p0
+    fire_hydrant 1×8-10 p0
   plyo
-    single_leg_reactive_box_jump 3×6 p75
+    pogos 3×6 p75
     dumbbell_swing 3×4 p105 rpe 6
   lower_strength
-    trap_bar_deadlift 4×3-5 p180 rpe 7
+    romanian_deadlift 4×3-5 p180 rpe 7
     loaded_lateral_lunge 3×5-8 p120 rpe 7
   upper_strength
-    dumbbell_shoulder_press 3×5-8 p90 rpe 7
+    wall_handstand_push_up 3×5-8 p90
     barbell_bent_over_row 4×3-5 p150 rpe 7
   core
     suitcase_carry 4×20s p50 rpe 6
@@ -220,9 +220,9 @@ W3 Di training · 84 min · Schwerpunkt Ganzkörper
   optional
     alternating_dumbbell_curl_with_supination 2×10-15 p45 rpe 6
   conditioning
-    bear_crawl 1×30s 5R p30
     burpee 1×30s 5R p30
-    jump_rope_double_under 1×30s 5R p30
+    jumping_jacks 1×30s 5R p30
+    mountain_climber 1×30s 5R p30
   cooldown
     dead_hang 1×45s p0
     doorway_chest_stretch 1×45s p0
@@ -255,17 +255,17 @@ W3 Do training · 42 min · Schwerpunkt Oberkörper
     doorway_chest_stretch 1×45s p0
     cobra_stretch 1×45s p0
 
-W3 Fr training · 20 min · Lockerer Tag
+W3 Fr training · 19 min · Lockerer Tag
   warmup
-    air_bike_ride 1×150s p0
+    butt_kicks 1×75s p0
     tempo_hip_cars 1×8-10 p0
     shoulder_cars 1×25s p0
     scapular_pull_up 1×8-10 p0
   upper_strength
-    landmine_press 2×5-8 p90 rpe 7
+    dumbbell_shoulder_press 2×5-8 p90 rpe 7
     pendlay_row 2×5-8 p90 rpe 7
   core
-    plank_landmine_steering_wheel 2×8-12 p50 rpe 6
+    plank_kettlebell_pull_through 2×8-12 p50 rpe 6
   cooldown
     dead_hang 1×45s p0
     supine_twist 1×45s p0
@@ -280,7 +280,7 @@ W4 Mo speed · 26 min · Sprint-Einheit
     carioca 2×20s p30
     build_up_run 3×30m p60
   sprint
-    banded_sprint_resistance_run 2×20m p150
+    stair_sprint 2×20m p150
   cod
     pro_agility_shuttle 2×20m p90
     agility_505 2×20m p90
@@ -294,15 +294,15 @@ W4 Di training · 50 min · Schwerpunkt Ganzkörper
     high_knees 1×75s p0
     scap_push_up 1×8-10 p0
     hip_cars 1×25s p0
-    banded_clamshell 1×8-10 p0
+    fire_hydrant 1×8-10 p0
   plyo
-    single_leg_reactive_box_jump 2×6 p75
+    pogos 2×6 p75
     dumbbell_swing 2×4 p105 rpe 6
   lower_strength
-    trap_bar_deadlift 2×3-5 p180 rpe 7
+    romanian_deadlift 2×3-5 p180 rpe 7
     loaded_lateral_lunge 2×5-8 p120 rpe 7
   upper_strength
-    dumbbell_shoulder_press 2×5-8 p90 rpe 7
+    wall_handstand_push_up 2×5-8 p90
     barbell_bent_over_row 2×3-5 p150 rpe 7
   core
     suitcase_carry 2×20s p50 rpe 6
@@ -311,9 +311,9 @@ W4 Di training · 50 min · Schwerpunkt Ganzkörper
   optional
     alternating_dumbbell_curl_with_supination 1×10-15 p45 rpe 6
   conditioning
-    bear_crawl 1×30s 3R p30
     burpee 1×30s 3R p30
-    jump_rope_double_under 1×30s 3R p30
+    jumping_jacks 1×30s 3R p30
+    mountain_climber 1×30s 3R p30
   cooldown
     dead_hang 1×45s p0
     doorway_chest_stretch 1×45s p0
@@ -348,15 +348,15 @@ W4 Do training · 24 min · Schwerpunkt Oberkörper
 
 W4 Fr training · 14 min · Lockerer Tag
   warmup
-    air_bike_ride 1×150s p0
+    butt_kicks 1×75s p0
     tempo_hip_cars 1×8-10 p0
     shoulder_cars 1×25s p0
     scapular_pull_up 1×8-10 p0
   upper_strength
-    landmine_press 1×5-8 p90 rpe 7
+    dumbbell_shoulder_press 1×5-8 p90 rpe 7
     pendlay_row 1×5-8 p90 rpe 7
   core
-    plank_landmine_steering_wheel 1×8-12 p50 rpe 6
+    plank_kettlebell_pull_through 1×8-12 p50 rpe 6
   cooldown
     dead_hang 1×45s p0
     supine_twist 1×45s p0

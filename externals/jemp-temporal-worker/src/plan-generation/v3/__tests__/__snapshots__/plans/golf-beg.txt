@@ -1,14 +1,14 @@
 W1 Di training · 42 min · Schwerpunkt Ganzkörper
   warmup
-    jump_rope_standard 1×150s p0
+    high_knees 1×75s p0
     lunge_with_twist 1×8-10 p0
-    banded_fire_hydrant 1×8-10 p0
+    fire_hydrant 1×8-10 p0
     wall_drill_march 1×8-10 p0
   plyo
     rapid_single_leg_side_plate_taps 2×10s p50
     plate_swing_on_plate 2×4 p105
   lower_strength
-    trap_bar_deadlift 3×8-10 p90 rpe 7
+    machine_hip_thrust 3×8-10 p90 rpe 7
     kettlebell_sumo_squat 3×8-10 p90 rpe 7
   upper_strength
     dumbbell_shoulder_press 3×8-10 p90 rpe 7
@@ -19,7 +19,7 @@ W1 Di training · 42 min · Schwerpunkt Ganzkörper
     standing_spinal_rotation 1×8-10 p0
     hip_90_90_stretch 1×45s p0
 
-W1 Fr training · 41 min · Schwerpunkt Sprungkraft
+W1 Fr training · 42 min · Schwerpunkt Sprungkraft
   warmup
     butt_kicks 1×75s p0
     standing_spinal_rotation 1×8-10 p0
@@ -27,15 +27,15 @@ W1 Fr training · 41 min · Schwerpunkt Sprungkraft
     pogos 1×8-10 p0
   plyo
     incline_plyo_push_up 2×4 p105
-    half_kneeling_rotational_med_ball_slam 2×4 p105
   upper_strength
     incline_dumbbell_press 3×8-10 p90 rpe 7
     lat_pulldown 3×8-10 p90 rpe 7
     half_kneeling_single_arm_cable_row 2×8-10 p60 rpe 7
   lower_strength
     dumbbell_bulgarian_split_squat 3×8-10 p90 rpe 7
+    bodyweight_single_leg_rdl 2×8-10 p75
   core
-    medicine_ball_slam 4×8-12 p50 rpe 6
+    farmers_walk 4×20s p50 rpe 6
   cooldown
     hip_90_90_stretch 1×45s p0
     overhead_triceps_stretch 1×45s p0
@@ -43,15 +43,15 @@ W1 Fr training · 41 min · Schwerpunkt Sprungkraft
 
 W2 Di training · 42 min · Schwerpunkt Ganzkörper
   warmup
-    jump_rope_standard 1×150s p0
+    high_knees 1×75s p0
     lunge_with_twist 1×8-10 p0
-    banded_fire_hydrant 1×8-10 p0
+    fire_hydrant 1×8-10 p0
     wall_drill_march 1×8-10 p0
   plyo
     rapid_single_leg_side_plate_taps 2×10s p50
     plate_swing_on_plate 2×4 p105
   lower_strength
-    trap_bar_deadlift 3×8-10 p90 rpe 7
+    machine_hip_thrust 3×8-10 p90 rpe 7
     kettlebell_sumo_squat 3×8-10 p90 rpe 7
   upper_strength
     dumbbell_shoulder_press 3×8-10 p90 rpe 7
@@ -62,7 +62,7 @@ W2 Di training · 42 min · Schwerpunkt Ganzkörper
     standing_spinal_rotation 1×8-10 p0
     hip_90_90_stretch 1×45s p0
 
-W2 Fr training · 41 min · Schwerpunkt Sprungkraft
+W2 Fr training · 42 min · Schwerpunkt Sprungkraft
   warmup
     butt_kicks 1×75s p0
     standing_spinal_rotation 1×8-10 p0
@@ -70,32 +70,32 @@ W2 Fr training · 41 min · Schwerpunkt Sprungkraft
     pogos 1×8-10 p0
   plyo
     incline_plyo_push_up 2×4 p105
-    half_kneeling_rotational_med_ball_slam 2×4 p105
   upper_strength
     incline_dumbbell_press 3×8-10 p90 rpe 7
     lat_pulldown 3×8-10 p90 rpe 7
     half_kneeling_single_arm_cable_row 2×8-10 p60 rpe 7
   lower_strength
     dumbbell_bulgarian_split_squat 3×8-10 p90 rpe 7
+    bodyweight_single_leg_rdl 2×8-10 p75
   core
-    medicine_ball_slam 4×8-12 p50 rpe 6
+    farmers_walk 4×20s p50 rpe 6
   cooldown
     hip_90_90_stretch 1×45s p0
     overhead_triceps_stretch 1×45s p0
     diaphragmatic_breathing 1×45s p0
 
-W3 Di training · 41 min · Schwerpunkt Ganzkörper
+W3 Di training · 42 min · Schwerpunkt Ganzkörper
   warmup
     star_jump 1×150s p0
     thread_the_needle 1×25s p0
     standing_hip_abduction 1×8-10 p0
-    high_knees 1×25s p0
+    butt_kicks 1×25s p0
   plyo
     broad_jump 2×4 p105
     dumbbell_swing 2×4 p105 rpe 6
   lower_strength
-    trap_bar_deadlift 3×8-10 p90 rpe 7
-    kettlebell_spanish_squat 3×30s p60 rpe 7
+    machine_hip_thrust 3×8-10 p90 rpe 7
+    goblet_squat 3×8-10 p90 rpe 7
   upper_strength
     dumbbell_shoulder_press 3×8-10 p90 rpe 7
     chest_supported_dumbbell_row 3×8-10 p90 rpe 7
@@ -105,39 +105,39 @@ W3 Di training · 41 min · Schwerpunkt Ganzkörper
     upper_trap_stretch 1×45s p0
     glute_foam_roll 1×45s p0
 
-W3 Fr training · 42 min · Schwerpunkt Sprungkraft
+W3 Fr training · 41 min · Schwerpunkt Sprungkraft
   warmup
     stationary_bike_ride 1×150s p0
     lunge_with_twist 1×8-10 p0
-    banded_kickback 1×8-10 p0
+    reverse_lunge_knee_drive 1×8-10 p0
     wall_drill_march 1×8-10 p0
   plyo
     kneeling_plyo_push_up 2×4 p105
-    rotational_med_ball_slam 2×4 p105
   upper_strength
     dumbbell_floor_press 3×8-10 p90 rpe 7
     lat_pulldown 3×8-10 p90 rpe 7
     barbell_inverted_row 2×8-10 p60 rpe 7
   lower_strength
-    bodyweight_single_leg_rdl 3×8-10 p90
+    single_leg_hip_thrust 3×8-10 p90
   core
     single_leg_kettlebell_lateral_sweep 4×8-12 p50 rpe 6
   cooldown
     glute_foam_roll 1×45s p0
     box_breathing 1×45s p0
+    cross_body_shoulder_stretch 1×45s p0
 
 W4 Di training · 28 min · Schwerpunkt Ganzkörper
   warmup
     star_jump 1×150s p0
     thread_the_needle 1×25s p0
     standing_hip_abduction 1×8-10 p0
-    high_knees 1×25s p0
+    butt_kicks 1×25s p0
   plyo
     broad_jump 1×4 p105
     dumbbell_swing 1×4 p105 rpe 6
   lower_strength
-    trap_bar_deadlift 2×8-10 p90 rpe 7
-    kettlebell_spanish_squat 2×30s p60 rpe 7
+    machine_hip_thrust 2×8-10 p90 rpe 7
+    goblet_squat 2×8-10 p90 rpe 7
   upper_strength
     dumbbell_shoulder_press 2×8-10 p90 rpe 7
     chest_supported_dumbbell_row 2×8-10 p90 rpe 7
@@ -151,19 +151,19 @@ W4 Fr training · 27 min · Schwerpunkt Sprungkraft
   warmup
     stationary_bike_ride 1×150s p0
     lunge_with_twist 1×8-10 p0
-    banded_kickback 1×8-10 p0
+    reverse_lunge_knee_drive 1×8-10 p0
     wall_drill_march 1×8-10 p0
   plyo
     kneeling_plyo_push_up 1×4 p105
-    rotational_med_ball_slam 1×4 p105
   upper_strength
     dumbbell_floor_press 2×8-10 p90 rpe 7
     lat_pulldown 2×8-10 p90 rpe 7
     barbell_inverted_row 1×8-10 p60 rpe 7
   lower_strength
-    bodyweight_single_leg_rdl 2×8-10 p90
+    single_leg_hip_thrust 2×8-10 p90
   core
     single_leg_kettlebell_lateral_sweep 2×8-12 p50 rpe 6
   cooldown
     glute_foam_roll 1×45s p0
     box_breathing 1×45s p0
+    cross_body_shoulder_stretch 1×45s p0

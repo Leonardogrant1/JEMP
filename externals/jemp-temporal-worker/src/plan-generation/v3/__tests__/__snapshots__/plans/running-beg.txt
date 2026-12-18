@@ -186,7 +186,7 @@ W3 Di training · 41 min · Schwerpunkt Beine
     dead_bug 3×8-12 p50
   cooldown
     cross_body_shoulder_stretch 1×45s p0
-    dead_hang 1×45s p0
+    thoracic_extension 1×45s p0
 
 W3 Do training · 41 min · Schwerpunkt Oberkörper
   warmup
@@ -263,7 +263,7 @@ W4 Di training · 28 min · Schwerpunkt Beine
     dead_bug 2×8-12 p50
   cooldown
     cross_body_shoulder_stretch 1×45s p0
-    dead_hang 1×45s p0
+    thoracic_extension 1×45s p0
 
 W4 Do training · 27 min · Schwerpunkt Oberkörper
   warmup
