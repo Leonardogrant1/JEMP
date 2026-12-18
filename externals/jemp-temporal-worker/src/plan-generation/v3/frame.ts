@@ -160,10 +160,11 @@ export function buildFrame(input: FrameInput): { warmup: Selection[]; cooldown: 
   }
 
   // Leiter-Tag: 2–3 Drills am Ende des Warm-ups, ersetzen die Mini-Dosis (18.12.).
-  // In der Woche schon benutzte Drills ans Ende (Wochensperre, weich).
+  // Wochensperre hart: ein Drill höchstens 1× je Woche (auch gegen die Sprint-Einheit,
+  // weekUsed); ohne freien Drill gibt es das normale Warm-up.
   const ladderRanked = rankedFor(byRole(warmupPool, 'mini_dosis').filter((ex) => isWarmupLadder(ex) && !usedSlugs.has(ex.slug) && !usedDayFamilies.has(dayFamily(ex))), `${weekBlock}:${dow}:warmup:ladder`)
   const ladder = input.ladderDay
-    ? pickLadderDrills([...ladderRanked.filter((ex) => !weekUsed.has(ex.slug)), ...ladderRanked.filter((ex) => weekUsed.has(ex.slug))])
+    ? pickLadderDrills(ladderRanked.filter((ex) => !weekUsed.has(ex.slug)))
     : []
   for (const ex of ladder) {
     usedSlugs.add(ex.slug)

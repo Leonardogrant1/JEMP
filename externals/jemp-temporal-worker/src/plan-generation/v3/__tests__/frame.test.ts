@@ -135,6 +135,11 @@ describe('buildFrame', () => {
     const { warmup } = run(1, lowerDay, 'A', { pool: [ickey, ...lowerPool], ladderDay: true })
     expect(warmup.filter((w) => w.reason === 'Leiter').map((w) => w.exercise!.slug)).toEqual(['agility_ladder_ickey_shuffle'])
   })
+  it('Leiter-Drill schon in dieser Woche: Wochensperre hart, dann normales Warm-up (18.12.)', () => {
+    const ickey = ex({ slug: 'agility_ladder_ickey_shuffle', category_slug: 'cod', roles: ['mini_dosis', 'plyo'], plyo_slot: 'footwork', plyo_direction: 'lateral', intensity_score: 5 })
+    const { warmup } = run(1, lowerDay, 'A', { pool: [ickey, ...lowerPool], ladderDay: true, weekUsed: new Set(['agility_ladder_ickey_shuffle']) })
+    expect(warmup.some((w) => w.exercise?.slug === 'agility_ladder_ickey_shuffle')).toBe(false)
+  })
 
   it('kein Leiter-Tag: Leiter nie als Mini-Dosis', () => {
     const ickey = ex({ slug: 'ickey', category_slug: 'cod', roles: ['mini_dosis', 'plyo'], plyo_slot: 'footwork', intensity_score: 5 })

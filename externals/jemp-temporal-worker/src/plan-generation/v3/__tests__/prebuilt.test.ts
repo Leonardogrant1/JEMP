@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import type { WeekLayout } from '../../week-layout'
 import type { PlannedSessionLike } from '../../v2/build-speed-session'
-import { buildPrebuiltForBlock, codDoseV3, conditioningWeightsFromPriorities, deloadPrebuilt, prebuiltKeysByDay, scoreOrder } from '../prebuilt'
+import { buildPrebuiltForBlock, codDoseV3, conditioningWeightsFromPriorities, deloadPrebuilt, prebuiltKeysByDay, scoreOrder, speedLadderSlugs, withLadderWarmup } from '../prebuilt'
 import { ex } from './helpers'
 
 const day = (over: Partial<any> = {}): any => ({
@@ -167,3 +167,16 @@ describe('codDoseV3', () => {
     expect(codDoseV3(3, true)).toEqual({ sets: 4, restSeconds: 90 })
   })
 })
+
+describe('Leiter-Drills der Sprint-Einheit vorab (Wochensperre, 18.12.)', () => {
+  it('speedLadderSlugs nimmt dieselben Drills wie withLadderWarmup', () => {
+    const drill = (slug: string, dir: string) => ex({ slug, category_slug: 'cod', roles: ['mini_dosis', 'plyo'], plyo_slot: 'footwork', plyo_direction: dir, intensity_score: 5 })
+    const pool = [drill('agility_ladder_ickey_shuffle', 'lateral'), drill('ladder_in_out', 'lateral'), drill('ladder_one_in', 'horizontal')]
+    const layout = { placement: { days: [{ day_of_week: 2, session_type: 'speed' }, { day_of_week: 4, session_type: 'training' }] } } as unknown as WeekLayout
+    const seed = { userId: 'u1', planCount: 3 }
+    const session = { blocks: [{ block_type: 'warmup', exercises: [] }] } as unknown as PlannedSessionLike
+    const withLadder = withLadderWarmup(session, pool, scoreOrder({ ...seed, slotKey: 'B:2:speed' }))
+    expect(speedLadderSlugs(layout, 'B', pool, seed)).toEqual(new Set(withLadder.blocks[0].exercises.map((e) => e.exercise_slug)))
+  })
+})
+

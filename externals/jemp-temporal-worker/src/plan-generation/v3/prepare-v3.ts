@@ -33,7 +33,7 @@ import { buildFrame } from './frame'
 import { isWarmupLadder, sportStyleOk } from './candidates'
 import { exerciseCountRange, fillDay, isDayBeforeGame, ladderWarmupDays, miniPlyoKinds, type DayFill, type FillEnv } from './fill'
 import { dosingModeFor } from '../v2/run-session-v2'
-import { buildPrebuiltForBlock, conditioningWeightsFromPriorities, prebuiltKeysByDay } from './prebuilt'
+import { buildPrebuiltForBlock, conditioningWeightsFromPriorities, prebuiltKeysByDay, speedLadderSlugs } from './prebuilt'
 import { assemblePlan, assembleTrainingDay, frameKey, type AssembleContext, type FrameSelections } from './assemble'
 import { blockForRole } from './data-check'
 import { exerciseFamily } from '../v2/week-variation'
@@ -547,9 +547,13 @@ export async function prepareGenerationV3(
   // Warm-up-Übungen je Tag (zuletzt gebauter Rahmen): Wochensperre gegen die
   // früheren Tage desselben Wochen-Blocks (18.12.). Tage werden aufsteigend gebaut.
   const warmupSlugsBy = new Map<string, string[]>()
-  const weekUsedFor = (weekBlock: WeekBlock, dow: number) => new Set(trainingDays
+  // Leiter-Drills der Sprint-Einheit haben Vorrang: für die Kraft-Tage der Woche gesperrt (18.12.).
+  const speedLadder: Record<WeekBlock, Set<string>> = ladderWeight > 0
+    ? { A: speedLadderSlugs(layout, 'A', speedExercises, { userId: input.user_id, planCount }), B: speedLadderSlugs(layout, 'B', speedExercises, { userId: input.user_id, planCount }) }
+    : { A: new Set(), B: new Set() }
+  const weekUsedFor = (weekBlock: WeekBlock, dow: number) => new Set([...speedLadder[weekBlock], ...trainingDays
     .filter((d) => d.day_of_week < dow)
-    .flatMap((d) => warmupSlugsBy.get(frameKey(weekBlock, d.day_of_week)) ?? []))
+    .flatMap((d) => warmupSlugsBy.get(frameKey(weekBlock, d.day_of_week)) ?? [])])
   const frameFor = (weekBlock: WeekBlock, day: typeof trainingDays[number], ordinal: number, selections: Selection[], extraCooldown: number): FrameSelections | null => {
     const workout = layout.workouts.find((w) => w.day_of_week === day.day_of_week)
     if (!workout) return null

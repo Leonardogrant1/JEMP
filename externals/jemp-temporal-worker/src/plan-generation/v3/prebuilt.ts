@@ -99,12 +99,7 @@ export function withLadderWarmup(session: PlannedSessionLike, pool: V2Exercise[]
   const warmup = session.blocks.find((b) => b.block_type === 'warmup')
   if (!warmup) return session
   const taken = new Set(session.blocks.flatMap((b) => b.exercises.map((e) => e.exercise_slug)))
-  const cands = pool.filter((e) => {
-    const v3 = e as Partial<V3Exercise>
-    return isWarmupLadder({ plyo_slot: e.plyo_slot ?? null, roles: v3.roles ?? [], intensity_score: e.intensity_score })
-      && !taken.has(e.slug) && (v3.user_level == null || v3.user_level >= e.min_level)
-  })
-  const drills = pickLadderDrills(order(cands))
+  const drills = ladderDrillsFor(pool, order, taken)
   if (drills.length === 0) return session
   const rows = drills.map((e) => ({
     exercise_slug: e.slug, order_index: 0, notes: '',
@@ -119,6 +114,27 @@ export function withLadderWarmup(session: PlannedSessionLike, pool: V2Exercise[]
     ...session,
     blocks: session.blocks.map((b) => b === warmup ? { ...b, exercises: exercises.map((e, i) => ({ ...e, order_index: i })) } : b),
   }
+}
+
+function ladderDrillsFor(pool: V2Exercise[], order: (p: V2Exercise[]) => V2Exercise[], taken: Set<string> = new Set()): V2Exercise[] {
+  const cands = pool.filter((e) => {
+    const v3 = e as Partial<V3Exercise>
+    return isWarmupLadder({ plyo_slot: e.plyo_slot ?? null, roles: v3.roles ?? [], intensity_score: e.intensity_score })
+      && !taken.has(e.slug) && (v3.user_level == null || v3.user_level >= e.min_level)
+  })
+  return pickLadderDrills(order(cands))
+}
+
+/** Reihenfolge je Prebuilt-Tag (Punktwert + Rotation), wie in buildPrebuiltForBlock. */
+const prebuiltOrder = (seed: { userId: string; planCount: number }, weekBlock: WeekBlock, dow: number, kind: 'speed' | 'conditioning') =>
+  scoreOrder({ userId: seed.userId, planCount: seed.planCount, slotKey: `${weekBlock}:${dow}:${kind}` })
+
+/** Leiter-Drills der Sprint-Einheiten eines Wochen-Blocks, vorab (18.12.): Die
+ *  Sprint-Einheit hat Vorrang, die Kraft-Tage derselben Woche sperren diese Drills. */
+export function speedLadderSlugs(layout: WeekLayout, weekBlock: WeekBlock, pool: V2Exercise[], seed: { userId: string; planCount: number }): Set<string> {
+  return new Set(layout.placement.days
+    .filter((d) => d.session_type === 'speed')
+    .flatMap((d) => ladderDrillsFor(pool, prebuiltOrder(seed, weekBlock, d.day_of_week, 'speed')).map((e) => e.slug)))
 }
 
 /** Ab 2 auf die nächste gerade Zahl abrunden (3 → 2, 5 → 4); 1 bleibt. */
@@ -138,8 +154,7 @@ export function buildPrebuiltForBlock(input: PrebuiltBlockInput): { sessions: Pl
   const sessions: PlannedSessionLike[] = []
   const notes: string[] = []
   let orderIndex = 0
-  const orderFor = (dow: number, kind: 'speed' | 'conditioning') =>
-    scoreOrder({ userId: seed.userId, planCount: seed.planCount, slotKey: `${weekBlock}:${dow}:${kind}` })
+  const orderFor = (dow: number, kind: 'speed' | 'conditioning') => prebuiltOrder(seed, weekBlock, dow, kind)
 
   for (const day of layout.placement.days) {
     const dow = day.day_of_week
