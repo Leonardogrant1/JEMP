@@ -2,6 +2,7 @@ import { JempText } from '@/components/jemp-text';
 import { Colors, GradientMid } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { chatOnlyProfileFields } from '@/lib/chat-onboarding/profile-fields';
+import { dayEnvironmentsForProfile, envRefs } from '@/lib/day-environments';
 import { computeLoadProfile } from '@/lib/load-profile';
 import { useOnboardingControl } from '@/components/onboarding/onboarding-control-context';
 import { useAuth } from '@/providers/auth-provider';
@@ -155,7 +156,9 @@ export function PersonalizationStep() {
                     weekly_schedule: weekly_schedule as any,
                     load_score,
                     load_profile,
-                    day_environments: dayEnvironments.length > 0 ? dayEnvironments : null,
+                    // Jeder Trainingstag bekommt einen Ort (18.12.), vorausgewählt der am besten ausgestattete
+                    day_environments: dayEnvironmentsForProfile(
+                        profileData.preferred_workout_days ?? [], dayEnvironments, envRefs(environmentIds, environmentSlugs)),
                 })
                 .eq('id', session.user.id);
             if (profileError) throw profileError;

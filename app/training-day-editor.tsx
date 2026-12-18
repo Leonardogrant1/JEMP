@@ -4,6 +4,7 @@ import { WEEK_DAYS } from '@/constants/plan-generation-constants';
 import { Colors, GRADIENT, GradientMid } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { supabase } from '@/services/supabase/client';
+import { fillDayEnvironments } from '@/lib/day-environments';
 import { useOnboardingStore } from '@/stores/onboarding-store';
 import { usePlanWizardStore } from '@/stores/plan-wizard-store';
 import { Ionicons } from '@expo/vector-icons';
@@ -77,9 +78,11 @@ export default function TrainingDayEditorScreen() {
     const dayActive = isOnboarding ? (obDays ?? []).includes(dayNum) : preferredDays.has(dayNum);
     const dayCount = isOnboarding ? (obDays ?? []).length : preferredDays.size;
     const canClear = dayCount > 2;
-    const activeEnvId = isOnboarding
-        ? obDayEnvs.find(de => de.day_of_week === dayNum)?.environment_id ?? null
-        : dayEnvMap[dayNum] ?? null;
+    // Jeder Trainingstag hat einen Ort (18.12.): ohne Wahl der am besten ausgestattete
+    const chosenEnvId = isOnboarding
+        ? obDayEnvs.find(de => de.day_of_week === dayNum)?.environment_id
+        : dayEnvMap[dayNum];
+    const activeEnvId = fillDayEnvironments([dayNum], chosenEnvId ? { [dayNum]: chosenEnvId } : {}, selectedEnvs)[dayNum] ?? null;
     // Env-Wahl lohnt nur bei mehreren Trainingsorten — sonst zeigt das Sheet nur die Dauer
     const showEnvSection = selectedEnvs.length > 1;
 
@@ -130,11 +133,7 @@ export default function TrainingDayEditorScreen() {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
         if (!isOnboarding) { toggleDayEnv(dayNum, envId); return; }
         const others = obDayEnvs.filter(de => de.day_of_week !== dayNum);
-        obSet({
-            dayEnvironments: activeEnvId === envId
-                ? others
-                : [...others, { day_of_week: dayNum, environment_id: envId }],
-        });
+        obSet({ dayEnvironments: [...others, { day_of_week: dayNum, environment_id: envId }] });
     }
 
     function handleClear() {

@@ -5,6 +5,7 @@ import { useOnboardingControl } from '@/components/onboarding/onboarding-control
 import { ENV_ICONS } from '@/constants/environment-icons';
 import { getSportKind } from '@/constants/sports';
 import { Colors, GradientMid } from '@/constants/theme';
+import { envRefs, fillDayEnvironments } from '@/lib/day-environments';
 import { computeLoadProfile, maxWorkoutDays, MIN_WORKOUT_DAYS } from '@/lib/load-profile';
 import { computeWeekComposition, extraSessionAllowance, speedFocusWithoutSpeedDay } from '@/lib/week-allocation';
 import { JempDialog } from '@/components/ui/jemp-dialog';
@@ -34,6 +35,7 @@ export function WorkoutPrefsStep() {
     const storedDuration = useOnboardingStore((s) => s.preferred_session_duration);
     const storedDayEnvironments = useOnboardingStore((s) => s.dayEnvironments);
     const environmentIds = useOnboardingStore((s) => s.environmentIds);
+    const environmentSlugs = useOnboardingStore((s) => s.environmentSlugs);
     const weeklySchedule = useOnboardingStore((s) => s.weekly_schedule);
     const sportSlug = useOnboardingStore((s) => s.sport_slug);
     const setStore = useOnboardingStore((s) => s.set);
@@ -65,8 +67,10 @@ export function WorkoutPrefsStep() {
     // Tage + Env-Zuordnung leben direkt im Store — der training-day-editor-Sheet
     // schreibt dorthin, die Rows spiegeln seine Änderungen live
     const selectedDays = new Set(storedDays ?? []);
-    const dayEnvMap: Record<number, string> = {};
-    storedDayEnvironments.forEach((de) => { dayEnvMap[de.day_of_week] = de.environment_id; });
+    const chosenDayEnvs: Record<number, string> = {};
+    storedDayEnvironments.forEach((de) => { chosenDayEnvs[de.day_of_week] = de.environment_id; });
+    // Ort je Trainingstag (18.12.): ohne Wahl ist der am besten ausgestattete Ort vorausgewählt
+    const dayEnvMap = fillDayEnvironments([...selectedDays], chosenDayEnvs, envRefs(environmentIds, environmentSlugs));
     const multiEnv = environmentIds.length > 1;
 
     // Mehr Vereinsbelastung → weniger wählbare eigene Einheiten

@@ -608,8 +608,8 @@ export function WeekPlanAnswer({ ctx }: Props) {
                                                 key={e.id}
                                                 label={envLabel(e.id)}
                                                 active={active}
-                                                // Nochmal tippen = ohne festen Ort, wie im training-day-editor
-                                                onPress={() => update(d.day, { environmentId: active ? null : e.id })}
+                                                // Jeder Tag hat genau einen Ort (18.12.): Tippen wählt, abwählen geht nicht
+                                                onPress={() => update(d.day, { environmentId: e.id })}
                                                 icon={<Ionicons name={ENV_ICONS[e.slug] ?? 'location-outline'} size={14} color={active ? Cyan[500] : Colors.dark.textMuted} />}
                                             />
                                         );

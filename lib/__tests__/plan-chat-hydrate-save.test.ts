@@ -123,6 +123,7 @@ describe('buildProfileUpdate', () => {
             season_phase: 'pre_season', competition_date: '2027-03-01',
             weekly_schedule: { sessions, notes: null }, preferred_session_duration: null,
             dayEnvironments: [{ day_of_week: 1, environment_id: 'e1' }], height_in_cm: 0, weight_in_kg: 80,
+            environmentIds: ['e1', 'e2'], environmentSlugs: ['home', 'gym'],
             preferred_workout_days: [3, 1],
         }), A);
         expect(u.season_phase).toBe('pre_season');
@@ -130,7 +131,8 @@ describe('buildProfileUpdate', () => {
         expect(u.weekly_schedule).toEqual({ sessions, notes: null });
         expect(u.preferred_session_duration).toBe('60min');
         expect(u.preferred_workout_days).toEqual([1, 3]);
-        expect(u.day_environments).toEqual([{ day_of_week: 1, environment_id: 'e1' }]);
+        // Mo gewählt (Home), Mi ohne Wahl → vorausgewählt der am besten ausgestattete Ort (Gym, 18.12.)
+        expect(u.day_environments).toEqual([{ day_of_week: 1, environment_id: 'e1' }, { day_of_week: 3, environment_id: 'e2' }]);
         expect(u).not.toHaveProperty('height_in_cm');
         expect(u.weight_in_kg).toBe(80);
         expect(typeof u.load_score).toBe('number');

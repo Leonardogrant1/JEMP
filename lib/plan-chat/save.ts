@@ -1,5 +1,6 @@
 // Schreibt die Plan-Chat-Auswahl zurück (ersetzt usePlanWizardStore.generate
 // für den Chat-Pfad). Jeder Schritt wirft bei Fehler — nie still schlucken.
+import { dayEnvironmentsForProfile, envRefs } from '@/lib/day-environments';
 import { computeLoadProfile } from '@/lib/load-profile';
 import { supabase } from '@/services/supabase/client';
 import type { OnboardingState } from '@/stores/onboarding-store';
@@ -25,9 +26,9 @@ export function buildProfileUpdate(s: OnboardingState, a: SaveArgs): Record<stri
         preferred_day_durations: s.preferred_day_durations && s.preferred_day_durations.length > 0
             ? s.preferred_day_durations : null,
         weekly_schedule: { sessions, notes: null },
-        day_environments: s.dayEnvironments.length > 0
-            ? s.dayEnvironments.map(({ day_of_week, environment_id }) => ({ day_of_week, environment_id }))
-            : null,
+        // Jeder Trainingstag bekommt einen Ort (18.12.) — auch ohne Wahl im Chat
+        day_environments: dayEnvironmentsForProfile(
+            s.preferred_workout_days, s.dayEnvironments, envRefs(s.environmentIds, s.environmentSlugs)),
         season_phase: s.season_phase,
         competition_date: s.competition_date,
         load_score,

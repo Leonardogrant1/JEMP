@@ -233,19 +233,20 @@ describe('week plan', () => {
         expect(s.preferred_day_durations?.every((d) => d.minutes === 45)).toBe(true);
     });
 
-    it('defaults: 30 min on days with a sport session, the global fallback (60) elsewhere, no place', () => {
+    it('defaults: 30 min on days with a sport session, the global fallback (60) elsewhere, best-equipped place preselected', () => {
         const s = fresh({
             preferred_workout_days: [1, 2, 6],
-            environmentIds: ['gym', 'home'],
+            environmentIds: ['home', 'gym'],
+            environmentSlugs: ['home', 'gym'],
             weekly_schedule: { sessions: [
                 { day_of_week: 2, type: 'team_training', intensity: 6 },
                 { day_of_week: 6, type: 'game', intensity: 6 },
             ], notes: null },
         });
         expect(weekPlanDefaults(s)).toEqual([
-            { day: 1, minutes: 60, environmentId: null },
-            { day: 2, minutes: 30, environmentId: null },
-            { day: 6, minutes: 30, environmentId: null },
+            { day: 1, minutes: 60, environmentId: 'gym' },
+            { day: 2, minutes: 30, environmentId: 'gym' },
+            { day: 6, minutes: 30, environmentId: 'gym' },
         ]);
     });
 
@@ -258,7 +259,7 @@ describe('week plan', () => {
             dayEnvironments: [{ day_of_week: 4, environment_id: 'home' }],
         });
         expect(weekPlanDefaults(s)).toEqual([
-            { day: 2, minutes: 60, environmentId: null },
+            { day: 2, minutes: 60, environmentId: 'gym' },
             { day: 4, minutes: 60, environmentId: 'home' },
         ]);
     });

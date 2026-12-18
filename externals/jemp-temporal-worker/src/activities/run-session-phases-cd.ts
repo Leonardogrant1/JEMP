@@ -21,7 +21,9 @@ export async function runSessionPhasesCD(input: {
   const openai = getOpenAIClient()
   // v2 path (phase 2b): fixed block structure from the week-layout engine.
   if (input.sessionBuildInput.v2) {
-    return runSessionV2({
+    // Der Ort des Tages steht vor der Übungsauswahl fest (18.12.) und reist mit der Einheit.
+    const environmentId = input.sessionBuildInput.environment_id
+    const session = await runSessionV2({
       ...input.sessionBuildInput.v2,
       userContext: input.userContext,
       weekSummary: input.weekPlanSummary,
@@ -29,7 +31,8 @@ export async function runSessionPhasesCD(input: {
         `Tag ${ps.day_of_week}: ${ps.blocks.map((b: PreviousSessionSummary['blocks'][number]) => b.exercises.map((e: { slug: string }) => e.slug).join(', ')).join(' | ')}`),
       usedThisWeek: usedSlugsFromSummaries(input.previousSessionSummaries),
       orderIndex: input.sessionIndex,
-    }, openai) as Promise<PlannedSession>
+    }, openai) as PlannedSession
+    return environmentId ? { ...session, environment_id: environmentId } : session
   }
   return runSessionCD(
     input.sessionBuildInput,

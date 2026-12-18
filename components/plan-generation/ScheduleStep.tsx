@@ -6,6 +6,7 @@ import { getSportKind } from '@/constants/sports';
 import { Colors, GradientMid } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useTrainingAnimation } from '@/hooks/use-training-animation';
+import { fillDayEnvironments } from '@/lib/day-environments';
 import { computeLoadProfile, maxWorkoutDays, MIN_WORKOUT_DAYS } from '@/lib/load-profile';
 import { computeWeekComposition, extraSessionAllowance, speedFocusWithoutSpeedDay } from '@/lib/week-allocation';
 import { JempDialog } from '@/components/ui/jemp-dialog';
@@ -38,6 +39,8 @@ export function ScheduleStep() {
 
     // Env-Auswahl pro Tag lohnt nur, wenn mehrere Trainingsorte gewählt sind
     const multiEnv = selectedEnvIds.size > 1;
+    // Ort je Trainingstag (18.12.): ohne Wahl ist der am besten ausgestattete Ort vorausgewählt
+    const effectiveDayEnvMap = fillDayEnvironments([...preferredDays], dayEnvMap, allEnvs.filter(e => selectedEnvIds.has(e.id)));
 
     // Mehr Vereinsbelastung → weniger wählbare eigene Einheiten
     const loadProfile = computeLoadProfile(sportSessions).load_profile;
@@ -75,7 +78,7 @@ export function ScheduleStep() {
                     const active = preferredDays.has(dow);
                     const blocked = !active && atCap;
                     const env = active && multiEnv
-                        ? allEnvs.find(e => e.id === dayEnvMap[dow])
+                        ? allEnvs.find(e => e.id === effectiveDayEnvMap[dow])
                         : undefined;
                     const sportSession = sportSessions.find(s => s.day_of_week === dow);
                     return (

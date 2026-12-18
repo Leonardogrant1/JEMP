@@ -8,6 +8,7 @@ import { buildWeeklySchedule, clampIntensity } from '@/lib/chat-onboarding/sched
 import { ANCHOR_SCORES, buildCategoryLevels, type Experience } from '@/lib/chat-onboarding/scores';
 import { birthDateError, toIsoDate, type BirthParts } from '@/lib/birth-date';
 import { ftInToCm, lbToKg, type UnitSystem } from '@/lib/body-units';
+import { envRefs, preferredEnvironmentId } from '@/lib/day-environments';
 import { normalizeToBudget, type PillarLevel } from '@/lib/pillar-budget';
 import type { CategoryLevel, EquipmentEnvironment, OnboardingState } from '@/stores/onboarding-store';
 import type { Gender, SessionDuration } from '@/types/database';
@@ -298,16 +299,18 @@ export type WeekPlanDay = { day: number; minutes: DurationMinutes; environmentId
 /**
  * Vorbelegung des Wochenplans je Athletik-Tag: gespeicherte Dauer/Ort, sonst
  * 30 Min. an Tagen mit Sport-Termin und die globale Dauer (60) an allen anderen.
- * Ort nur bei mehreren Orten, ohne Auswahl optional wie im training-day-editor.
+ * Ort nur bei mehreren Orten; ohne gespeicherte Wahl ist der am besten
+ * ausgestattete Ort vorausgewählt (18.12., lib/day-environments).
  */
 export function weekPlanDefaults(s: OnboardingState): WeekPlanDay[] {
     const sportDays = new Set((s.weekly_schedule?.sessions ?? []).map((x) => x.day_of_week));
     const fallback = minutesOf(s.preferred_session_duration ?? DEFAULT_SESSION_DURATION);
     const multi = s.environmentIds.length > 1;
+    const preferredEnv = preferredEnvironmentId(envRefs(s.environmentIds, s.environmentSlugs));
     return [...(s.preferred_workout_days ?? [])].sort((a, b) => a - b).map((day) => {
         const stored = s.preferred_day_durations?.find((d) => d.day_of_week === day)?.minutes;
         const env = multi
-            ? s.dayEnvironments.find((d) => d.day_of_week === day && s.environmentIds.includes(d.environment_id))?.environment_id ?? null
+            ? s.dayEnvironments.find((d) => d.day_of_week === day && s.environmentIds.includes(d.environment_id))?.environment_id ?? preferredEnv
             : null;
         return {
             day,

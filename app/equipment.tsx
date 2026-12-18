@@ -3,6 +3,7 @@ import { SelectableChip } from '@/components/ui/selectable-chip';
 import { SelectableRow } from '@/components/ui/selectable-row';
 import { Colors, GRADIENT, GradientMid } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
+import { fillDayEnvironments } from '@/lib/day-environments';
 import { trackerManager } from '@/lib/tracking/tracker-manager';
 import { useCurrentUser } from '@/providers/current-user-provider';
 import { supabase } from '@/services/supabase/client';
@@ -66,6 +67,8 @@ export default function EquipmentScreen() {
     const [saving, setSaving] = useState(false);
 
     const preferredDays: number[] = (profile?.preferred_workout_days ?? []).slice().sort((a, b) => a - b);
+    // Ort je Trainingstag (18.12.): ohne Wahl ist der am besten ausgestattete Ort vorausgewählt
+    const effectiveDayEnvMap = fillDayEnvironments(preferredDays, dayEnvMap, allEnvs.filter(e => selectedEnvIds.has(e.id)));
 
     useFocusEffect(useCallback(() => {
         setPhase('environment');
@@ -203,8 +206,8 @@ export default function EquipmentScreen() {
             await (supabase as any).from('user_equipment_environments').insert(equipEnvRows);
         }
 
-        // Save per-day environments to user_profiles
-        const dayEnvironments = Object.entries(dayEnvMap).map(([day, environment_id]) => ({
+        // Save per-day environments to user_profiles — jeder Trainingstag mit Ort (18.12.)
+        const dayEnvironments = Object.entries(effectiveDayEnvMap).map(([day, environment_id]) => ({
             day_of_week: Number(day),
             environment_id,
         }));
@@ -318,13 +321,9 @@ export default function EquipmentScreen() {
                                         <SelectableChip
                                             key={env.id}
                                             label={env.name_i18n?.[locale] ?? env.slug}
-                                            selected={dayEnvMap[dow] === env.id}
-                                            onPress={() => setDayEnvMap(prev => {
-                                                const next = { ...prev };
-                                                if (next[dow] === env.id) delete next[dow];
-                                                else next[dow] = env.id;
-                                                return next;
-                                            })}
+                                            selected={effectiveDayEnvMap[dow] === env.id}
+                                            // Jeder Tag hat genau einen Ort (18.12.): Tippen wählt, abwählen geht nicht
+                                            onPress={() => setDayEnvMap(prev => ({ ...prev, [dow]: env.id }))}
                                             style={styles.dayEnvChip}
                                         />
                                     ))}

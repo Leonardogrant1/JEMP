@@ -2,6 +2,7 @@ import { getCategoryLabel, type CategoryI18n } from '@/constants/category-labels
 import { ENV_ICONS } from '@/constants/environment-icons';
 import { initialLevels, normalizeToBudget, pillarBudget, visiblePillars, type PillarLevel } from '@/lib/pillar-budget';
 import type { PillarListItem } from '@/components/pillars/pillar-stepper-list';
+import { fillDayEnvironments } from '@/lib/day-environments';
 import { computeLoadProfile } from '@/lib/load-profile';
 import { startPlanGeneration } from '@/lib/start-plan-generation';
 import { UserProfile } from '@/providers/current-user-provider';
@@ -339,13 +340,9 @@ export const usePlanWizardStore = create<PlanWizardState>((set, get) => ({
         });
     },
 
+    // Jeder Tag hat genau einen Ort (18.12.): Tippen wählt, abwählen geht nicht
     toggleDayEnv: (dow, envId) => {
-        set(state => {
-            const next = { ...state.dayEnvMap };
-            if (next[dow] === envId) delete next[dow];
-            else next[dow] = envId;
-            return { dayEnvMap: next };
-        });
+        set(state => ({ dayEnvMap: { ...state.dayEnvMap, [dow]: envId } }));
     },
 
     toggleSportDay: (day) => {
@@ -414,7 +411,7 @@ export const usePlanWizardStore = create<PlanWizardState>((set, get) => ({
             profileId,
             selectedEnvIds, selectedEquipmentIds, equipmentEnvSelections,
             preferredDays, preferredDuration,
-            scheduleNotes, sportSessions, dayEnvMap,
+            scheduleNotes, sportSessions, dayEnvMap, allEnvs,
             weightKg, heightCm,
         } = get();
 
@@ -506,7 +503,10 @@ export const usePlanWizardStore = create<PlanWizardState>((set, get) => ({
                     sprint_distance: sprintDistance,
                     preferred_day_durations: dayDurations.length > 0 ? (dayDurations as any) : null,
                     weekly_schedule: { sessions: sportSessions, notes: null } as any,
-                    day_environments: Object.entries(dayEnvMap).map(([day, environment_id]) => ({
+                    // Jeder Trainingstag mit Ort (18.12.), ohne Wahl der am besten ausgestattete
+                    day_environments: Object.entries(fillDayEnvironments(
+                        [...preferredDays], dayEnvMap, allEnvs.filter(e => selectedEnvIds.has(e.id)),
+                    )).map(([day, environment_id]) => ({
                         day_of_week: Number(day),
                         environment_id,
                     })) as any,
