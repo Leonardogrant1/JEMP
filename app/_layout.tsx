@@ -23,7 +23,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { PostHogProvider, PostHogSurveyProvider } from 'posthog-react-native';
 import { useEffect, useState } from 'react';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import 'react-native-reanimated';
@@ -157,7 +157,8 @@ function MainStack({ languageReady }: { languageReady: boolean }) {
           name="exercise/[id]"
           options={{
             headerShown: false,
-            animation: 'fade',
+            // Android blendet bei 'fade' praktisch ohne Übergang ein und aus
+            animation: Platform.OS === 'android' ? 'fade_from_bottom' : 'fade',
           }}
         />
         <Stack.Screen name="active-session/[id]" options={{ animation: 'slide_from_bottom', headerShown: false }} />
