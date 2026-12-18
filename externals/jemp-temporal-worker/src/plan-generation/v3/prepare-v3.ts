@@ -4,6 +4,7 @@
 // Das Laden ist bewusst aus prepare-v2 kopiert, nicht herausgelöst (Ruling
 // Task 15): v2 wird nach dem Umstieg gelöscht (Spec §10.7).
 
+import { sportAvoidedConstraints, type SportAvoidedTagRow } from '../v2/sport-avoided-tags'
 import { equipmentGroupsByExercise } from '../equipment-groups'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { buildWeekLayout, type WeekLayout } from '../week-layout'
@@ -276,11 +277,14 @@ export async function prepareGenerationV3(
     selectAll((from, to) => supabase.from('exercise_blocks').select('exercise_id, block_types(slug)').order('id').range(from, to)),
   ])
 
-  const [{ count: planCountRaw }, { data: sportGroupRows }, { data: priorityRows, error: priorityError }] = await Promise.all([
+  const [{ count: planCountRaw }, { data: sportGroupRows }, { data: priorityRows, error: priorityError }, { data: sportAvoidedRows, error: sportAvoidedError }] = await Promise.all([
     supabase.from('workout_plans').select('id', { count: 'exact', head: true }).eq('user_id', input.user_id),
     selectAll((from, to) => supabase.from('exercise_sport_groups').select('exercise_id, sport_group').order('exercise_id').order('sport_group').range(from, to)),
     selectAll((from, to) => supabase.from('sport_priorities').select('athletic_group, sport_id, dimension, key, weight').order('id').range(from, to)),
+    supabase.from('sport_avoided_tags').select('athletic_group, sport_id, contraindication_tags(slug)'),
   ])
+  // Gemiedene Merkmale der Sportart: ein Ladefehler darf nicht wie „nichts gemieden“ aussehen.
+  if (sportAvoidedError) throw new Error(`Failed to load sport avoided tags: ${sportAvoidedError.message}`)
   // Ohne Prioritäten gälte überall Gewicht 1 — ein Ladefehler darf nicht so aussehen.
   if (priorityError) throw new Error(`Failed to load sport priorities: ${priorityError.message}`)
   const sportGroupsByExercise = new Map<string, Set<string>>()
@@ -369,7 +373,11 @@ export async function prepareGenerationV3(
 
   // Verletzungen: einmal auf die Rows, vor jeder Ableitung (wie v2).
   const injuryExclusions = buildInjuryExclusions(input.injury_constraints ?? [], tagsByExercise)
-  const allowedRows = filterRowsByInjury(exerciseRows ?? [], injuryExclusions)
+  // Gemiedene Merkmale der Sportart (18.12., z. B. Dips bei Überkopfsport): derselbe
+  // Weg, aber getrennt — der Plan gilt dadurch nicht als verletzungsbedingt angepasst.
+  const sportExclusions = buildInjuryExclusions(
+    sportAvoidedConstraints((sportAvoidedRows ?? []) as SportAvoidedTagRow[], input.athletic_group, input.sport_id), tagsByExercise)
+  const allowedRows = filterRowsByInjury(filterRowsByInjury(exerciseRows ?? [], injuryExclusions), sportExclusions)
   const injuryAdjusted = computeInjuryAdjusted(injuryExclusions, exerciseRows ?? [])
   const injuryConflicts = detectPriorityConflicts(exerciseRows ?? [], allowedRows, input.pillar_levels)
   if ((exerciseRows ?? []).length > 0 && allowedRows.length < (exerciseRows ?? []).length * 0.7) {

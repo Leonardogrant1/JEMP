@@ -1,6 +1,7 @@
 // GET /api/swap-alternatives/:blockExerciseId (Spec 2026-10-19 §2).
 // DEPLOY-KOPPLUNG: bundelt Worker-Filterlogik (v2/pool, v2/exercise-filter,
 // taxonomy) — Änderungen dort erfordern auch einen jemp-api-Deploy.
+import { sportAvoidedConstraints, type SportAvoidedTagRow } from '../../../jemp-temporal-worker/src/plan-generation/v2/sport-avoided-tags'
 import { equipmentGroupsByExercise } from '../../../jemp-temporal-worker/src/plan-generation/equipment-groups'
 import type { Request, Response } from 'express'
 import { createClient } from '@supabase/supabase-js'
@@ -109,6 +110,7 @@ export async function swapAlternativesHandler(req: Request, res: Response): Prom
     futureCountRes,
     exerciseContraindicationRes,
     injuryConstraintRes,
+    sportAvoidedRes,
   ] = await Promise.all([
     supabase.from('user_profiles').select('sport_id, user_category_levels(category_id, level_score), sports(group_name, athletic_group)').eq('id', user.id).single(),
     supabase.from('user_equipments').select('equipment_id').eq('user_id', user.id),
@@ -146,6 +148,7 @@ export async function swapAlternativesHandler(req: Request, res: Response): Prom
     // dürfen nie wie "keine Constraints" aussehen (Fail-closed, `must` wirft).
     selectAll((from, to) => supabase.from('exercise_contraindications').select('exercise_id, contraindication_tags(slug)').order('exercise_id').order('contraindication_tag_id').range(from, to)),
     supabase.from('user_injury_constraints').select('mode, acute, revoked_at, confirmed_at, contraindication_tags(slug)').eq('user_id', user.id),
+    supabase.from('sport_avoided_tags').select('athletic_group, sport_id, contraindication_tags(slug)'),
   ])
   const userProfile = must(userProfileRes, 'user_profiles')
   const userEquipRows = must(userEquipRes, 'user_equipments')
@@ -172,10 +175,13 @@ export async function swapAlternativesHandler(req: Request, res: Response): Prom
     if (!tagsByExercise.has(r.exercise_id)) tagsByExercise.set(r.exercise_id, new Set())
     tagsByExercise.get(r.exercise_id)!.add(slug)
   }
-  const injuryExclusions = buildInjuryExclusions(
-    activeInjuryConstraints((injuryConstraintRows ?? []) as unknown as InjuryConstraintRow[]),
-    tagsByExercise,
-  )
+  // Gemiedene Merkmale der Sportart (18.12., z. B. Dips bei Überkopfsport) sperren wie Verletzungen.
+  const sportAvoidedRows = must(sportAvoidedRes, 'sport_avoided_tags')
+  const profileSport = (userProfile as any)?.sports as { athletic_group?: string | null } | null
+  const injuryExclusions = buildInjuryExclusions([
+    ...activeInjuryConstraints((injuryConstraintRows ?? []) as unknown as InjuryConstraintRow[]),
+    ...sportAvoidedConstraints((sportAvoidedRows ?? []) as SportAvoidedTagRow[], profileSport?.athletic_group ?? null, (userProfile as any)?.sport_id ?? null),
+  ], tagsByExercise)
   if (futureCountRes.error) throw new Error(`future_occurrence_count: ${futureCountRes.error.message}`)
   const futureOccurrenceCount = futureCountRes.count ?? 0
 
