@@ -25,7 +25,8 @@ export function derivePrescription(
   if (m === 'duration' || (m === 'reps_or_duration' && currentIsTimed)) {
     p.target_duration_seconds = currentIsTimed ? current.target_duration_seconds : 30
   } else if (m === 'distance') {
-    p.target_distance_meters = (current.target_distance_meters ?? 0) > 0 ? current.target_distance_meters : 20
+    // Meter nur fürs Assessment (17.12.): ein Lauf = 1 Wdh., die Sätze sind die Anzahl
+    p.target_reps_min = 1; p.target_reps_max = 1
   } else {
     p.target_reps_min = current.target_reps_min ?? 8
     p.target_reps_max = current.target_reps_max ?? 12
@@ -46,7 +47,7 @@ export function derivePrescription(
   // AMRAP-Parität zu flagAmrapExercises (Worker): Bodyweight-Reps in Kraft-/
   // Core-Blöcken geht bis kurz vors Versagen. Nicht vom Ausgangswert erben —
   // ein Tausch auf Gerät oder Duration muss das Flag auch löschen.
-  p.is_amrap = AMRAP_BLOCK_TYPES.has(blockType)
+  p.is_amrap = AMRAP_BLOCK_TYPES.has(blockType) && m !== 'distance'
     && p.target_load_type === 'bodyweight'
     && ((p.target_reps_min ?? 0) > 0 || (p.target_reps_max ?? 0) > 0)
   return p

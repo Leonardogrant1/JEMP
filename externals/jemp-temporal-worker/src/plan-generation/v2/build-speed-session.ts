@@ -65,6 +65,16 @@ const BUILD_UP_RUN_SLUG = 'build_up_run'
 // geringe Aufprall-Last) — Feld-/Teamsportler flach.
 const COMBAT_SPRINT_PREFERENCE = ['hill_sprint', 'stair_sprint']
 
+// Lauf-ABC ohne Meter (17.12.): jede Übung hat genau eine Einheit — Zeit-
+// Drills laufen 20 s, Wdh.-Drills (Wall Drill March) 8–10 Wdh. wie die
+// Warm-up-Regel. Meter tragen nur noch echte Läufe; save-plan macht daraus
+// die Anzahl (run-count.ts).
+function drillDose(ex: V2Exercise): Partial<PlannedExercise> {
+  return ex.measurement_type === 'duration'
+    ? { target_duration_seconds: 20 }
+    : { target_reps_min: 8, target_reps_max: 10 }
+}
+
 export type MainSprintType = 'acceleration' | 'max_velocity' | 'resisted'
 
 /** Distanz des Hauptsprints je Typ (m). Ohne mainSprintType gilt weiter 20 m. */
@@ -170,7 +180,7 @@ export function buildSpeedSession(input: {
       // Dedupe gegen den COD-Block: derselbe Drill (Carioca) soll nicht
       // zweimal in einer Session stehen — der Hauptteil hat Vorrang.
       .filter((e) => !codExercises.some((c) => c.exercise_slug === e.slug))
-      .slice(0, 2).map((e) => ({ ...baseExercise(e, 0), target_sets: 2, target_distance_meters: 20, target_rest_seconds: 30 })),
+      .slice(0, 2).map((e) => ({ ...baseExercise(e, 0), target_sets: 2, ...drillDose(e), target_rest_seconds: 30 })),
     ...(buildUpRun ? [{ ...baseExercise(buildUpRun, 0), target_sets: 3, target_distance_meters: 30, target_rest_seconds: 60 }] : []),
   ].map((e, i) => ({ ...e, order_index: i }))
   const warmupSlugs = new Set(warmupExercises.map((e) => e.exercise_slug))

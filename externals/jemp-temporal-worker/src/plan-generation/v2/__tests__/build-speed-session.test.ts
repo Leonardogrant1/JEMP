@@ -109,6 +109,19 @@ describe('speed session coaching template (09.10.: Warmup-Rampe, Qualitäts-Volu
         expect(dynIdx).toBeLessThan(warmup.indexOf('a_skip_drill'));
     });
 
+    it('Lauf-ABC ohne Meter: Zeit-Drill 20 s, Wdh.-Drill 8–10 Wdh. (feste Einheit, 17.12.)', () => {
+        const pool = templatePool.map((e) => e.slug === 'b_skip_drill' ? { ...e, measurement_type: 'duration' }
+            : e.slug === 'a_skip_drill' ? { ...e, measurement_type: 'reps' } : e);
+        const warmup = buildSpeedSession({ day: day(), exercises: pool, levels: { sprints: 2, cod: 1 }, allowMaxVelocity: false, orderIndex: 0 })!
+            .session.blocks.find((b: any) => b.block_type === 'warmup')!.exercises;
+        const a = warmup.find((e: any) => e.exercise_slug === 'a_skip_drill')!;
+        const b = warmup.find((e: any) => e.exercise_slug === 'b_skip_drill')!;
+        expect(a.target_distance_meters).toBe(-1);
+        expect([a.target_reps_min, a.target_reps_max]).toEqual([8, 10]);
+        expect(b.target_distance_meters).toBe(-1);
+        expect(b.target_duration_seconds).toBe(20);
+    });
+
     it('Hauptteil: genau EINE Antritts-Übung, 6–8 Starts, 20m, volle Pausen (≥150s)', () => {
         const sprint = build().session.blocks.find((b: any) => b.block_type === 'sprint')!.exercises;
         expect(sprint).toHaveLength(1);

@@ -24,7 +24,9 @@ const isConditioningExercise = (e: V2Exercise) =>
   e.plyo_type !== 'maximal' &&
   (e.intensity_score ?? 5) <= CONDITIONING_MAX_INTENSITY &&
   (e.intensity_score ?? 5) >= CONDITIONING_MIN_INTENSITY &&
-  (e.measurement_type === 'duration' || e.measurement_type === 'reps_or_duration')
+  // Intervalle laufen auf Zeit — seit der festen Einheit pro Übung (17.12.)
+  // gehören nur Zeit-Übungen hinein.
+  e.measurement_type === 'duration'
 
 /** Conditioning formats (spec §2.6): the format is the prescription, exercises fill it. */
 export const CONDITIONING_FORMATS = {
@@ -39,6 +41,16 @@ function durationExercise(ex: V2Exercise, order: number, seconds: number, rest: 
     target_duration_seconds: seconds, target_distance_meters: -1,
     target_rest_seconds: rest, target_load_type: 'bodyweight' as const, target_load_value: -1,
   }
+}
+
+/** Rahmen-Übung (Einstieg, Gelenke, Warm-up/Cooldown): die feste Einheit der
+ *  Übung entscheidet (17.12.) — Wdh.-Übungen bekommen 8–10 Wdh. wie die
+ *  Warm-up-Regel, alle anderen die Sekunden. */
+function frameExercise(ex: V2Exercise, order: number, seconds: number, rest: number) {
+  const row = durationExercise(ex, order, seconds, rest)
+  return ex.measurement_type === 'reps'
+    ? { ...row, target_reps_min: 8, target_reps_max: 10, target_duration_seconds: -1 }
+    : row
 }
 
 /** Bis hierhin gilt eine Mobility-Session als Kurzversion (10–15 min). */
@@ -173,15 +185,15 @@ export function buildMobilitySession(input: {
 
   const structured = opener.length + joints.length + main.length + closers.length >= 4
     ? [
-      ...opener.map((e, i) => durationExercise(e, i, shape.openerSeconds, 15)),
-      ...joints.map((e, i) => durationExercise(e, i, 45, 15)),
+      ...opener.map((e, i) => frameExercise(e, i, shape.openerSeconds, 15)),
+      ...joints.map((e, i) => frameExercise(e, i, 45, 15)),
       ...main.map((e, i) => mainExercise(e, i)),
-      ...closers.map((e, i) => durationExercise(e, i, 60, 0)),
+      ...closers.map((e, i) => frameExercise(e, i, 60, 0)),
     ].map((e, i) => ({ ...e, order_index: i }))
     // Fallback (untypisierter/dünner Pool): bisheriges Verhalten.
     : pool
       .slice(0, Math.min(7, Math.max(5, pool.length >= 5 ? 5 : pool.length)))
-      .map((e, i) => durationExercise(e, i, 45, 15))
+      .map((e, i) => frameExercise(e, i, 45, 15))
 
   return {
     session: {
@@ -378,7 +390,7 @@ export function buildConditioningSession(input: ConditioningSessionInput): { ses
       blocks: [
         {
           block_type: 'warmup', order_index: 0, focused_category_slug: 'mobility',
-          exercises: warmupPicks.map((e, i) => durationExercise(e, i, 45, 15)),
+          exercises: warmupPicks.map((e, i) => frameExercise(e, i, 45, 15)),
         },
         {
           block_type: 'conditioning', order_index: 1, focused_category_slug: 'lower_body_plyometrics',
@@ -386,7 +398,7 @@ export function buildConditioningSession(input: ConditioningSessionInput): { ses
         },
         {
           block_type: 'cooldown', order_index: 2, focused_category_slug: 'mobility',
-          exercises: cooldownPicks.map((e, i) => durationExercise(e, i, 45, 15)),
+          exercises: cooldownPicks.map((e, i) => frameExercise(e, i, 45, 15)),
         },
       ],
     },

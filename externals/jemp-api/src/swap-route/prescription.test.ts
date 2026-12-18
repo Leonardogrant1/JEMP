@@ -62,3 +62,8 @@ test('AMRAP: kein Flag außerhalb von Kraft/Core (accessory bleibt Aktivierungsa
   const p = derivePrescription(base, { measurement_type: 'reps', requiresEquipment: false }, 'accessory')
   assert.equal(p.is_amrap, false)
 })
+test('Lauf-Kandidat (distance): 1 Wdh. pro Satz, keine Meter, kein AMRAP', () => {
+  const p = derivePrescription({ ...base, target_distance_meters: 20 }, { measurement_type: 'distance', requiresEquipment: false }, 'lower_strength')
+  assert.equal(p.target_reps_min, 1); assert.equal(p.target_reps_max, 1)
+  assert.equal(p.target_distance_meters, null); assert.equal(p.target_sets, 4); assert.equal(p.is_amrap, false)
+})

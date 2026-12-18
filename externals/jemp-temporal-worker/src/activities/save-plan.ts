@@ -1,6 +1,7 @@
 // externals/jemp-temporal-worker/src/activities/save-plan.ts
 import { getSupabaseClient } from 'src/utils/supabase'
 import { PlannedSession } from 'src/plan-generation/generate-plan'
+import { runCountTargets } from 'src/plan-generation/run-count'
 
 const nz = (v: number): number | null => (v > 0 ? v : null)
 
@@ -84,12 +85,13 @@ export async function savePlan(input: {
   const [{ data: categoriesRows }, { data: blockTypeRows }, { data: exerciseRows }] = await Promise.all([
     supabase.from('categories').select('id, slug').in('slug', allCategorySlugs),
     supabase.from('block_types').select('id, slug').in('slug', allBlockTypeSlugs),
-    supabase.from('exercises').select('id, slug').in('slug', allExerciseSlugs),
+    supabase.from('exercises').select('id, slug, measurement_type').in('slug', allExerciseSlugs),
   ])
 
   const categoryMap = new Map((categoriesRows ?? []).map((c: any) => [c.slug, c.id]))
   const blockTypeMap = new Map((blockTypeRows ?? []).map((b: any) => [b.slug, b.id]))
   const exerciseMap = new Map((exerciseRows ?? []).map((e: any) => [e.slug, e.id]))
+  const measurementBySlug = new Map((exerciseRows ?? []).map((e: any) => [e.slug, e.measurement_type as string | null]))
 
   // ── 2. Compute plan dates ────────────────────────────────────────────────
   const { today, todayDow, currentMonday, nextMonday, endDate } = computePlanDates()
@@ -239,6 +241,8 @@ export async function savePlan(input: {
         .map((ex) => {
           const exerciseId = exerciseMap.get(ex.exercise_slug)
           if (!exerciseId) return null
+          // Meter → Anzahl der Läufe bzw. Drill-Sekunden (run-count.ts)
+          const runCount = runCountTargets(measurementBySlug.get(ex.exercise_slug), ex.target_distance_meters)
           return {
             workout_plan_session_block_id: insertedBlock.id,
             exercise_id: exerciseId,
@@ -249,6 +253,7 @@ export async function savePlan(input: {
             target_reps_max: nz(ex.target_reps_max),
             target_duration_seconds: nz(ex.target_duration_seconds),
             target_distance_meters: nz(ex.target_distance_meters),
+            ...runCount,
             target_rest_seconds: ex.target_rest_seconds >= 0 ? ex.target_rest_seconds : null,
             target_load_type: ex.target_load_type,
             target_load_value: ex.target_load_value >= 0 ? ex.target_load_value : null,

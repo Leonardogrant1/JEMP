@@ -62,3 +62,18 @@ export function distancePrescription(ex: {
     if (!ex.target_distance_meters || ex.target_distance_meters <= 0) return null;
     return { attempts: ex.target_sets && ex.target_sets > 0 ? ex.target_sets : 1, meters: ex.target_distance_meters };
 }
+
+export const DRILL_SECONDS = 20;
+
+/** Meter sind nur fürs Assessment (17.12.): Altpläne tragen noch Meter-Vorgaben,
+ *  gezählt wird aber nur, wie oft gelaufen wird. Spiegel von run-count.ts im
+ *  Worker — Zeit-Übungen laufen 20 s, alles andere ist ein Lauf = 1 Wdh. pro Satz. */
+export function runCountTargets(
+    measurementType: string | null | undefined,
+    distanceMeters: number | null | undefined,
+): { target_reps_min: number | null; target_reps_max: number | null; target_duration_seconds: number | null; target_distance_meters: null } | null {
+    if (!((distanceMeters ?? 0) > 0)) return null;
+    return measurementType === 'duration'
+        ? { target_reps_min: null, target_reps_max: null, target_duration_seconds: DRILL_SECONDS, target_distance_meters: null }
+        : { target_reps_min: 1, target_reps_max: 1, target_duration_seconds: null, target_distance_meters: null };
+}

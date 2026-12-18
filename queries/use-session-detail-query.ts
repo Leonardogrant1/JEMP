@@ -1,3 +1,4 @@
+import { runCountTargets } from '@/lib/prescription';
 import { resolveSessionDosing } from '@/lib/resolve-session-dosing';
 import { supabase } from '@/services/supabase/client';
 import { useQuery } from '@tanstack/react-query';
@@ -55,6 +56,8 @@ async function fetchSessionDetail(id: string) {
         ...b,
         exercises: b.exercises.map(ex => ({
             ...ex,
+            // Altpläne mit Meter-Vorgabe → Anzahl der Läufe bzw. Drill-Sekunden
+            ...runCountTargets(ex.exercise?.measurement_type, ex.target_distance_meters),
             exercise: ex.exercise ? {
                 ...ex.exercise,
                 equipment: equipmentByExercise.get(ex.exercise.id) ?? [],

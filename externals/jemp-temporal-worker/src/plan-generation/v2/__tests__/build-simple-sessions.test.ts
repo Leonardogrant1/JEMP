@@ -19,7 +19,7 @@ describe('buildMobilitySession', () => {
 
 describe('buildConditioningSession', () => {
   const pool = ['burpee', 'jumping_jacks', 'jump_rope_standard', 'bear_crawl']
-    .map((slug) => ex({ slug, category_slug: 'lower_body_plyometrics', measurement_type: 'reps_or_duration', intensity_score: 4 }))
+    .map((slug) => ex({ slug, category_slug: 'lower_body_plyometrics', measurement_type: 'duration', intensity_score: 4 }))
   it('prescribes the interval format on every exercise', () => {
     const r = buildConditioningSession({ day: day({ session_type: 'conditioning', minutes: 30 }), exercises: pool, orderIndex: 0 })!
     const blockOut = r.session.blocks.find((b: any) => b.block_type === 'conditioning')!
@@ -129,13 +129,13 @@ describe('buildConditioningSession — Rounds (Spec §1.3)', () => {
 })
 
 describe('conditioningPoolSlugs — kein Maximal-Plyo im Intervall (QA 10.10.)', () => {
-  const base = { category_slug: 'lower_body_plyometrics', measurement_type: 'reps_or_duration' as const }
+  const base = { category_slug: 'lower_body_plyometrics', measurement_type: 'duration' as const }
   const pool = [
     ex({ ...base, slug: 'bulgarian_split_squat_high_knee_jump', plyo_type: 'maximal', intensity_score: 8 }),
     ex({ ...base, slug: 'single_leg_reactive_box_jump', plyo_type: 'submaximal', intensity_score: 9 }),
     ex({ ...base, slug: 'pogos', plyo_type: 'submaximal', intensity_score: 5 }),
-    ex({ slug: 'burpee', category_slug: 'conditioning', measurement_type: 'reps_or_duration', intensity_score: 6 }),
-    ex({ slug: 'burpee_broad_jump', category_slug: 'conditioning', measurement_type: 'reps_or_duration', intensity_score: 8 }),
+    ex({ slug: 'burpee', category_slug: 'conditioning', measurement_type: 'duration', intensity_score: 6 }),
+    ex({ slug: 'burpee_broad_jump', category_slug: 'conditioning', measurement_type: 'duration', intensity_score: 8 }),
   ]
   it('schließt plyo_type maximal aus', () => {
     expect(conditioningPoolSlugs(pool)).not.toContain('bulgarian_split_squat_high_knee_jump')
@@ -291,6 +291,16 @@ describe('buildMobilitySession — volle und kurze Version (02.12.)', () => {
     const p = parts(run(30))
     expect([p.opener.length, p.joints.length, p.main.length, p.closers.length]).toEqual([1, 3, 4, 3])
     for (const m of p.main) expect(m.target_sets).toBe(3)
+  })
+
+  it('Gelenk-Übung mit fester Einheit Wdh. bekommt 8–10 Wdh. statt Sekunden (17.12.)', () => {
+    const repsPool = pool.map((p) => p.mobility_type === 'dynamic' && p.intensity_score <= 2 ? { ...p, measurement_type: 'reps' } : p)
+    const joints = parts(run(30, repsPool)).joints
+    expect(joints.length).toBeGreaterThan(0)
+    for (const j of joints) {
+      expect([j.target_reps_min, j.target_reps_max]).toEqual([8, 10])
+      expect(j.target_duration_seconds).toBe(-1)
+    }
   })
 
   it('Kurzversion (bis 15 min): 1 Atmung, 1 Gelenk, 2 Hauptübungen à 2 Sätze, 2 Dehnungen', () => {

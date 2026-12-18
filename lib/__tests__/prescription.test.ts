@@ -53,3 +53,16 @@ describe('distancePrescription (Spec §5.2 Sprint-Zeilen)', () => {
         expect(distancePrescription({ target_sets: 1, target_distance_meters: 30, target_rounds: 10, target_duration_seconds: 30 })).toBeNull();
     });
 });
+
+describe('runCountTargets (Meter nur fürs Assessment)', () => {
+    const { runCountTargets } = require('@/lib/prescription');
+    it('ohne Meter null; Lauf = 1 Wdh. pro Satz', () => {
+        expect(runCountTargets('reps', null)).toBeNull();
+        expect(runCountTargets('reps', 20))
+            .toEqual({ target_reps_min: 1, target_reps_max: 1, target_duration_seconds: null, target_distance_meters: null });
+        expect(runCountTargets('distance', 20)?.target_reps_max).toBe(1);
+    });
+    it('Zeit-Übungen mit Metern laufen 20 s', () => {
+        expect(runCountTargets('duration', 20)?.target_duration_seconds).toBe(20);
+    });
+});
