@@ -160,7 +160,7 @@ export const usePlanWizardStore = create<PlanWizardState>((set, get) => ({
         const [envsRes, userEquipRes, envEqRes, catsRes, targetedRes, userEnvsRes, userEqEnvRes] = await Promise.all([
             supabase.from('environments').select('id, slug, name_i18n, description_i18n'),
             supabase.from('user_equipments').select('equipment_id').eq('user_id', profile.id),
-            supabase.from('environment_equipments').select('environment_id, tier, equipment:equipments(id, slug, name_i18n)'),
+            supabase.from('environment_equipments').select('environment_id, tier, equipment:equipments(id, slug, name_i18n, hint_i18n)'),
             supabase.from('sport_category_relevance').select('relevance, categories!inner(id, slug, name_i18n, description_i18n, is_active)').eq('sport_id', (profile as any).sport_id).eq('categories.is_active', true),
             supabase.from('user_pillar_levels').select('level, categories(id, slug)').eq('user_id', profile.id),
             supabase.from('user_environments').select('environment_id').eq('user_id', profile.id),
@@ -197,6 +197,7 @@ export const usePlanWizardStore = create<PlanWizardState>((set, get) => ({
                 id: eq.id,
                 slug: eq.slug,
                 name_i18n: eq.name_i18n as Record<string, string> | null,
+                hint_i18n: eq.hint_i18n as Record<string, string> | null,
                 tier: ((row as any).tier ?? 'standard') as EquipmentTier,
             });
         }

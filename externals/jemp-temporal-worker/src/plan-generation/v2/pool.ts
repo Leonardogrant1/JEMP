@@ -95,8 +95,8 @@ export const AMRAP_BLOCK_TYPES = new Set([...STRENGTH_BLOCK_TYPES, 'core'])
  *  oder gar kein Equipment hat, ist eine Körpergewichtsübung — die App fragt
  *  dort nicht nach Gewicht. Neues Last-Equipment hier eintragen. */
 export const LOAD_EQUIPMENT_SLUGS = new Set([
-  'barbell', 'cable_machine', 'dumbbell', 'kettlebell', 'landmine', 'machines',
-  'medicine_ball', 'plate', 'resistance_band', 'sled', 'trap_bar', 'weight_belt',
+  'barbell', 'cable_machine', 'dumbbell', 'kettlebell', 'landmine', 'long_band', 'machines',
+  'medicine_ball', 'mini_band', 'plate', 'sled', 'trap_bar', 'weight_belt',
 ])
 
 /** Equipment mit echtem Gewicht. Loaded Mobility damit wird in der App mit

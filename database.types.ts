@@ -219,14 +219,14 @@ isOneToOne: false
                   ]
                 },"equipments": {
                   Row: {
-                    "always_available": boolean,"created_at": string | null,"id": string,"is_location_specific": boolean,"name_i18n": Json | null,"slug": string,"updated_at": string | null
+                    "always_available": boolean,"created_at": string | null,"hint_i18n": Json | null,"id": string,"is_location_specific": boolean,"name_i18n": Json | null,"slug": string,"updated_at": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "always_available"?: boolean,"created_at"?: string | null,"id"?: string,"is_location_specific"?: boolean,"name_i18n"?: Json | null,"slug": string,"updated_at"?: string | null
+                    "always_available"?: boolean,"created_at"?: string | null,"hint_i18n"?: Json | null,"id"?: string,"is_location_specific"?: boolean,"name_i18n"?: Json | null,"slug": string,"updated_at"?: string | null
                   }
                   Update: {
-                    "always_available"?: boolean,"created_at"?: string | null,"id"?: string,"is_location_specific"?: boolean,"name_i18n"?: Json | null,"slug"?: string,"updated_at"?: string | null
+                    "always_available"?: boolean,"created_at"?: string | null,"hint_i18n"?: Json | null,"id"?: string,"is_location_specific"?: boolean,"name_i18n"?: Json | null,"slug"?: string,"updated_at"?: string | null
                   }
                   Relationships: [
                     

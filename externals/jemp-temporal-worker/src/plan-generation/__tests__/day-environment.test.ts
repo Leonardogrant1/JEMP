@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { defaultEnvironmentId, environmentForDay } from '../day-environment'
 import type { ExerciseFilterMaps } from '../v2/exercise-filter'
 
-const slugs = new Map([['eq_barbell', 'barbell'], ['eq_db', 'dumbbell'], ['eq_band', 'resistance_band']])
+const slugs = new Map([['eq_barbell', 'barbell'], ['eq_db', 'dumbbell'], ['eq_band', 'long_band']])
 const row = (id: string) => ({ id, min_level: 1, max_level: 100, categories: null })
 
 function maps(over: Partial<ExerciseFilterMaps> = {}): ExerciseFilterMaps {

@@ -44,7 +44,9 @@ const WEEK_DAYS: { dow: number; key: string }[] = [
 
 type Phase = 'environment' | 'equipment' | 'day_env';
 type EnvItem = { id: string; slug: string; icon: keyof typeof Ionicons.glyphMap; name_i18n: Record<string, string> | null; description_i18n: Record<string, string> | null };
-type EquipmentItem = { id: string; slug: string; name_i18n: Record<string, string> | null; tier?: EquipmentTier };
+type EquipmentItem = {
+    id: string; slug: string; name_i18n: Record<string, string> | null; hint_i18n?: Record<string, string> | null; tier?: EquipmentTier;
+};
 
 // ─── Component ────────────────────────────────────────────────────────────────
 
@@ -79,7 +81,7 @@ export default function EquipmentScreen() {
         Promise.all([
             supabase.from('environments').select('id, slug, name_i18n, description_i18n'),
             supabase.from('user_equipments').select('equipment_id').eq('user_id', userId),
-            supabase.from('environment_equipments').select('environment_id, tier, equipment:equipments(id, slug, name_i18n)'),
+            supabase.from('environment_equipments').select('environment_id, tier, equipment:equipments(id, slug, name_i18n, hint_i18n)'),
             supabase.from('user_environments').select('environment_id').eq('user_id', userId),
         ]).then(([envsRes, userEquipRes, envEqRes, userEnvsRes]) => {
             const currentEquipmentIds = new Set((userEquipRes.data ?? []).map(r => r.equipment_id));
@@ -90,7 +92,10 @@ export default function EquipmentScreen() {
                 const eq = (row.equipment as any);
                 if (!eq) continue;
                 if (!byEnv.has(row.environment_id)) byEnv.set(row.environment_id, []);
-                byEnv.get(row.environment_id)!.push({ id: eq.id, slug: eq.slug, name_i18n: eq.name_i18n as Record<string, string> | null, tier: ((row as any).tier ?? 'standard') as EquipmentTier });
+                byEnv.get(row.environment_id)!.push({
+                    id: eq.id, slug: eq.slug, name_i18n: eq.name_i18n as Record<string, string> | null,
+                    hint_i18n: eq.hint_i18n as Record<string, string> | null, tier: ((row as any).tier ?? 'standard') as EquipmentTier,
+                });
             }
             setEquipmentByEnv(byEnv);
 

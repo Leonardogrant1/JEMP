@@ -4,7 +4,9 @@ import { useOnboardingStore } from '@/stores/onboarding-store';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-export type EquipmentItem = { id: string; slug: string; name_i18n: Record<string, string> | null; tier?: EquipmentTier };
+export type EquipmentItem = {
+    id: string; slug: string; name_i18n: Record<string, string> | null; hint_i18n?: Record<string, string> | null; tier?: EquipmentTier;
+};
 
 const EQUIPMENT_LABELS: Record<string, string> = {
     barbell: 'Langhantel',
@@ -21,7 +23,8 @@ const EQUIPMENT_LABELS: Record<string, string> = {
     plyo_box: 'Plyo Box',
     medicine_ball: 'Medizinball',
     agility_cones: 'Hütchen',
-    resistance_band: 'Widerstandsband',
+    mini_band: 'Miniband',
+    long_band: 'Langes Band',
     foam_roller: 'Schaumstoffrolle',
     sled: 'Schlitten',
     agility_ladder: 'Koordinationsleiter',
@@ -55,7 +58,7 @@ export function useEquipmentSelection(environmentIds: string[]) {
         async function load() {
             const { data } = await supabase
                 .from('environment_equipments')
-                .select('tier, equipment:equipments(id, slug, name_i18n)')
+                .select('tier, equipment:equipments(id, slug, name_i18n, hint_i18n)')
                 .in('environment_id', environmentIds);
 
             if (data) {
@@ -124,7 +127,7 @@ export function useEnvironmentEquipment(environmentId: string | null) {
         Promise.resolve(
             supabase
                 .from('environment_equipments')
-                .select('tier, equipment:equipments(id, slug, name_i18n)')
+                .select('tier, equipment:equipments(id, slug, name_i18n, hint_i18n)')
                 .eq('environment_id', environmentId),
         ).then(({ data }) => {
             if (cancelled) return;

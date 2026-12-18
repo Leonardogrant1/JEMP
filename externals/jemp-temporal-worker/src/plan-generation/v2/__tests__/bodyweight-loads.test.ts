@@ -23,8 +23,8 @@ describe('isLoadable', () => {
   })
   it('kennt die Last-Geräte des Katalogs', () => {
     expect([...LOAD_EQUIPMENT_SLUGS].sort()).toEqual([
-      'barbell', 'cable_machine', 'dumbbell', 'kettlebell', 'landmine', 'machines',
-      'medicine_ball', 'plate', 'resistance_band', 'sled', 'trap_bar', 'weight_belt',
+      'barbell', 'cable_machine', 'dumbbell', 'kettlebell', 'landmine', 'long_band', 'machines',
+      'medicine_ball', 'mini_band', 'plate', 'sled', 'trap_bar', 'weight_belt',
     ])
   })
 })

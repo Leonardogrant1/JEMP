@@ -4,13 +4,15 @@
 export type EquipmentTier = 'standard' | 'ask' | 'optional';
 export const EQUIPMENT_TIER_ORDER: EquipmentTier[] = ['standard', 'ask', 'optional'];
 
-export type TieredEquipment = { id: string; slug: string; name_i18n: Record<string, string> | null; tier: EquipmentTier };
+export type TieredEquipment = {
+    id: string; slug: string; name_i18n: Record<string, string> | null; hint_i18n?: Record<string, string> | null; tier: EquipmentTier;
+};
 
 const rank = (t: EquipmentTier) => EQUIPMENT_TIER_ORDER.indexOf(t);
 
 /** Zeilen aus environment_equipments → Geräte; an mehreren Orten zählt die beste Stufe. */
 export function mergeTierRows(
-    rows: { tier?: string | null; equipment: { id: string; slug: string; name_i18n: unknown } | null }[],
+    rows: { tier?: string | null; equipment: { id: string; slug: string; name_i18n: unknown; hint_i18n?: unknown } | null }[],
 ): TieredEquipment[] {
     const map = new Map<string, TieredEquipment>();
     for (const row of rows) {
@@ -19,7 +21,10 @@ export function mergeTierRows(
         const tier = (EQUIPMENT_TIER_ORDER as string[]).includes(row.tier ?? '') ? row.tier as EquipmentTier : 'standard';
         const prev = map.get(eq.id);
         if (!prev || rank(tier) < rank(prev.tier)) {
-            map.set(eq.id, { id: eq.id, slug: eq.slug, name_i18n: eq.name_i18n as Record<string, string> | null, tier });
+            map.set(eq.id, {
+                id: eq.id, slug: eq.slug, name_i18n: eq.name_i18n as Record<string, string> | null,
+                hint_i18n: (eq.hint_i18n ?? null) as Record<string, string> | null, tier,
+            });
         }
     }
     return [...map.values()];

@@ -7,7 +7,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
 
-type Item = { id: string; slug: string; name_i18n: Record<string, string> | null; tier?: EquipmentTier };
+type Item = { id: string; slug: string; name_i18n: Record<string, string> | null; hint_i18n?: Record<string, string> | null; tier?: EquipmentTier };
 
 type Props<T extends Item> = {
     items: T[];
@@ -18,9 +18,10 @@ type Props<T extends Item> = {
 
 // Geräte-Chips nach Stufe (18.12.): Standard ohne Überschrift, darunter „Für
 // Athletiktraining wichtig“ mit Hinweis und „Weitere Geräte“. Hat ein Ort nur
-// Standard-Geräte (Zuhause, Outdoor), sieht es aus wie bisher.
+// Standard-Geräte (Zuhause, Outdoor), sieht es aus wie bisher. hint_i18n steht als
+// zweite Zeile im Chip (z. B. welches Band gemeint ist).
 export function EquipmentTierChips<T extends Item>({ items, isSelected, onToggle, getLabel }: Props<T>) {
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
     const colorScheme = useColorScheme();
     const theme = Colors[(colorScheme ?? 'dark') as 'light' | 'dark'];
     const groups = groupByTier(items);
@@ -43,7 +44,8 @@ export function EquipmentTierChips<T extends Item>({ items, isSelected, onToggle
                     )}
                     <View style={styles.chipGrid}>
                         {group.items.map((eq) => (
-                            <SelectableChip key={eq.id} label={getLabel(eq)} selected={isSelected(eq.id)} onPress={() => onToggle(eq.id)} />
+                            <SelectableChip key={eq.id} label={getLabel(eq)} hint={eq.hint_i18n?.[i18n.language] ?? eq.hint_i18n?.en}
+                                selected={isSelected(eq.id)} onPress={() => onToggle(eq.id)} />
                         ))}
                     </View>
                 </View>
