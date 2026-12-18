@@ -70,6 +70,8 @@ function translateBuildingBlock(part: string): string | undefined {
 }
 
 const DESCRIPTIONS_EN: Record<string, string> = {
+    'Spielvorbereitung: kurz und locker, damit du morgen frisch bist.':
+        "Match prep: short and easy so you're fresh tomorrow.",
     'Beweglichkeit und Regeneration — ruhiger Reiz am Ruhetag.':
         'Mobility and recovery — a light stimulus on your rest day.',
     'Antritt, Richtungswechsel und Laufmechanik — draußen, ohne Equipment.':

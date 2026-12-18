@@ -1186,7 +1186,13 @@ const en = {
     'planGeneration.v3_weeks_one_two_pending': 'Building weeks 1–2',
     'planGeneration.v3_weeks_three_four': 'Weeks 3–4: {{m}} new exercises',
     'planGeneration.v3_weeks_three_four_pending': 'Varying weeks 3–4',
-    'planGeneration.v3_deload': 'Week 4: deload, fewer sets',
+    'planGeneration.v3_deload': 'Week 4: recovery week, fewer sets',
+    'plan.recovery_week_title': 'Recovery week',
+    'plan.recovery_week_banner': 'Same exercises as last week, half the sets and a little less weight. Train as usual, just don’t do more than prescribed.',
+    'plan.recovery_week_intro_title': 'This week is a recovery week',
+    'plan.recovery_week_point1': 'Same exercises as last week, but with half the sets and a little less weight.',
+    'plan.recovery_week_point2': 'Your body recovers and absorbs the training of the past weeks. That is why this week’s sessions are shorter.',
+    'plan.recovery_week_point3': 'Train as usual, just don’t do more than prescribed.',
 
     // ── Version / App updates ────────────────────────────────────────────────────
     'version.maintenance_title': 'Maintenance',

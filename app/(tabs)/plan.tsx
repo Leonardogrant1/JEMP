@@ -1,6 +1,7 @@
 import { JempText } from '@/components/jemp-text';
 import { EmptyPlanCard } from '@/components/plan/EmptyPlanCard';
 import { FlexibleWeekList } from '@/components/plan/FlexibleWeekList';
+import { RecoveryWeekBadge, RecoveryWeekModal } from '@/components/plan/RecoveryWeek';
 import { InjuryAdjustedBadge } from '@/components/plan/InjuryAdjustedBadge';
 import { PlanCompletedCard } from '@/components/plan/PlanCompletedCard';
 import { PlanGenerationScreen } from '@/components/plan/PlanGenerationScreen';
@@ -22,6 +23,7 @@ import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useGuide } from '@/hooks/use-guide';
 import { useCompletedSessionCountQuery } from '@/queries/use-completed-session-count-query';
 import { templatesForWeek, weekIndexFor } from '@/lib/plan-week-index';
+import { DELOAD_WEEK_INDEX } from '@/lib/swap-targets';
 import { trackerManager } from '@/lib/tracking/tracker-manager';
 import { useOpenNewPlan } from '@/hooks/use-open-new-plan';
 import { useEquipmentSanityCheck } from '@/hooks/use-equipment-sanity-check';
@@ -30,6 +32,7 @@ import { useUpdateSessionStatus } from '@/mutations/use-update-session-status';
 import { useCurrentUser } from '@/providers/current-user-provider';
 import { type PlanSession, type WorkoutSession, usePlan } from '@/providers/plan-provider';
 import { useDevToolsStore } from '@/stores/dev-tools-store';
+import { useRecoveryWeekStore } from '@/stores/recovery-week-store';
 import { usePlanGenerationStore } from '@/stores/plan-generation-store';
 import { useToastStore } from '@/stores/toast-store';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -107,17 +110,26 @@ export default function PlanScreen() {
     // Empfehlung, der User platziert sie selbst über die FlexibleWeekList.
     // v3-Pläne haben vier Wochen-Vorlagen: nur die der angezeigten Woche.
     const planStartDate = plan?.start_date ?? null;
+    const shownWeekIndex = planStartDate ? weekIndexFor(weekDays[0], planStartDate) : null;
+    // Erholungswoche nur für v3-Pläne (die haben eigene Vorlagen für Woche 4).
+    const isDeloadWeek = shownWeekIndex === DELOAD_WEEK_INDEX && planSessions.some((ps) => ps.week_index === DELOAD_WEEK_INDEX);
+    // Einmaliger Hinweis beim ersten Öffnen in dieser Woche (je Plan und Woche).
+    const recoveryKey = plan ? `${plan.id}:${toDateStr(weekDays[0])}` : null;
+    const recoverySeen = useRecoveryWeekStore(s => (recoveryKey ? !!s.seen[recoveryKey] : true));
+    const recoveryHydrated = useRecoveryWeekStore(s => s.hydrated);
+    const markRecoverySeen = useRecoveryWeekStore(s => s.markSeen);
+    const showRecoveryIntro = isDeloadWeek && recoveryHydrated && !recoverySeen;
     const planSessionByDow = useMemo(() => {
         const map = new Map<number, PlanSession>();
-        const weekTemplates = planStartDate
-            ? templatesForWeek(planSessions, weekIndexFor(weekDays[0], planStartDate))
+        const weekTemplates = shownWeekIndex
+            ? templatesForWeek(planSessions, shownWeekIndex)
             : planSessions;
         for (const ps of weekTemplates) {
             if ((ps.flexible_window?.length ?? 0) > 0) continue;
             map.set(ps.day_of_week, ps);
         }
         return map;
-    }, [planSessions, planStartDate, weekDays]);
+    }, [planSessions, shownWeekIndex]);
 
 
     // Days in current week that have at least one session (real or plan-template preview)
@@ -326,7 +338,10 @@ export default function PlanScreen() {
                             <View ref={weekRef} collapsable={false} style={styles.weekBlock}>
                                 <View style={styles.weekInfoRow}>
                                     <JempText type="body-sm" color={theme.textMuted}>{month} {today.getFullYear()}</JempText>
-                                    <JempText type="body-sm" gradient color={theme.primary}>Week {weekNumber}</JempText>
+                                    <View style={styles.weekLabel}>
+                                        {isDeloadWeek && <RecoveryWeekBadge />}
+                                        <JempText type="body-sm" gradient color={theme.primary}>Week {weekNumber}</JempText>
+                                    </View>
                                 </View>
                                 <WeekStrip
                                     weekDays={weekDays}
@@ -340,6 +355,7 @@ export default function PlanScreen() {
                             {/* Prio-1-Verletzungskonflikte + Arzt-Note leben nur im Detail-Sheet
                                 (Task 8) — das Badge ist der einzige sichtbare Hinweis in der Liste. */}
                             {plan.injury_adjusted && <InjuryAdjustedBadge />}
+                            <RecoveryWeekModal visible={showRecoveryIntro} onClose={() => { if (recoveryKey) markRecoverySeen(recoveryKey); }} />
 
                             {/* Sessions for selected day — remounts per day so the switch fades in */}
                             <Reanimated.View
@@ -387,6 +403,7 @@ const styles = StyleSheet.create({
     newPlanBtn: { padding: 4 },
     weekBlock: { gap: 8 },
     weekInfoRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 2 },
+    weekLabel: { flexDirection: 'row', alignItems: 'center', gap: 8 },
 
     centered: { paddingTop: 60, alignItems: 'center', flex: 1, justifyContent: "center" },
 

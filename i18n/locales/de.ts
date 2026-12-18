@@ -1188,7 +1188,13 @@ const de: Record<TranslationKeys, string> = {
     'planGeneration.v3_weeks_one_two_pending': 'Woche 1–2 wird zusammengestellt',
     'planGeneration.v3_weeks_three_four': 'Woche 3–4: {{m}} neue Übungen',
     'planGeneration.v3_weeks_three_four_pending': 'Woche 3–4 wird variiert',
-    'planGeneration.v3_deload': 'Woche 4: Deload, weniger Sätze',
+    'planGeneration.v3_deload': 'Woche 4: Erholungswoche, weniger Sätze',
+    'plan.recovery_week_title': 'Erholungswoche',
+    'plan.recovery_week_banner': 'Gleiche Übungen wie letzte Woche, halb so viele Sätze und etwas weniger Gewicht. Trainier ganz normal, nur nicht mehr als vorgegeben.',
+    'plan.recovery_week_intro_title': 'Diese Woche ist Erholungswoche',
+    'plan.recovery_week_point1': 'Gleiche Übungen wie letzte Woche, aber mit halb so vielen Sätzen und etwas weniger Gewicht.',
+    'plan.recovery_week_point2': 'Dein Körper erholt sich und verarbeitet das Training der letzten Wochen. Deshalb sind die Einheiten diese Woche kürzer.',
+    'plan.recovery_week_point3': 'Trainier ganz normal, nur nicht mehr als vorgegeben.',
 
     // ── Version / App updates ────────────────────────────────────────────────────
     'version.maintenance_title': 'Wartung',

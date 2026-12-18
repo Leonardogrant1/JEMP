@@ -4,6 +4,7 @@ import { BlockIntroModal } from '@/components/session-logger/BlockIntroModal';
 import { BlockSection } from '@/components/session-logger/BlockSection';
 import { ExerciseRow } from '@/components/session-logger/ExerciseRow';
 import { LoggerHeader } from '@/components/session-logger/LoggerHeader';
+import { isRecoveryWeekSession, RecoveryWeekBanner } from '@/components/plan/RecoveryWeek';
 import { LoggerSkeleton } from '@/components/session-logger/LoggerSkeleton';
 import { NumpadSheet } from '@/components/session-logger/NumpadSheet';
 import { SESSION_BAR_HEIGHT, SessionBar } from '@/components/session-logger/SessionBar';
@@ -86,7 +87,7 @@ function LoggerContent({ session }: { session: SessionDetail }) {
 
     const { finish, commitDraft, blockedByOtherSession, otherSessionId, isStarted } = useLifecycle();
     // Stand VOR dieser Session — die Zusammenfassung zeigt danach den Streak-Screen, wenn er gewachsen ist
-    const { streak } = usePlan();
+    const { streak, planSessions } = usePlan();
     const streakAtOpen = useRef(streak);
     const [menuTarget, setMenuTarget] = useState<{ exerciseId: string; swapUrl: string | null } | null>(null);
     // Bleibt über das Schließen hinaus stehen — das Menü ruft die Aktion erst nach der Raus-Animation
@@ -246,6 +247,7 @@ function LoggerContent({ session }: { session: SessionDetail }) {
                 showsVerticalScrollIndicator={false}
             >
                 <View ref={contentRef} collapsable={false} style={styles.content}>
+                {isRecoveryWeekSession(session.workout_plan_session_id, planSessions) && <RecoveryWeekBanner />}
                 {session.blocks.map((block, index) => {
                     const exercises = exercisesByBlock.get(block.id) ?? [];
                     return (

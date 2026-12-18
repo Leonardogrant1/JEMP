@@ -1,6 +1,7 @@
 import { JempText } from '@/components/jemp-text';
 import { blockTypeLabelKey } from '@/helpers/block-label';
 import { SectionHeader } from '@/components/plan/SectionHeader';
+import { isRecoveryWeekSession, RecoveryWeekBanner } from '@/components/plan/RecoveryWeek';
 import { CATEGORY_SVG_ICONS } from '@/constants/category-icons';
 import { CategoryChip, ModeChip, PlaceChip, SessionChip } from '@/components/plan/SessionChip';
 import { StatsStrip } from '@/components/profile/stats-strip';
@@ -8,6 +9,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { ExerciseActionsMenu } from '@/components/ui/exercise-actions-menu';
 import { HERO_BLOCK_ORDER, isContentBlock, isFocusChipBlock } from '@/constants/blocks';
 import { distancePrescription, intervalPrescription } from '@/lib/prescription';
+import { isPerSide } from '@/lib/session-progress';
 import { getSessionImage } from '@/constants/session-images';
 import { Colors, GradientMid, Neutral } from '@/constants/theme';
 import { exerciseThumbnailUrl } from '@/helpers/exercise-storage';
@@ -214,6 +216,8 @@ export default function SessionDetailScreen() {
 
                 <View style={styles.body}>
 
+                {isRecoveryWeekSession(session.workout_plan_session_id, planSessions) && <RecoveryWeekBanner />}
+
                 {session.description && (
                     <JempText type="body-sm" color={theme.textMuted} style={styles.heroDesc}>
                         {sessionText.description(session.description)}
@@ -260,7 +264,9 @@ export default function SessionDetailScreen() {
 
                         {/* Exercise rows */}
                         {block.exercises.map((ex, exIdx) => {
-                            const reps = formatReps(ex, t);
+                            // Vorgabe gilt pro Seite — wie im Session-Logger (einseitig und Seitenwechsel).
+                            const baseReps = formatReps(ex, t);
+                            const reps = baseReps !== '' && isPerSide(ex) ? `${baseReps} ${t('logger.per_side' as any)}` : baseReps;
                             const load = formatLoad(ex, t);
                             const rest = formatRest(ex.target_rest_seconds);
 

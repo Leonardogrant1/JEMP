@@ -35,8 +35,8 @@ export function isUnilateral(ex: FlatExercise): boolean {
  * Die Vorgabe gilt pro Seite — auch bei abwechselnden Übungen, die als EIN
  * Satz geloggt werden (dieselbe Regel wie resolveDosing im Generator).
  */
-export function isPerSide(ex: FlatExercise): boolean {
-    return ex.exercise.laterality === 'unilateral' || ex.exercise.laterality === 'alternating';
+export function isPerSide(ex: { exercise?: { laterality?: string | null } | null }): boolean {
+    return ex.exercise?.laterality === 'unilateral' || ex.exercise?.laterality === 'alternating';
 }
 
 export function rowKind(ex: FlatExercise): RowKind {
