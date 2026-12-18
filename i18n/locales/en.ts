@@ -295,6 +295,8 @@ const en = {
     'ui.advanced': 'Advanced',
     'ui.watch_video': 'Watch Video',
     'ui.exercise_not_found': 'Exercise not found',
+    'ui.exercise_steps': 'How to',
+    'ui.exercise_steps_count': '{{count}} steps',
     'ui.description': 'Description',
     'ui.active_session': 'Active Session',
     'ui.finish_session': 'Finish Session',

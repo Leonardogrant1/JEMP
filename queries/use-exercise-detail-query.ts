@@ -6,7 +6,7 @@ async function fetchExerciseDetail(id: string) {
     const { data } = await supabase
         .from('exercises')
         .select(`
-            id, name, slug, description, description_i18n, body_region, movement_pattern,
+            id, name, slug, description, description_i18n, steps_i18n, body_region, movement_pattern,
             min_level, max_level, youtube_url, thumbnail_storage_path, video_storage_path,
             category:categories ( slug ),
             exercise_equipments ( equipment:equipments ( slug, name_i18n ) ),

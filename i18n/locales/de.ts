@@ -297,6 +297,8 @@ const de: Record<TranslationKeys, string> = {
     'ui.advanced': 'Profi',
     'ui.watch_video': 'Video ansehen',
     'ui.exercise_not_found': 'Übung nicht gefunden',
+    'ui.exercise_steps': 'So geht’s',
+    'ui.exercise_steps_count': '{{count}} Schritte',
     'ui.description': 'Beschreibung',
     'ui.active_session': 'Aktive Session',
     'ui.finish_session': 'Session beenden',

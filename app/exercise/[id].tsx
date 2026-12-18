@@ -8,7 +8,8 @@ import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useExerciseDetailQuery } from '@/queries/use-exercise-detail-query';
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect } from 'react';
+import { Collapsible } from '@/components/session-logger/Collapsible';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { trackerManager } from '@/lib/tracking/tracker-manager';
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
@@ -23,6 +24,7 @@ export default function ExerciseDetailScreen() {
     const theme = Colors[(colorScheme ?? 'dark') as 'light' | 'dark'];
 
     const { data: exercise, isLoading } = useExerciseDetailQuery(id);
+    const [stepsOpen, setStepsOpen] = useState(false);
 
     // Wenig Text-Content — das Video darf gut die halbe Höhe einnehmen
     const { height: windowHeight } = useWindowDimensions();
@@ -78,6 +80,8 @@ export default function ExerciseDetailScreen() {
     const locale = i18n.language;
     const i18nMap = exercise.description_i18n as Record<string, string> | null;
     const description = i18nMap?.[locale] ?? i18nMap?.['en'] ?? exercise.description ?? null;
+    const stepsMap = exercise.steps_i18n as Record<string, string[]> | null;
+    const steps = stepsMap?.[locale] ?? stepsMap?.['en'] ?? [];
     const hasEquipment = exercise.equipments.length > 0;
 
     return (
@@ -145,6 +149,46 @@ export default function ExerciseDetailScreen() {
                     </View>
                 )}
 
+                {/* ── Ausführung Schritt für Schritt, zugeklappt ── */}
+                {steps.length > 0 && (
+                    <View style={[styles.stepsCard, { backgroundColor: theme.surface, borderColor: theme.borderCard }]}>
+                        <Pressable
+                            onPress={() => {
+                                if (!stepsOpen) trackerManager.track('exercise_steps_opened', { exercise_id: id });
+                                setStepsOpen(o => !o);
+                            }}
+                            style={styles.stepsHeader}
+                            accessibilityRole="button"
+                            accessibilityState={{ expanded: stepsOpen }}
+                        >
+                            <Ionicons name="list" size={18} color={Cyan[500]} />
+                            <JempText type="body-sm" color={theme.text} style={styles.stepsTitle}>
+                                {t('ui.exercise_steps')}
+                            </JempText>
+                            {!stepsOpen && (
+                                <JempText type="caption" color={theme.textMuted}>
+                                    {t('ui.exercise_steps_count', { count: steps.length })}
+                                </JempText>
+                            )}
+                            <Ionicons name={stepsOpen ? 'chevron-up' : 'chevron-down'} size={18} color={theme.textMuted} />
+                        </Pressable>
+                        <Collapsible open={stepsOpen}>
+                            <View style={styles.stepsList}>
+                                {steps.map((step, i) => (
+                                    <View key={i} style={styles.stepRow}>
+                                        <View style={[styles.stepNum, { borderColor: Cyan[500] }]}>
+                                            <JempText type="caption" color={Cyan[500]}>{i + 1}</JempText>
+                                        </View>
+                                        <JempText type="body-sm" color={theme.textMuted} style={styles.stepText}>
+                                            {step}
+                                        </JempText>
+                                    </View>
+                                ))}
+                            </View>
+                        </Collapsible>
+                    </View>
+                )}
+
                 {/* ── Equipment ── */}
                 <View style={styles.section}>
                     <JempText type="caption" color={theme.textMuted} style={styles.sectionLabel}>{t('ui.equipment').toUpperCase()}</JempText>
@@ -206,6 +250,17 @@ const styles = StyleSheet.create({
         alignItems: 'flex-start',
     },
     descText: { flex: 1, lineHeight: 20 },
+
+    stepsCard: { marginHorizontal: 20, borderRadius: 16, borderWidth: 1 },
+    stepsHeader: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14 },
+    stepsTitle: { flex: 1 },
+    stepsList: { paddingHorizontal: 14, paddingBottom: 14, gap: 12 },
+    stepRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
+    stepNum: {
+        width: 22, height: 22, borderRadius: 11, borderWidth: 1,
+        alignItems: 'center', justifyContent: 'center',
+    },
+    stepText: { flex: 1, lineHeight: 20 },
 
     section: { paddingHorizontal: 20, gap: 10 },
     sectionLabel: { fontSize: 11, letterSpacing: 1 },
