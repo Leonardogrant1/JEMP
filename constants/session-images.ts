@@ -38,7 +38,12 @@ export function getSessionImage(
     exerciseSlug?: string | null,
     imageGroup?: string | null,
     remoteThumbnails?: Record<string, string>,
+    placeSlug?: string | null,
 ): any {
+    // Draußen/Zuhause (18.12.): ein Bild je Ort statt je Übungsgruppe — nur wenn
+    // in session_thumbnails hinterlegt (place_outdoor, place_home), sonst wie bisher.
+    const placeUrl = placeSlug && placeSlug !== 'gym' ? remoteThumbnails?.[`place_${placeSlug}`] : undefined;
+    if (placeUrl) return { uri: placeUrl };
     const group = imageGroup ?? (exerciseSlug ? SLUG_TO_GROUP[exerciseSlug] : undefined);
     if (!group) return FALLBACK;
     const remoteUrl = remoteThumbnails?.[group];

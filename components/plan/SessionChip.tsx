@@ -1,5 +1,7 @@
 import { CATEGORY_SVG_ICONS } from "@/constants/category-icons";
-import { MODE_COLORS } from "@/constants/theme";
+import { GradientMid, MODE_COLORS } from "@/constants/theme";
+import { PLACE_ICONS } from "@/lib/session-place";
+import { Ionicons } from "@expo/vector-icons";
 import { ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import { useTranslation } from "react-i18next";
@@ -36,6 +38,18 @@ export function CategoryChip({ slug }: { slug: string }) {
         <SessionChip
             icon={Icon ? <Icon width={12} height={12} color="rgba(255,255,255,0.8)" /> : undefined}
             label={t(`category.${slug}_short` as never)}
+        />
+    );
+}
+
+/** Where the session takes place (gym / outdoor / home) — null when the plan doesn't vary */
+export function PlaceChip({ slug }: { slug: string | null | undefined }) {
+    const { t } = useTranslation();
+    if (!slug) return null;
+    return (
+        <SessionChip
+            icon={<Ionicons name={(PLACE_ICONS[slug] ?? 'location-outline') as any} size={12} color={GradientMid} />}
+            label={t(`session_place.${slug}` as never)}
         />
     );
 }

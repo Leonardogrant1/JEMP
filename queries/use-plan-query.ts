@@ -2,12 +2,13 @@ import { useCurrentUser } from '@/providers/current-user-provider';
 import { HERO_BLOCK_ORDER, isFocusChipBlock } from '@/constants/blocks';
 import { supabase } from '@/services/supabase/client';
 import { useQuery } from '@tanstack/react-query';
+import { showPlaces } from '@/lib/session-place';
 import { queryKeys } from './query-keys';
 
 async function fetchActivePlan(userId: string) {
     const { data: plan } = await supabase
         .from('workout_plans')
-        .select('id, name, start_date, end_date, description, injury_adjusted, injury_conflicts')
+        .select('id, name, start_date, end_date, description, injury_adjusted, injury_conflicts, generator_version')
         .eq('user_id', userId)
         .eq('status', 'active')
         .order('created_at', { ascending: false })
@@ -15,12 +16,13 @@ async function fetchActivePlan(userId: string) {
 
     if (!plan) return { plan: null, sessions: [], planSessions: [] };
 
-    const [sessionsRes, planSessionsRes] = await Promise.all([
+    const [sessionsRes, planSessionsRes, userPlacesRes] = await Promise.all([
         supabase
             .from('workout_sessions')
             .select(`
                 id, name, description, session_type, scheduled_at, original_scheduled_at, status,
                 estimated_duration_minutes, workout_plan_session_id, rest_adjust_seconds,
+                environment:environments(slug),
                 workout_session_blocks(
                     block_type:block_types(slug),
                     workout_session_block_exercises(order_index, exercise:exercises!workout_session_block_exercises_exercise_id_fkey(slug, image_group, category:categories(slug)))
@@ -33,6 +35,7 @@ async function fetchActivePlan(userId: string) {
             .select(`
                 id, plan_id, name, description, session_type, day_of_week, week_index,
                 estimated_duration_minutes, mode_slug, flexible_window,
+                environment:environments(slug),
                 workout_plan_session_blocks(
                     emphasis,
                     block_type:block_types(slug),
@@ -40,6 +43,7 @@ async function fetchActivePlan(userId: string) {
                 )
             `)
             .eq('plan_id', plan.id),
+        supabase.from('user_environments').select('environment_id').eq('user_id', userId),
     ]);
 
     function extractPrimaryExerciseInfo(blocks: any[]): { slug: string | null; imageGroup: string | null } {
@@ -71,12 +75,19 @@ async function fetchActivePlan(userId: string) {
             .map(([slug]) => slug);
     }
 
+    const envSlug = (row: any): string | null => row.environment?.slug ?? null;
+    const showPlace = showPlaces({
+        slugs: [...(sessionsRes.data ?? []), ...(planSessionsRes.data ?? [])].map(envSlug),
+        userPlaceCount: (userPlacesRes.data ?? []).length,
+        generatorVersion: plan.generator_version,
+    });
+
     return {
         plan,
         sessions: (sessionsRes.data ?? []).map(s => {
             const blocks = (s as any).workout_session_blocks ?? [];
             const { slug, imageGroup } = extractPrimaryExerciseInfo(blocks);
-            return { ...s, primary_exercise_slug: slug, primary_image_group: imageGroup, focus_categories: extractFocusCategories(blocks) };
+            return { ...s, primary_exercise_slug: slug, primary_image_group: imageGroup, focus_categories: extractFocusCategories(blocks), place_slug: showPlace ? envSlug(s) : null };
         }),
         planSessions: (planSessionsRes.data ?? []).map(ps => {
             const blocks = (ps as any).workout_plan_session_blocks ?? [];
@@ -86,7 +97,7 @@ async function fetchActivePlan(userId: string) {
             // lower_strength = neue Welt (Spec 2026-10-10), lower_body = Alt-Pläne
             const hasHeavyLower = blocks.some((b: any) =>
                 (b.block_type?.slug === 'lower_strength' || b.block_type?.slug === 'lower_body') && b.emphasis === 'heavy');
-            return { ...ps, primary_exercise_slug: slug, primary_image_group: imageGroup, focus_categories: extractFocusCategories(blocks), has_heavy_lower: hasHeavyLower };
+            return { ...ps, primary_exercise_slug: slug, primary_image_group: imageGroup, focus_categories: extractFocusCategories(blocks), has_heavy_lower: hasHeavyLower, place_slug: showPlace ? envSlug(ps) : null };
         }),
     };
 }

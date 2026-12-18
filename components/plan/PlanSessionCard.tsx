@@ -12,7 +12,7 @@ import { useTranslation } from "react-i18next";
 import { useSessionText } from '@/hooks/use-session-text';
 import { Pressable, StyleSheet, View } from "react-native";
 import { JempText } from "../jemp-text";
-import { CategoryChip, ModeChip, SessionChip } from "./SessionChip";
+import { CategoryChip, ModeChip, PlaceChip, SessionChip } from "./SessionChip";
 
 
 
@@ -43,7 +43,7 @@ export function PlanSessionCard({ planSession, nextSession: propNextSession, the
         <View style={styles.cardGlow}>
         <View style={styles.sessionCard}>
             <Image
-                source={getSessionImage(planSession.primary_exercise_slug, planSession.primary_image_group, remoteThumbnails)}
+                source={getSessionImage(planSession.primary_exercise_slug, planSession.primary_image_group, remoteThumbnails, planSession.place_slug)}
                 style={StyleSheet.absoluteFill}
                 contentFit="cover"
                 contentPosition="center"
@@ -67,6 +67,7 @@ export function PlanSessionCard({ planSession, nextSession: propNextSession, the
                             label={`${planSession.estimated_duration_minutes} min`}
                         />
                     ) : null}
+                    <PlaceChip slug={planSession.place_slug} />
                     <ModeChip mode={planSession.mode_slug} />
                     {(planSession.focus_categories ?? []).map(slug => (
                         <CategoryChip key={slug} slug={slug} />

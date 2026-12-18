@@ -11,7 +11,7 @@ import { useTranslation } from "react-i18next";
 import { useSessionText } from '@/hooks/use-session-text';
 import { Pressable, StyleSheet, View } from "react-native";
 import { JempText } from "../jemp-text";
-import { CategoryChip, ModeChip, SessionChip } from "./SessionChip";
+import { CategoryChip, ModeChip, PlaceChip, SessionChip } from "./SessionChip";
 import { StatusBadge } from "./StatusBadge";
 
 export function SessionCard({ session, modeSlug: propModeSlug, theme }: { session: WorkoutSession; modeSlug?: string | null; theme: any }) {
@@ -29,7 +29,7 @@ export function SessionCard({ session, modeSlug: propModeSlug, theme }: { sessio
         <View style={styles.cardGlow}>
         <View style={styles.sessionCard}>
             <Image
-                source={getSessionImage(session.primary_exercise_slug, session.primary_image_group, remoteThumbnails)}
+                source={getSessionImage(session.primary_exercise_slug, session.primary_image_group, remoteThumbnails, session.place_slug)}
                 style={StyleSheet.absoluteFill}
                 contentFit="cover"
                 contentPosition="center"
@@ -59,6 +59,7 @@ export function SessionCard({ session, modeSlug: propModeSlug, theme }: { sessio
                             label={`${session.estimated_duration_minutes} min`}
                         />
                     ) : null}
+                    <PlaceChip slug={session.place_slug} />
                     <ModeChip mode={modeSlug} />
                     {(session.focus_categories ?? []).map(slug => (
                         <CategoryChip key={slug} slug={slug} />

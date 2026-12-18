@@ -2,7 +2,7 @@ import { JempText } from '@/components/jemp-text';
 import { blockTypeLabelKey } from '@/helpers/block-label';
 import { SectionHeader } from '@/components/plan/SectionHeader';
 import { CATEGORY_SVG_ICONS } from '@/constants/category-icons';
-import { CategoryChip, ModeChip, SessionChip } from '@/components/plan/SessionChip';
+import { CategoryChip, ModeChip, PlaceChip, SessionChip } from '@/components/plan/SessionChip';
 import { StatsStrip } from '@/components/profile/stats-strip';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ExerciseActionsMenu } from '@/components/ui/exercise-actions-menu';
@@ -87,8 +87,11 @@ export default function SessionDetailScreen() {
     const stats = useMemo(() => session ? computeStats(session) : null, [session]);
 
     const insets = useSafeAreaInsets();
-    const { planSessions } = usePlan();
+    const { planSessions, sessions } = usePlan();
     const { data: remoteThumbnails } = useSessionThumbnailsQuery();
+
+    // Ort wie auf den Session-Cards (aus dem aktiven Plan, dort entschieden, ob er angezeigt wird)
+    const placeSlug = sessions.find(s => s.id === id)?.place_slug ?? null;
 
     // Gleiche Bild-Logik wie die Session-Cards im Plan: erste Übung des
     // wichtigsten Trainingsblocks bestimmt das Hero-Foto
@@ -96,10 +99,10 @@ export default function SessionDetailScreen() {
         for (const type of HERO_BLOCK_ORDER) {
             const block = session?.blocks.find(b => b.block_type?.slug === type);
             const first = block?.exercises[0]?.exercise;
-            if (first) return getSessionImage(first.slug, first.image_group, remoteThumbnails);
+            if (first) return getSessionImage(first.slug, first.image_group, remoteThumbnails, placeSlug);
         }
-        return getSessionImage(null, null, remoteThumbnails);
-    }, [session, remoteThumbnails]);
+        return getSessionImage(null, null, remoteThumbnails, placeSlug);
+    }, [session, remoteThumbnails, placeSlug]);
 
     const modeSlug = session?.workout_plan_session_id
         ? planSessions.find(ps => ps.id === session.workout_plan_session_id)?.mode_slug ?? null
@@ -201,6 +204,7 @@ export default function SessionDetailScreen() {
                                 label={`${session.estimated_duration_minutes} min`}
                             />
                         ) : null}
+                        <PlaceChip slug={placeSlug} />
                         <ModeChip mode={modeSlug} />
                         {focusCategories.map(slug => (
                             <CategoryChip key={slug} slug={slug} />

@@ -2,6 +2,7 @@
 import { getSupabaseClient } from 'src/utils/supabase'
 import { PlannedSession } from 'src/plan-generation/generate-plan'
 import { runCountTargets } from 'src/plan-generation/run-count'
+import { sessionEnvironmentId } from 'src/plan-generation/session-environment'
 
 const nz = (v: number): number | null => (v > 0 ? v : null)
 
@@ -82,16 +83,23 @@ export async function savePlan(input: {
   const allBlockTypeSlugs = [...new Set(sessions.flatMap(s => s.blocks.map(b => b.block_type)))]
   const allExerciseSlugs = [...new Set(sessions.flatMap(s => s.blocks.flatMap(b => b.exercises.map(e => e.exercise_slug))))]
 
-  const [{ data: categoriesRows }, { data: blockTypeRows }, { data: exerciseRows }] = await Promise.all([
+  const [{ data: categoriesRows }, { data: blockTypeRows }, { data: exerciseRows }, { data: environmentRows }] = await Promise.all([
     supabase.from('categories').select('id, slug').in('slug', allCategorySlugs),
     supabase.from('block_types').select('id, slug').in('slug', allBlockTypeSlugs),
-    supabase.from('exercises').select('id, slug, measurement_type').in('slug', allExerciseSlugs),
+    supabase.from('exercises').select('id, slug, measurement_type, exercise_environments(environment_id)').in('slug', allExerciseSlugs),
+    supabase.from('environments').select('id'),
   ])
 
   const categoryMap = new Map((categoriesRows ?? []).map((c: any) => [c.slug, c.id]))
   const blockTypeMap = new Map((blockTypeRows ?? []).map((b: any) => [b.slug, b.id]))
   const exerciseMap = new Map((exerciseRows ?? []).map((e: any) => [e.slug, e.id]))
   const measurementBySlug = new Map((exerciseRows ?? []).map((e: any) => [e.slug, e.measurement_type as string | null]))
+  const envIdsBySlug = new Map((exerciseRows ?? []).map((e: any) =>
+    [e.slug as string, new Set<string>((e.exercise_environments ?? []).map((ee: any) => ee.environment_id))]))
+  const allEnvIds = (environmentRows ?? []).map((r: any) => r.id as string)
+  const environmentOf = (session: PlannedSession): string | null =>
+    (session as any).environment_id
+    ?? sessionEnvironmentId(session.blocks.flatMap((b) => b.exercises.map((e) => e.exercise_slug)), envIdsBySlug, environmentIds, allEnvIds)
 
   // ── 2. Compute plan dates ────────────────────────────────────────────────
   const { today, todayDow, currentMonday, nextMonday, endDate } = computePlanDates()
@@ -174,7 +182,7 @@ export async function savePlan(input: {
         order_index: aiSession.order_index,
         estimated_duration_minutes: nz(aiSession.estimated_duration_minutes),
         pause_between_sets: aiSession.pause_between_sets > 0 ? aiSession.pause_between_sets : 90,
-        environment_id: (aiSession as any).environment_id ?? environmentIds[0] ?? null,
+        environment_id: environmentOf(aiSession),
         // Flexible-Window (Spec 2026-10-09): Sprint/Mobility als Wochen-To-do
         flexible_window: (aiSession as any).flexible_window ?? null,
         // v3 (Spec §6): Woche des 4-Wochen-Plans, v2 = eine Vorlage für alle Wochen

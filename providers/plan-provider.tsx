@@ -7,7 +7,7 @@ import { createContext, useCallback, useContext, useMemo } from 'react';
 export type WorkoutSession = Pick<
     Tables<'workout_sessions'>,
     'id' | 'name' | 'description' | 'session_type' | 'scheduled_at' | 'original_scheduled_at' | 'status' | 'estimated_duration_minutes' | 'workout_plan_session_id' | 'rest_adjust_seconds'
-> & { primary_exercise_slug?: string | null; primary_image_group?: string | null; focus_categories?: string[] };
+> & { primary_exercise_slug?: string | null; primary_image_group?: string | null; focus_categories?: string[]; place_slug?: string | null };
 
 export type ActivePlan = Pick<
     Tables<'workout_plans'>,
@@ -17,7 +17,7 @@ export type ActivePlan = Pick<
 export type PlanSession = Pick<
     Tables<'workout_plan_sessions'>,
     'id' | 'name' | 'description' | 'session_type' | 'day_of_week' | 'estimated_duration_minutes' | 'flexible_window'
-> & { week_index?: number | null; primary_exercise_slug?: string | null; primary_image_group?: string | null; mode_slug?: string | null; focus_categories?: string[]; has_heavy_lower?: boolean };
+> & { week_index?: number | null; primary_exercise_slug?: string | null; primary_image_group?: string | null; mode_slug?: string | null; focus_categories?: string[]; has_heavy_lower?: boolean; place_slug?: string | null };
 
 export type SessionStatus = Enums<'session_status'>;
 

@@ -2,7 +2,7 @@ import { blockingSessionId } from '@/lib/session-progress';
 import { useSessionLoggerEnabled } from '@/hooks/use-session-logger-enabled';
 import { useActiveSessionStore } from '@/stores/active-session-store';
 import { JempText } from '../jemp-text';
-import { CategoryChip, ModeChip, SessionChip } from '../plan/SessionChip';
+import { CategoryChip, ModeChip, PlaceChip, SessionChip } from '../plan/SessionChip';
 import { getSessionImage } from '@/constants/session-images';
 import { Colors, Cyan, Electric, GradientMid } from '@/constants/theme';
 import { getSessionModeSlug } from '@/helpers/session-helpers';
@@ -54,7 +54,7 @@ export function TodaysSessionHero({ session }: { session: WorkoutSession }) {
                 disabled={session.status !== 'completed'}
             >
                 <Image
-                    source={getSessionImage(session.primary_exercise_slug, session.primary_image_group, remoteThumbnails)}
+                    source={getSessionImage(session.primary_exercise_slug, session.primary_image_group, remoteThumbnails, session.place_slug)}
                     style={StyleSheet.absoluteFill}
                     contentFit="cover"
                     contentPosition="top center"
@@ -91,6 +91,7 @@ export function TodaysSessionHero({ session }: { session: WorkoutSession }) {
                                 label={`${session.estimated_duration_minutes} ${t('ui.min')}`}
                             />
                         ) : null}
+                        <PlaceChip slug={session.place_slug} />
                         <ModeChip mode={modeSlug} />
                         {(session.focus_categories ?? []).map(slug => (
                             <CategoryChip key={slug} slug={slug} />
