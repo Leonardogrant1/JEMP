@@ -26,7 +26,7 @@ class EnvWithDefault extends Map<string, Set<string>> {
 }
 function mkMaps(over: Partial<ExerciseFilterMaps> = {}): ExerciseFilterMaps {
   return {
-    envByExercise: new EnvWithDefault(), equipByExercise: new Map(),
+    envByExercise: new EnvWithDefault(), equipByExercise: new Map(), equipGroupsByExercise: new Map(), alwaysAvailableEquip: new Set(),
     userEnvs: new Set(), userEquip: new Set(), equipmentEnvs: new Map(),
     levelByCategoryId: new Map([['cat_strength', 50]]), hasLevelData: true, ...over,
   }
@@ -198,7 +198,7 @@ test('Equipment-Fail und Sport-Gate halten Kandidaten draußen (Spec §6)', () =
   const cur = withCat(mkEx({ slug: 'squat', strength_pattern: 'knee_dominant' }))
   const barbell = withCat(mkEx({ slug: 'back_squat', strength_pattern: 'knee_dominant' }))
   const sporty = withCat(mkEx({ slug: 'keeper_squat', strength_pattern: 'knee_dominant', is_sport_specific: true }))
-  const maps = mkMaps({ equipByExercise: new Map([[barbell.id, new Set(['equip_barbell'])]]) })
+  const maps = mkMaps({ equipByExercise: new Map([[barbell.id, new Set(['equip_barbell'])]]), equipGroupsByExercise: new Map([[barbell.id, [new Set(['equip_barbell'])]]]) })
   const r = buildSwapPool({
     exercises: [cur, barbell, sporty], maps, sportGate: (row) => !row.is_sport_specific,
     dayEnvId: null, blockTypeSlug: 'lower_strength', currentExercise: cur,

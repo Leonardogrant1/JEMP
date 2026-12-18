@@ -1,6 +1,7 @@
 // GET /api/swap-alternatives/:blockExerciseId (Spec 2026-10-19 §2).
 // DEPLOY-KOPPLUNG: bundelt Worker-Filterlogik (v2/pool, v2/exercise-filter,
 // taxonomy) — Änderungen dort erfordern auch einen jemp-api-Deploy.
+import { equipmentGroupsByExercise } from '../../../jemp-temporal-worker/src/plan-generation/equipment-groups'
 import type { Request, Response } from 'express'
 import { createClient } from '@supabase/supabase-js'
 import { buildSwapPool } from './swap-pool'
@@ -116,11 +117,11 @@ export async function swapAlternativesHandler(req: Request, res: Response): Prom
     // v3-Felder nur für v3-Pläne: der v2-Pfad bleibt unverändert.
     selectAll((from, to) => supabase.from('exercises').select(`id, slug, name, body_region, dominant_region, strength_pattern, plyo_type, plyo_slot, core_type, sprint_type, covered_patterns, laterality, min_level, max_level, intensity_score, measurement_type, exercise_type, mobility_type, movement_type, is_explosive, is_sport_specific, is_live, thumbnail_storage_path, categories(id, slug)${isV3 ? ', plyo_direction, isometric_type, family, roles, heavy_ok, focus, role_max_level, power_type, crosses_feet, fight_stance, rotation_lower_body_driven, is_combo' : ''}`).order('id').range(from, to)),
     selectAll((from, to) => supabase.from('exercise_environments').select('exercise_id, environment_id').order('exercise_id').order('environment_id').range(from, to)),
-    selectAll((from, to) => supabase.from('exercise_equipments').select('exercise_id, equipment_id').order('id').range(from, to)),
+    selectAll((from, to) => supabase.from('exercise_equipments').select('exercise_id, equipment_id, requirement_group').order('id').range(from, to)),
     selectAll((from, to) => supabase.from('exercise_blocks').select('exercise_id, block_types(slug)').order('id').range(from, to)),
     selectAll((from, to) => supabase.from('exercise_regions').select('exercise_id, region, role').order('exercise_id').order('region').range(from, to)),
     selectAll((from, to) => supabase.from('exercise_sport_groups').select('exercise_id, sport_group').order('exercise_id').order('sport_group').range(from, to)),
-    supabase.from('equipments').select('id, slug, name_i18n'),
+    supabase.from('equipments').select('id, slug, name_i18n, always_available'),
     // Session-Dedupe (QA 19.10.): bereits in dieser Session verplante Übungen
     // sind keine Alternativen. Zweistufig statt Embedded-Join: PostgREST packt
     // den Session-Filter sonst in ein korreliertes LATERAL-Subquery mit LIMIT,
@@ -233,7 +234,8 @@ export async function swapAlternativesHandler(req: Request, res: Response): Prom
   }
 
   const filterMaps: ExerciseFilterMaps = {
-    envByExercise, equipByExercise,
+    envByExercise, equipByExercise, equipGroupsByExercise: equipmentGroupsByExercise(exerciseEquipRows),
+    alwaysAvailableEquip: new Set((equipmentRows ?? []).filter((r: any) => r.always_available).map((r: any) => r.id as string)),
     userEnvs: new Set(environmentIds),
     userEquip: new Set(equipmentIds),
     equipmentEnvs: equipmentEnvMap,

@@ -1,4 +1,5 @@
 // externals/jemp-temporal-worker/src/plan-generation/generate-plan.ts
+import { equipmentGroupsByExercise, equipmentSatisfied } from './equipment-groups'
 import { SupabaseClient } from '@supabase/supabase-js'
 import OpenAI from 'openai'
 import { zodResponseFormat } from 'openai/helpers/zod'
@@ -279,10 +280,10 @@ export async function prepareGeneration(
     // Katalog-Tabellen seitenweise (selectAll): über 1000 Zeilen schnitte PostgREST still ab.
     selectAll<any>((from, to) => supabase.from('exercise_environments').select('exercise_id, environment_id').order('exercise_id').order('environment_id').range(from, to)),
     supabase.from('environments').select('id, slug'),
-    selectAll<any>((from, to) => supabase.from('exercise_equipments').select('exercise_id, equipment_id').order('id').range(from, to)),
+    selectAll<any>((from, to) => supabase.from('exercise_equipments').select('exercise_id, equipment_id, requirement_group').order('id').range(from, to)),
     selectAll<any>((from, to) => supabase.from('exercises').select('*, intensity_score, exercise_type, measurement_type, is_sport_specific, categories(id, slug), exercise_blocks(block_types(slug))').eq('is_live', true).order('id').range(from, to)),
     selectAll<any>((from, to) => (supabase as any).from('exercise_sport_groups').select('exercise_id, sport_group').order('exercise_id').order('sport_group').range(from, to)),
-    supabase.from('equipments').select('id, slug'),
+    supabase.from('equipments').select('id, slug, always_available'),
   ])
   console.log(`[t=${elapsed(t0)}] DB fetch done (${elapsed(tDb)})`)
 
@@ -312,6 +313,10 @@ export async function prepareGeneration(
     exerciseEquipmentMap.get(row.exercise_id!)!.add(row.equipment_id!)
   }
 
+  const exerciseEquipmentGroups = equipmentGroupsByExercise(allEquipmentRows ?? [])
+  // Immer verfügbar (Erhöhung: Stuhl, Sofa, Stufe) — ohne Auswahl des Users.
+  const alwaysAvailableEquipment = new Set((allEquipmentDefs ?? []).filter((r: any) => r.always_available).map((r: any) => r.id as string))
+
   const exerciseSportGroupMap = new Map<string, Set<string>>()
   for (const row of exerciseSportGroupRows ?? []) {
     if (!exerciseSportGroupMap.has(row.exercise_id)) exerciseSportGroupMap.set(row.exercise_id, new Set())
@@ -321,20 +326,17 @@ export async function prepareGeneration(
   // ── 3. Exercise filter helpers ───────────────────────────────
 
   function passesEquipmentAndEnv(exercise: any, sessionEnvId?: string | null): boolean {
-    const requiredEquipment = exerciseEquipmentMap.get(exercise.id)
-    if (requiredEquipment && requiredEquipment.size > 0 && userEquipmentSet.size > 0) {
-      let hasMatch = false
-      for (const eqId of requiredEquipment) {
-        if (!userEquipmentSet.has(eqId)) continue
+    if (userEquipmentSet.size > 0) {
+      const usable = (eqId: string): boolean => {
+        if (alwaysAvailableEquipment.has(eqId)) return true
+        if (!userEquipmentSet.has(eqId)) return false
         // Location-specific equipment: only available if session env is in its allowed envs
-        if (sessionEnvId && equipmentEnvMap.has(eqId)) {
-          if (equipmentEnvMap.get(eqId)!.has(sessionEnvId)) { hasMatch = true; break }
-        } else {
-          // Non-location-specific (or no session env known): always available
-          hasMatch = true; break
-        }
+        if (sessionEnvId && equipmentEnvMap.has(eqId)) return equipmentEnvMap.get(eqId)!.has(sessionEnvId)
+        // Non-location-specific (or no session env known): always available
+        return true
       }
-      if (!hasMatch) return false
+      // Gerätegruppen (18.12.): je Gruppe ein Gerät, z. B. Langhantel UND Rack.
+      if (!equipmentSatisfied(exerciseEquipmentGroups.get(exercise.id), usable)) return false
     }
 
     // Ohne Ort-Zuordnung nirgends erlaubt (18.12., wie makeExerciseFilter).

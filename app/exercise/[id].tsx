@@ -192,23 +192,33 @@ export default function ExerciseDetailScreen() {
                 {/* ── Equipment ── */}
                 <View style={styles.section}>
                     <JempText type="caption" color={theme.textMuted} style={styles.sectionLabel}>{t('ui.equipment').toUpperCase()}</JempText>
-                    <View style={styles.chipRow}>
-                        {hasEquipment ? (
-                            exercise.equipments.map(eq => (
-                                <View key={eq?.slug} style={[styles.chip, { backgroundColor: theme.surface, borderColor: theme.borderCard }]}>
-                                    <JempText type="caption" color={theme.text}>
-                                        {(eq?.name_i18n as Record<string, string> | null)?.[locale] ?? eq?.slug}
-                                    </JempText>
+                    {hasEquipment ? (
+                        // Je Zeile eine Gerätegruppe: Alternativen mit „oder“, alle Zeilen nötig.
+                        <View style={styles.equipmentGroups}>
+                            {exercise.equipmentGroups.map((group, gi) => (
+                                <View key={gi} style={styles.chipRow}>
+                                    {group.map((eq, i) => (
+                                        <View key={eq.slug} style={styles.equipmentAlt}>
+                                            {i > 0 && <JempText type="caption" color={theme.textMuted}>{t('ui.or')}</JempText>}
+                                            <View style={[styles.chip, { backgroundColor: theme.surface, borderColor: theme.borderCard }]}>
+                                                <JempText type="caption" color={theme.text}>
+                                                    {eq.name_i18n?.[locale] ?? eq.slug}
+                                                </JempText>
+                                            </View>
+                                        </View>
+                                    ))}
                                 </View>
-                            ))
-                        ) : (
+                            ))}
+                        </View>
+                    ) : (
+                        <View style={styles.chipRow}>
                             <View style={[styles.chip, { backgroundColor: theme.surface, borderColor: theme.borderCard }]}>
                                 <JempText type="caption" color={theme.text}>
                                     {t('load_type.bodyweight')}
                                 </JempText>
                             </View>
-                        )}
-                    </View>
+                        </View>
+                    )}
                 </View>
 
                 </Animated.View>
@@ -265,5 +275,7 @@ const styles = StyleSheet.create({
     section: { paddingHorizontal: 20, gap: 10 },
     sectionLabel: { fontSize: 11, letterSpacing: 1 },
     chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+    equipmentGroups: { gap: 8 },
+    equipmentAlt: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     chip: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 100, borderWidth: 1 },
 });

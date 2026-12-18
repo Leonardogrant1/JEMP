@@ -9,9 +9,10 @@ const exercises = [
     { id: 'mid_kb', min_level: 50 },
     { id: 'hard', min_level: 80 },
 ];
+// Gerätegruppen: je Gruppe reicht eins, alle Gruppen nötig.
 const equipByExercise = new Map([
-    ['mid_bar', ['barbell']],
-    ['mid_kb', ['kettlebell', 'dumbbell']],
+    ['mid_bar', [['barbell'], ['squat_rack']]],
+    ['mid_kb', [['kettlebell', 'dumbbell']]],
 ]);
 
 describe('countNewlyUnlocked', () => {
@@ -19,6 +20,22 @@ describe('countNewlyUnlocked', () => {
         expect(countNewlyUnlocked({
             exercises, equipByExercise, userEquipment: new Set(['dumbbell']), oldLevel: 30, newLevel: 60,
         })).toBe(2); // mid_bw (ohne Equipment) + mid_kb (Kurzhantel reicht), nicht mid_bar
+    });
+
+    it('Langhantel ohne Rack reicht nicht für eine Übung mit beiden Gruppen', () => {
+        expect(countNewlyUnlocked({
+            exercises, equipByExercise, userEquipment: new Set(['barbell']), oldLevel: 40, newLevel: 46,
+        })).toBe(0);
+        expect(countNewlyUnlocked({
+            exercises, equipByExercise, userEquipment: new Set(['barbell', 'squat_rack']), oldLevel: 40, newLevel: 46,
+        })).toBe(1);
+    });
+
+    it('Gerät „immer verfügbar“ zählt ohne Auswahl', () => {
+        expect(countNewlyUnlocked({
+            exercises, equipByExercise: new Map([['mid_bar', [['barbell'], ['bench', 'elevation']]]]),
+            userEquipment: new Set(['barbell']), alwaysAvailable: new Set(['elevation']), oldLevel: 40, newLevel: 46,
+        })).toBe(1);
     });
 
     it('no increase → nothing unlocked', () => {

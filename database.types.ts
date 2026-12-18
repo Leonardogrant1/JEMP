@@ -219,14 +219,14 @@ isOneToOne: false
                   ]
                 },"equipments": {
                   Row: {
-                    "created_at": string | null,"id": string,"is_location_specific": boolean,"name_i18n": Json | null,"slug": string,"updated_at": string | null
+                    "always_available": boolean,"created_at": string | null,"id": string,"is_location_specific": boolean,"name_i18n": Json | null,"slug": string,"updated_at": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string | null,"id"?: string,"is_location_specific"?: boolean,"name_i18n"?: Json | null,"slug": string,"updated_at"?: string | null
+                    "always_available"?: boolean,"created_at"?: string | null,"id"?: string,"is_location_specific"?: boolean,"name_i18n"?: Json | null,"slug": string,"updated_at"?: string | null
                   }
                   Update: {
-                    "created_at"?: string | null,"id"?: string,"is_location_specific"?: boolean,"name_i18n"?: Json | null,"slug"?: string,"updated_at"?: string | null
+                    "always_available"?: boolean,"created_at"?: string | null,"id"?: string,"is_location_specific"?: boolean,"name_i18n"?: Json | null,"slug"?: string,"updated_at"?: string | null
                   }
                   Relationships: [
                     
@@ -311,14 +311,14 @@ isOneToOne: false
                   ]
                 },"exercise_equipments": {
                   Row: {
-                    "created_at": string | null,"equipment_id": string | null,"exercise_id": string | null,"id": string,"updated_at": string | null
+                    "created_at": string | null,"equipment_id": string | null,"exercise_id": string | null,"id": string,"requirement_group": number,"updated_at": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string | null,"equipment_id"?: string | null,"exercise_id"?: string | null,"id"?: string,"updated_at"?: string | null
+                    "created_at"?: string | null,"equipment_id"?: string | null,"exercise_id"?: string | null,"id"?: string,"requirement_group"?: number,"updated_at"?: string | null
                   }
                   Update: {
-                    "created_at"?: string | null,"equipment_id"?: string | null,"exercise_id"?: string | null,"id"?: string,"updated_at"?: string | null
+                    "created_at"?: string | null,"equipment_id"?: string | null,"exercise_id"?: string | null,"id"?: string,"requirement_group"?: number,"updated_at"?: string | null
                   }
                   Relationships: [
                     {

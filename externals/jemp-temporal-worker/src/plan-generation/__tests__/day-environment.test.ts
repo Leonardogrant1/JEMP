@@ -8,7 +8,7 @@ const row = (id: string) => ({ id, min_level: 1, max_level: 100, categories: nul
 function maps(over: Partial<ExerciseFilterMaps> = {}): ExerciseFilterMaps {
   return {
     envByExercise: new Map([['squat', new Set(['gym'])], ['band_row', new Set(['home'])], ['plank', new Set(['gym', 'home'])]]),
-    equipByExercise: new Map(),
+    equipByExercise: new Map(), equipGroupsByExercise: new Map(), alwaysAvailableEquip: new Set(),
     userEnvs: new Set(['home', 'gym']),
     userEquip: new Set(['eq_barbell', 'eq_db', 'eq_band']),
     equipmentEnvs: new Map([['eq_barbell', new Set(['gym'])], ['eq_band', new Set(['home'])]]),

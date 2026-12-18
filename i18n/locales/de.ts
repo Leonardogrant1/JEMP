@@ -284,6 +284,7 @@ const de: Record<TranslationKeys, string> = {
     'ui.duration': 'Dauer',
     'ui.exercises': 'Übungen',
     'ui.equipment': 'Equipment',
+    'ui.or': 'oder',
     'ui.used_in': 'Verwendung',
     'ui.difficulty': 'Schwierigkeit',
     'ui.category': 'Kategorie',

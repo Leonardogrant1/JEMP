@@ -2,6 +2,7 @@
 // speed/mobility/conditioning sessions, and packages per-training-day
 // contexts for runSessionV2. IO lives here; the logic modules stay pure.
 
+import { equipmentGroupsByExercise } from '../equipment-groups'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type OpenAI from 'openai'
 import { buildWeekLayout, type PillarLevels, type WeekLayout } from '../week-layout'
@@ -163,7 +164,7 @@ export async function prepareGenerationV2(
   const [{ data: exerciseRows }, { data: exerciseEnvRows, error: exerciseEnvError }, { data: exerciseEquipRows }, { data: exerciseBlockRows }, { data: environmentRows }, { data: exerciseContraindicationRows, error: exerciseContraindicationsError }] = await Promise.all([
     selectAll((from, to) => supabase.from('exercises').select('id, slug, name, body_region, dominant_region, strength_pattern, plyo_type, plyo_slot, plyo_direction, isometric_type, family, one_rm_metric_id, load_adds_bodyweight, dosing_override, core_type, sprint_type, covered_patterns, laterality, min_level, max_level, intensity_score, measurement_type, exercise_type, mobility_type, movement_type, is_explosive, is_sport_specific, categories(id, slug)').eq('is_live', true).order('id').range(from, to)),
     selectAll((from, to) => supabase.from('exercise_environments').select('exercise_id, environment_id').order('exercise_id').order('environment_id').range(from, to)),
-    selectAll((from, to) => supabase.from('exercise_equipments').select('exercise_id, equipment_id').order('id').range(from, to)),
+    selectAll((from, to) => supabase.from('exercise_equipments').select('exercise_id, equipment_id, requirement_group').order('id').range(from, to)),
     selectAll((from, to) => supabase.from('exercise_blocks').select('exercise_id, block_types(slug)').order('id').range(from, to)),
     supabase.from('environments').select('id, slug'),
     selectAll((from, to) => supabase.from('exercise_contraindications').select('exercise_id, contraindication_tags(slug)').order('exercise_id').order('contraindication_tag_id').range(from, to)),
@@ -271,7 +272,7 @@ export async function prepareGenerationV2(
   }
   // Beladbarkeit (01.12.): Equipment-Slugs je Übung → isLoadable. Ein
   // Ladefehler würde jede Übung zur Körpergewichtsübung machen — darum hart.
-  const { data: equipmentRows, error: equipmentError } = await supabase.from('equipments').select('id, slug')
+  const { data: equipmentRows, error: equipmentError } = await supabase.from('equipments').select('id, slug, always_available')
   if (equipmentError) throw new Error(`Failed to load equipments: ${equipmentError.message}`)
   const equipmentSlugById = new Map((equipmentRows ?? []).map((r: any) => [r.id as string, r.slug as string]))
   const equipmentSlugsOf = (exerciseId: string): string[] =>
@@ -294,7 +295,8 @@ export async function prepareGenerationV2(
   // Lean v2 re-implementation of the legacy equipment/env/level filter —
   // deliberate duplication so the legacy closure stays untouched (plan ruling).
   const filterMaps: ExerciseFilterMaps = {
-    envByExercise, equipByExercise,
+    envByExercise, equipByExercise, equipGroupsByExercise: equipmentGroupsByExercise(exerciseEquipRows ?? []),
+    alwaysAvailableEquip: new Set((equipmentRows ?? []).filter((r: any) => r.always_available).map((r: any) => r.id as string)),
     userEnvs: new Set(input.environment_ids),
     userEquip: new Set(input.equipment_ids),
     equipmentEnvs: new Map((input.equipment_environments ?? []).map((ee) => [ee.equipment_id, new Set(ee.environment_ids)])),

@@ -1,8 +1,15 @@
 // Pure Übungs-Taxonomie — auch von jemp-api (Swap-Endpoint) gebundelt: hier NIE openai/zod/temporal importieren.
 
+import { equipmentSatisfied } from '../equipment-groups'
+
 export type ExerciseFilterMaps = {
   envByExercise: Map<string, Set<string>>
+  /** Alle Geräte je Übung (Lastklasse, Anzeige). */
   equipByExercise: Map<string, Set<string>>
+  /** Gerätegruppen je Übung (equipment-groups.ts): je Gruppe muss ein Gerät nutzbar sein. */
+  equipGroupsByExercise: Map<string, Set<string>[]>
+  /** Geräte, die immer da sind (equipments.always_available, z. B. Erhöhung: Stuhl, Sofa, Stufe). */
+  alwaysAvailableEquip: Set<string>
   userEnvs: Set<string>
   userEquip: Set<string>
   /** equipment_id → environment_ids: nur ortsgebundenes Equipment hat Einträge. */
@@ -19,7 +26,7 @@ type FilterableRow = { id: string; min_level: number; max_level: number; categor
  *  sonst ortsgebundenes Equipment nur in seiner Umgebung (equipment_environments).
  *  Geteilt von makeExerciseFilter und der v3-Lastklasse des Tages. */
 export function usableEquipmentIds(maps: ExerciseFilterMaps, dayEnvId: string | null): Set<string> {
-  const usable = new Set<string>()
+  const usable = new Set<string>(maps.alwaysAvailableEquip)
   for (const id of maps.userEquip) {
     if (dayEnvId === null) { usable.add(id); continue }
     const envs = maps.equipmentEnvs.get(id)
@@ -42,10 +49,10 @@ export function makeExerciseFilter(
   const usable = usableEquipmentIds(maps, dayEnvId)
   const equipUsable = (id: string): boolean => usable.has(id)
   return (row: FilterableRow): boolean => {
-    const required = maps.equipByExercise.get(row.id)
     // Leeres User-Equipment heißt "nichts", nicht "unbekannt" (QA 15.10.):
     // der frühere size>0-Skip ließ Langhantel-Übungen zu Bodyweight-Usern durch.
-    if (required && required.size > 0 && ![...required].some(equipUsable)) return false
+    // Gerätegruppen (18.12.): je Gruppe ein Gerät, z. B. Langhantel UND Rack.
+    if (!equipmentSatisfied(maps.equipGroupsByExercise.get(row.id), equipUsable)) return false
     // Ohne Ort-Zuordnung nirgends erlaubt (18.12.): bis dahin galt sie überall —
     // so landeten durch das 1000er-Limit Gym-Übungen auch zu Hause.
     const allowed = maps.envByExercise.get(row.id)

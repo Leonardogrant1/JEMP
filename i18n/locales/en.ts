@@ -282,6 +282,7 @@ const en = {
     'ui.duration': 'Duration',
     'ui.exercises': 'Exercises',
     'ui.equipment': 'Equipment',
+    'ui.or': 'or',
     'ui.used_in': 'Used In',
     'ui.difficulty': 'Difficulty',
     'ui.category': 'Category',

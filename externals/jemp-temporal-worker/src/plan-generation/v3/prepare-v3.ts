@@ -4,6 +4,7 @@
 // Das Laden ist bewusst aus prepare-v2 kopiert, nicht herausgelöst (Ruling
 // Task 15): v2 wird nach dem Umstieg gelöscht (Spec §10.7).
 
+import { equipmentGroupsByExercise } from '../equipment-groups'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { buildWeekLayout, type WeekLayout } from '../week-layout'
 import type { PrepareResult } from '../generate-plan'
@@ -249,7 +250,7 @@ export async function prepareGenerationV3(
   const [{ data: exerciseRows, error: exerciseError }, { data: exerciseEnvRows, error: exerciseEnvError }, { data: exerciseEquipRows, error: exerciseEquipError }, { data: environmentRows }, { data: exerciseContraindicationRows, error: exerciseContraindicationsError }] = await Promise.all([
     selectAll((from, to) => supabase.from('exercises').select('id, slug, name, body_region, dominant_region, strength_pattern, plyo_type, plyo_slot, plyo_direction, isometric_type, family, one_rm_metric_id, load_adds_bodyweight, dosing_override, core_type, sprint_type, covered_patterns, laterality, min_level, max_level, intensity_score, measurement_type, exercise_type, mobility_type, movement_type, is_explosive, is_sport_specific, roles, heavy_ok, focus, role_max_level, power_type, crosses_feet, fight_stance, rotation_lower_body_driven, is_combo, is_floor, categories(id, slug)').eq('is_live', true).order('id').range(from, to)),
     selectAll((from, to) => supabase.from('exercise_environments').select('exercise_id, environment_id').order('exercise_id').order('environment_id').range(from, to)),
-    selectAll((from, to) => supabase.from('exercise_equipments').select('exercise_id, equipment_id').order('id').range(from, to)),
+    selectAll((from, to) => supabase.from('exercise_equipments').select('exercise_id, equipment_id, requirement_group').order('id').range(from, to)),
     supabase.from('environments').select('id, slug'),
     selectAll((from, to) => supabase.from('exercise_contraindications').select('exercise_id, contraindication_tags(slug)').order('exercise_id').order('contraindication_tag_id').range(from, to)),
   ])
@@ -338,7 +339,7 @@ export async function prepareGenerationV3(
     if (!equipByExercise.has(r.exercise_id)) equipByExercise.set(r.exercise_id, new Set())
     equipByExercise.get(r.exercise_id)!.add(r.equipment_id)
   }
-  const { data: equipmentRows, error: equipmentError } = await supabase.from('equipments').select('id, slug')
+  const { data: equipmentRows, error: equipmentError } = await supabase.from('equipments').select('id, slug, always_available')
   if (equipmentError) throw new Error(`Failed to load equipments: ${equipmentError.message}`)
   const equipmentSlugById = new Map((equipmentRows ?? []).map((r: any) => [r.id as string, r.slug as string]))
   const equipmentSlugsOf = (exerciseId: string): string[] =>
@@ -357,7 +358,8 @@ export async function prepareGenerationV3(
     blocksByExercise.get(r.exercise_id)!.push(slug)
   }
   const filterMaps: ExerciseFilterMaps = {
-    envByExercise, equipByExercise,
+    envByExercise, equipByExercise, equipGroupsByExercise: equipmentGroupsByExercise(exerciseEquipRows ?? []),
+    alwaysAvailableEquip: new Set((equipmentRows ?? []).filter((r: any) => r.always_available).map((r: any) => r.id as string)),
     userEnvs: new Set(input.environment_ids),
     userEquip: new Set(input.equipment_ids),
     equipmentEnvs: new Map((input.equipment_environments ?? []).map((ee) => [ee.equipment_id, new Set(ee.environment_ids)])),

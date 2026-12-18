@@ -8,6 +8,8 @@ function maps(overrides: Partial<ExerciseFilterMaps> = {}): ExerciseFilterMaps {
   return {
     envByExercise: new Map([['sprint30', new Set(['env_outdoor'])], ['sled', new Set(['env_gym', 'env_outdoor'])], ['wall_drill', new Set(['env_gym'])]]),
     equipByExercise: new Map([['sled', new Set(['eq_sled'])]]),
+    equipGroupsByExercise: new Map([['sled', [new Set(['eq_sled'])]]]),
+    alwaysAvailableEquip: new Set(),
     userEnvs: new Set(['env_gym', 'env_outdoor']),
     userEquip: new Set(['eq_sled']),
     equipmentEnvs: new Map([['eq_sled', new Set(['env_gym'])]]),
@@ -53,6 +55,29 @@ describe('makeExerciseFilter (per-day environments)', () => {
     expect(makeExerciseFilter(m, null)(row('sled'))).toBe(false)
     // Übungen ohne Equipment-Anforderung bleiben natürlich drin
     expect(makeExerciseFilter(m, 'env_outdoor')(row('sprint30'))).toBe(true)
+  })
+})
+
+describe('makeExerciseFilter — Gerätegruppen (18.12.)', () => {
+  const m = (userEquip: string[]) => maps({
+    envByExercise: new Map([['back_squat', new Set(['env_gym'])]]),
+    equipByExercise: new Map([['back_squat', new Set(['eq_barbell', 'eq_rack'])]]),
+    equipGroupsByExercise: new Map([['back_squat', [new Set(['eq_barbell']), new Set(['eq_rack'])]]]),
+    userEquip: new Set(userEquip), equipmentEnvs: new Map(),
+  })
+  it('Gerät „immer verfügbar“ (Erhöhung) zählt ohne Auswahl', () => {
+    const elev = maps({
+      envByExercise: new Map([['bss', new Set(['env_gym'])]]),
+      equipByExercise: new Map([['bss', new Set(['eq_db', 'eq_bench', 'eq_elevation'])]]),
+      equipGroupsByExercise: new Map([['bss', [new Set(['eq_db']), new Set(['eq_bench', 'eq_elevation'])]]]),
+      userEquip: new Set(['eq_db']), equipmentEnvs: new Map(), alwaysAvailableEquip: new Set(['eq_elevation']),
+    })
+    expect(makeExerciseFilter(elev, null)(row('bss'))).toBe(true)
+    expect(makeExerciseFilter({ ...elev, alwaysAvailableEquip: new Set() }, null)(row('bss'))).toBe(false)
+  })
+  it('Langhantel und Rack: beide nötig', () => {
+    expect(makeExerciseFilter(m(['eq_rack']), null)(row('back_squat'))).toBe(false)
+    expect(makeExerciseFilter(m(['eq_barbell', 'eq_rack']), null)(row('back_squat'))).toBe(true)
   })
 })
 
