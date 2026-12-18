@@ -16,20 +16,28 @@ import { pickFinisherFormat, type ConditioningFormat } from '../v2/conditioning-
 import { dosableInBlock, type DosingContext } from '../v2/apply-dosing'
 import { mobilityMetaFor } from '../v2/frame-mobility'
 import type { DosingExercise, DosingGoal, DosingRule } from '../v2/dosing'
-import { makeExerciseFilter, makeSportGate, usableEquipmentIds, type ExerciseFilterMaps } from '../v2/exercise-filter'
+import { inSportGroups, makeExerciseFilter, makeSportGate, usableEquipmentIds, warnMissingEnvironments, type ExerciseFilterMaps } from '../v2/exercise-filter'
+import { selectAll } from '../select-all'
+import { defaultEnvironmentId, environmentForDay } from '../day-environment'
 import { ACUTE_INJURY_NOTE, buildUserContext, MEASURED_SPRINT_MAX_AGE_DAYS, type PlanGenerationInputV2 } from '../v2/prepare-v2'
 import type { PlannedSessionLike } from '../v2/build-speed-session'
 import { DIMENSION_KEYS, resolvePriorities, weightsFor } from './priorities'
 import { allocateQuota, spreadQuota } from './quota'
-import { buildSlots } from './slots'
+import { blocksForWeekBlock, buildSlots, plyoCapForLevel } from './slots'
+import { withBalanceTargets } from './balance'
+import { pullRatioForWeight } from '../v2/strength-balance'
 import { loadClassOf } from './load-class'
 import { selectPlan, type PreviousPlan } from './select'
 import { buildFrame } from './frame'
+import { isWarmupLadder, sportStyleOk } from './candidates'
+import { exerciseCountRange, fillDay, isDayBeforeGame, ladderWarmupDays, miniPlyoKinds, type DayFill, type FillEnv } from './fill'
+import { dosingModeFor } from '../v2/run-session-v2'
 import { buildPrebuiltForBlock, conditioningWeightsFromPriorities, prebuiltKeysByDay } from './prebuilt'
-import { assemblePlan, frameKey, type AssembleContext, type FrameSelections } from './assemble'
+import { assemblePlan, assembleTrainingDay, frameKey, type AssembleContext, type FrameSelections } from './assemble'
 import { blockForRole } from './data-check'
 import { exerciseFamily } from '../v2/week-variation'
-import type { AccessoryFocus, ExerciseRole, PowerType, PriorityDimension, PriorityRow, Slot, V3Exercise, WeekBlock } from './types'
+import { dayFamily } from './family'
+import type { AccessoryFocus, ExerciseRole, PowerType, PriorityDimension, PriorityRow, Selection, Slot, V3Exercise, WeekBlock } from './types'
 
 export type PlanGenerationInputV3 = PlanGenerationInputV2 & {
   athletic_group: string | null
@@ -108,6 +116,10 @@ export function loadClassForDay(
  *  im Block der Rolle fällt die Rolle weg (Daten-Gate wie v2 dosable — sonst
  *  bricht applyDosingRules ab). Max-Speed-Sprints ohne Freigabe (gemessener
  *  Sprint, Distanz ≥ 20 m) verlieren die Sprint-Rolle (wie v2 sprintPool). */
+/** Einsteiger: Kraft-Level bekannt und unter 30 (Spec Einsteiger 18.12.). */
+export const BEGINNER_LEVEL = 30
+export const isBeginner = (strengthLevel: number | null): boolean => strengthLevel !== null && strengthLevel < BEGINNER_LEVEL
+
 export function usableRoles(
   ex: V3Exercise,
   opts: { isDosable: (blockType: string) => boolean; allowMaxVelocity: boolean },
@@ -142,6 +154,17 @@ export function conditioningFormatsByDay(
   return { formats, notes }
 }
 
+/** Plyo-Block (18.12.): jeder Tag hat mindestens einen Sprung — höchstens ein
+ *  Schwung je Plyo-Tag. Was darüber liegt, geht an die schwerer gewichtete
+ *  Sprung-Art (max_jump/quick_feet), sofern eine Gewicht ≥ 1 hat. */
+export function capSwingPerDay(counts: Record<string, number>, slots: Slot[], weights: Record<string, number>): Record<string, number> {
+  const days = new Set(slots.map((s) => `${s.weekBlock}:${s.dayOfWeek}`)).size
+  const excess = (counts.swing ?? 0) - days
+  const jump = fallbackOrderOf({ max_jump: weights.max_jump ?? 0, quick_feet: weights.quick_feet ?? 0 })[0]
+  if (excess <= 0 || !jump) return counts
+  return { ...counts, swing: days, [jump]: (counts[jump] ?? 0) + excess }
+}
+
 /** Kontingente (Spec 5.1) über die Slots von A und B zusammen: je Dimension
  *  allocateQuota + spreadQuota. Feste Dimension (slot.dimension) → quotaBySlot,
  *  weiche (slot.softDimension, Plyo-Richtung) → softTargetBySlot; beide werden
@@ -171,10 +194,43 @@ export function quotasForSlots(
     for (const key of DIMENSION_KEYS[dimension]) weights[key] = lookup(dimension, key)
     const spread = (target: Map<string, string>, of: Slot[]) => {
       if (of.length === 0) return
-      for (const [slotKey, key] of spreadQuota(of, allocateQuota(weights, of.length), weights)) target.set(slotKey, key)
+      let counts = allocateQuota(weights, of.length)
+      if (dimension === 'power_type') counts = capSwingPerDay(counts, of, weights)
+      for (const [slotKey, key] of spreadQuota(of, counts, weights)) target.set(slotKey, key)
     }
     spread(quotaBySlot, dimSlots)
-    spread(softTargetBySlot, slots.filter((s) => s.softDimension === dimension))
+    if (dimension !== 'plyo_direction') spread(softTargetBySlot, slots.filter((s) => s.softDimension === dimension))
+  }
+  // Ausgeschlossene Power-Arten (MD-2 ohne Max-Sprünge): die nächste erlaubte Art nach Gewicht.
+  const powerWeights = Object.fromEntries(DIMENSION_KEYS.power_type.map((k) => [k, lookup('power_type', k)]))
+  for (const s of slots) {
+    const assigned = quotaBySlot.get(s.key)
+    if (!s.excludePowerKinds || !assigned || !s.excludePowerKinds.includes(assigned)) continue
+    const allowed = fallbackOrderOf(powerWeights).find((k) => !s.excludePowerKinds!.includes(k))
+    if (allowed) quotaBySlot.set(s.key, allowed)
+    else quotaBySlot.delete(s.key)
+  }
+  // Plyo-Richtung (18.12.) nach der Power-Art: Rotation auf allen Plätzen außer
+  // den Sprung-Plätzen im Unterkörper-Block (die teilen sich vertical/horizontal/lateral).
+  const directionSlots = slots.filter((s) => s.softDimension === 'plyo_direction')
+  const rotationOk = (s: Slot) => s.plyoVariant !== 'lower' || (quotaBySlot.get(s.key) ?? s.quotaKey) === 'swing'
+  for (const [of, rotation] of [[directionSlots.filter(rotationOk), true], [directionSlots.filter((s) => !rotationOk(s)), false]] as const) {
+    if (of.length === 0) continue
+    const weights: Record<string, number> = {}
+    for (const key of DIMENSION_KEYS.plyo_direction) weights[key] = key === 'rotational' && !rotation ? 0 : lookup('plyo_direction', key)
+    for (const [slotKey, key] of spreadQuota(of, allocateQuota(weights, of.length), weights)) softTargetBySlot.set(slotKey, key)
+  }
+  // Jeder Plyo-Tag behält einen Sprung: ein Sprung-Platz bekommt eine Richtung
+  // ohne Rotation (sonst zieht das Rotations-Ziel alle Plätze auf Würfe).
+  const noRotation = fallbackOrderOf(Object.fromEntries(DIMENSION_KEYS.plyo_direction
+    .filter((k) => k !== 'rotational').map((k) => [k, lookup('plyo_direction', k)])))[0]
+  const byDay = new Map<string, Slot[]>()
+  for (const s of directionSlots) byDay.set(`${s.weekBlock}:${s.dayOfWeek}`, [...(byDay.get(`${s.weekBlock}:${s.dayOfWeek}`) ?? []), s])
+  for (const daySlots of byDay.values()) {
+    const jumps = daySlots.filter((s) => (quotaBySlot.get(s.key) ?? s.quotaKey) !== 'swing')
+    if (noRotation && jumps.length > 0 && jumps.every((s) => softTargetBySlot.get(s.key) === 'rotational')) {
+      softTargetBySlot.set(jumps[jumps.length - 1].key, noRotation)
+    }
   }
   return { quotaBySlot, planeTargetBySlot, softTargetBySlot }
 }
@@ -189,14 +245,18 @@ export async function prepareGenerationV3(
   const now = new Date()
 
   // ── 1. Laden (Kopie aus prepare-v2 Abschnitt 1, plus v3-Felder) ──────────
-  const [{ data: exerciseRows, error: exerciseError }, { data: exerciseEnvRows }, { data: exerciseEquipRows }, { data: environmentRows }, { data: exerciseContraindicationRows, error: exerciseContraindicationsError }] = await Promise.all([
-    supabase.from('exercises').select('id, slug, name, body_region, dominant_region, strength_pattern, plyo_type, plyo_slot, plyo_direction, isometric_type, family, one_rm_metric_id, load_adds_bodyweight, dosing_override, core_type, sprint_type, covered_patterns, laterality, min_level, max_level, intensity_score, measurement_type, exercise_type, mobility_type, movement_type, is_explosive, is_sport_specific, roles, heavy_ok, focus, role_max_level, power_type, categories(id, slug)').eq('is_live', true),
-    supabase.from('exercise_environments').select('exercise_id, environment_id'),
-    supabase.from('exercise_equipments').select('exercise_id, equipment_id'),
+  // Katalog-Tabellen seitenweise (selectAll): über 1000 Zeilen schnitte PostgREST still ab.
+  const [{ data: exerciseRows, error: exerciseError }, { data: exerciseEnvRows, error: exerciseEnvError }, { data: exerciseEquipRows, error: exerciseEquipError }, { data: environmentRows }, { data: exerciseContraindicationRows, error: exerciseContraindicationsError }] = await Promise.all([
+    selectAll((from, to) => supabase.from('exercises').select('id, slug, name, body_region, dominant_region, strength_pattern, plyo_type, plyo_slot, plyo_direction, isometric_type, family, one_rm_metric_id, load_adds_bodyweight, dosing_override, core_type, sprint_type, covered_patterns, laterality, min_level, max_level, intensity_score, measurement_type, exercise_type, mobility_type, movement_type, is_explosive, is_sport_specific, roles, heavy_ok, focus, role_max_level, power_type, crosses_feet, fight_stance, rotation_lower_body_driven, is_combo, is_floor, categories(id, slug)').eq('is_live', true).order('id').range(from, to)),
+    selectAll((from, to) => supabase.from('exercise_environments').select('exercise_id, environment_id').order('exercise_id').order('environment_id').range(from, to)),
+    selectAll((from, to) => supabase.from('exercise_equipments').select('exercise_id, equipment_id').order('id').range(from, to)),
     supabase.from('environments').select('id, slug'),
-    supabase.from('exercise_contraindications').select('exercise_id, contraindication_tags(slug)'),
+    selectAll((from, to) => supabase.from('exercise_contraindications').select('exercise_id, contraindication_tags(slug)').order('exercise_id').order('contraindication_tag_id').range(from, to)),
   ])
   if (exerciseError) throw new Error(`Failed to load exercises: ${exerciseError.message}`)
+  // Ohne Ort gilt eine Übung als nirgends erlaubt — ein Ladefehler sperrte sonst den ganzen Katalog.
+  if (exerciseEnvError) throw new Error(`Failed to load exercise environments: ${exerciseEnvError.message}`)
+  if (exerciseEquipError) throw new Error(`Failed to load exercise equipments: ${exerciseEquipError.message}`)
   if (exerciseContraindicationsError) {
     throw new Error(`Failed to load exercise contraindications: ${exerciseContraindicationsError.message}`)
   }
@@ -208,17 +268,17 @@ export async function prepareGenerationV3(
     tagsByExercise.get(r.exercise_id)!.add(slug)
   }
   const [{ data: exerciseRegionRows }, { data: exerciseBlockRows }] = await Promise.all([
-    supabase.from('exercise_regions').select('exercise_id, region, role'),
+    selectAll((from, to) => supabase.from('exercise_regions').select('exercise_id, region, role').order('exercise_id').order('region').range(from, to)),
     // Legacy-Blocktags: v3 wählt nicht darüber, aber die wiederverwendeten
     // v2-Bausteine (isCnsMicroDoseExercise für COD-Drills, Mobility-Builder,
     // Speed-Warm-up) lesen sie noch — ohne sie wiche das Prebuilt von v2 ab.
-    supabase.from('exercise_blocks').select('exercise_id, block_types(slug)'),
+    selectAll((from, to) => supabase.from('exercise_blocks').select('exercise_id, block_types(slug)').order('id').range(from, to)),
   ])
 
   const [{ count: planCountRaw }, { data: sportGroupRows }, { data: priorityRows, error: priorityError }] = await Promise.all([
     supabase.from('workout_plans').select('id', { count: 'exact', head: true }).eq('user_id', input.user_id),
-    supabase.from('exercise_sport_groups').select('exercise_id, sport_group'),
-    supabase.from('sport_priorities').select('athletic_group, sport_id, dimension, key, weight'),
+    selectAll((from, to) => supabase.from('exercise_sport_groups').select('exercise_id, sport_group').order('exercise_id').order('sport_group').range(from, to)),
+    selectAll((from, to) => supabase.from('sport_priorities').select('athletic_group, sport_id, dimension, key, weight').order('id').range(from, to)),
   ])
   // Ohne Prioritäten gälte überall Gewicht 1 — ein Ladefehler darf nicht so aussehen.
   if (priorityError) throw new Error(`Failed to load sport priorities: ${priorityError.message}`)
@@ -227,10 +287,12 @@ export async function prepareGenerationV3(
     if (!sportGroupsByExercise.has(r.exercise_id)) sportGroupsByExercise.set(r.exercise_id, new Set())
     sportGroupsByExercise.get(r.exercise_id)!.add(r.sport_group)
   }
-  const sportGate = makeSportGate(sportGroupsByExercise, input.sport_group_name || undefined)
+  const sportGate = makeSportGate(sportGroupsByExercise, input.sport_group_name || undefined, input.athletic_group)
   // Wie v2: Anzahl bisheriger Pläne (der neue ist noch nicht gespeichert).
   const planCount = planCountRaw ?? 0
   const priority = resolvePriorities((priorityRows ?? []) as PriorityRow[], input.athletic_group, input.sport_id)
+  // Ziehen : Drücken je Woche aus den Daten (strength_balance/pull).
+  const pullRatio = pullRatioForWeight(priority('strength_balance', 'pull'))
 
   const [{ data: dosingRuleRows, error: dosingRulesError }, { data: historyRows, error: historyError }] = await Promise.all([
     supabase.from('dosing_rules').select('block_type, goal, slot, stufe, unit, sets, reps_min, reps_max, seconds, rest_seconds'),
@@ -270,6 +332,7 @@ export async function prepareGenerationV3(
     if (!envByExercise.has(r.exercise_id)) envByExercise.set(r.exercise_id, new Set())
     envByExercise.get(r.exercise_id)!.add(r.environment_id)
   }
+  warnMissingEnvironments(exerciseRows ?? [], envByExercise, 'v3')
   const equipByExercise = new Map<string, Set<string>>()
   for (const r of exerciseEquipRows ?? []) {
     if (!equipByExercise.has(r.exercise_id)) equipByExercise.set(r.exercise_id, new Set())
@@ -349,13 +412,17 @@ export async function prepareGenerationV3(
       movement_type: row.movement_type ?? 'sagittal', is_explosive: row.is_explosive ?? false,
       regions: regionsByExercise.get(row.id) ?? null,
       is_sport_specific: row.is_sport_specific ?? false,
-      preferred: !!input.sport_group_name && (sportGroupsByExercise.get(row.id)?.has(input.sport_group_name) ?? false),
+      preferred: inSportGroups(sportGroupsByExercise.get(row.id), input.sport_group_name, input.athletic_group),
       light_only: injuryExclusions.lightOnlyIds.has(row.id),
       roles: (row.roles ?? []) as ExerciseRole[],
       heavy_ok: row.heavy_ok ?? false,
       focus: (row.focus ?? null) as AccessoryFocus | null,
       role_max_level: row.role_max_level ?? null,
       power_type: (row.power_type ?? null) as PowerType | null,
+      rotation_lower_body_driven: !!row.rotation_lower_body_driven,
+      is_combo: !!row.is_combo,
+      is_floor: !!row.is_floor,
+      medicine_ball: equipmentSlugsOf(row.id).includes('medicine_ball'),
       load_class: loadClassForDay(equipByExercise.get(row.id) ?? [], usableEquipmentIds(filterMaps, envId), equipmentSlugById),
       // Level wie v2: je Kategorie der Übung; ohne Level-Daten unbekannt.
       user_level: filterMaps.hasLevelData && categoryId ? (filterMaps.levelByCategoryId.get(categoryId) ?? null) : null,
@@ -375,7 +442,14 @@ export async function prepareGenerationV3(
     if (!poolCache.has(key)) poolCache.set(key, build())
     return poolCache.get(key)!
   }
-  const visibleRows = allowedRows.filter(sportGate)
+  // Sport-Gate, dazu Leiter-Drills nach Sportstil (Überkreuzen/Kampfstand, 18.12.).
+  // Leiter-Gewicht 0 (Kraft-/Ausdauersport): keine Übung, die eine Leiter braucht.
+  const noLadder = priority('footwork', 'ladder') === 0
+  const visibleRows = allowedRows.filter((r: any) => sportGate(r) && sportStyleOk(r, input.athletic_group)
+    && !(noLadder && equipmentSlugsOf(r.id).includes('agility_ladder')))
+  // Ort je Tag (18.12.): erst der Ort, dann die Übungen — auch ohne festen Tages-Ort.
+  const defaultEnvId = defaultEnvironmentId(filterMaps, visibleRows, equipmentSlugById)
+  const envForDay = environmentForDay(dayEnvById, defaultEnvId)
   // v3-Katalog: Höchstlevel ignoriert, das Level-Gate macht withinRoleLevel.
   const v3Pool = (envId: string | null) => cached(`v3:${envId ?? '*'}`, () =>
     visibleRows.filter(makeExerciseFilter(filterMaps, envId, { ignoreMaxLevel: true })).map((r: any) => toV3(r, envId)))
@@ -387,12 +461,11 @@ export async function prepareGenerationV3(
     const relaxed = makeExerciseFilter(filterMaps, envId, { ignoreMaxLevel: true })
     return visibleRows.filter((r: any) => relaxed(r) && !strict(r)).map((r: any) => ({ ...toV3(r, envId), above_max_level: true }))
   })
-  const poolForDay = (dow: number) => v3Pool(dayEnvById.get(dow) ?? null)
+  const poolForDay = (dow: number) => v3Pool(envForDay(dow))
 
   const outdoorEnvId = (environmentRows ?? []).find((e) => e.slug === 'outdoor')?.id ?? null
   const speedExercises = outdoorEnvId ? strictPool(outdoorEnvId) : strictPool(null)
   const easyJog = speedExercises.find((e) => e.slug === 'easy_jog') ?? null
-  const userHasOutdoor = outdoorEnvId !== null && input.environment_ids.includes(outdoorEnvId)
 
   // ── 4. Wochenaufbau (v2, unverändert) ────────────────────────────────────
   const layout: WeekLayout = buildWeekLayout({
@@ -404,6 +477,8 @@ export async function prepareGenerationV3(
     session_minutes: input.max_session_duration,
     day_minutes: input.day_minutes,
     sport_group_name: input.sport_group_name,
+    strength_balance: { pull_ratio: pullRatio },
+    match_day_rules: true,
   })
   notes.push(...layout.notes)
   const hasSpeedDay = layout.placement.days.some((d) => d.session_type === 'speed')
@@ -415,78 +490,99 @@ export async function prepareGenerationV3(
   // Max-Speed ohne Freigabe bekommt kein Kontingent (die Rolle ist ohnehin weg).
   const lookup = (dimension: PriorityDimension, key: string): number =>
     dimension === 'sprint_type' && key === 'max_velocity' && !allowMaxVelocity ? 0 : priority(dimension, key)
-  const slots = buildSlots(layout)
+  // Level je Kategorie (Plyo-Obergrenze, Einsteiger beim Auffüllen).
+  const categoryIdBySlug = new Map<string, string>()
+  for (const r of exerciseRows ?? []) {
+    const c = r.categories as { id?: string; slug?: string } | null
+    if (c?.id && c.slug) categoryIdBySlug.set(c.slug, c.id)
+  }
+  const levelOf = (categorySlug: string): number | null => {
+    const id = categoryIdBySlug.get(categorySlug)
+    return filterMaps.hasLevelData && id ? (filterMaps.levelByCategoryId.get(id) ?? null) : null
+  }
+  const plyoCap = (variant: 'lower' | 'upper' | null) =>
+    plyoCapForLevel(levelOf(variant === 'upper' ? 'upper_body_plyometrics' : 'lower_body_plyometrics'))
+  const slots = withBalanceTargets(buildSlots(layout, plyoCap), layout, { overhead: lookup('strength_balance', 'overhead') > 0 })
   const { quotaBySlot, planeTargetBySlot, softTargetBySlot } = quotasForSlots(slots, lookup)
   const fallbackOrder = (d: PriorityDimension) => fallbackOrderOf(weightsFor(lookup, d))
 
   // ── 6. Auswahl ───────────────────────────────────────────────────────────
-  const { selections, notes: selectNotes } = selectPlan({
-    slots, quotaBySlot, fallbackOrder, poolForDay, planeTargetBySlot, softTargetBySlot,
-    userId: input.user_id, planCount, previous,
-  })
-  notes.push(...selectNotes)
+  // Leiter (18.12.): Gewicht 0 = gar nicht; im Plyo-Block nur bei schnellen Füßen mit Gewicht 3.
+  const ladderWeight = lookup('footwork', 'ladder')
+  const footworkInPlyo = ladderWeight > 0 && lookup('power_type', 'quick_feet') >= 3
+  const selectionCache = new Map<string, { selections: Selection[]; notes: string[] }>()
+  /** Auswahl für Basis- plus Zusatz-Plätze (deterministisch, je Stand gecacht). */
+  const selectRun = (extras: Slot[]) => {
+    const cacheKey = extras.map((x) => `${x.key}=${x.quotaKey ?? ''}${x.mini ?? ''}`).join('|')
+    const hit = selectionCache.get(cacheKey)
+    if (hit) return hit
+    const r = selectPlan({
+      slots: [...slots, ...extras], quotaBySlot, fallbackOrder, poolForDay, planeTargetBySlot, softTargetBySlot,
+      userId: input.user_id, planCount, previous, footworkInPlyo,
+    })
+    selectionCache.set(cacheKey, r)
+    return r
+  }
+  const selectWith = (extras: Slot[]): Selection[] => selectRun(extras).selections
 
-  // ── 7. Rahmen je Trainingstag × A/B ──────────────────────────────────────
+  // ── 7. Rahmen + Auffüllen je Trainingstag × A/B ──────────────────────────
   const trainingDays = layout.placement.days
     .filter((d) => d.session_type === 'training')
     .sort((a, b) => a.day_of_week - b.day_of_week)
   const frames = new Map<string, FrameSelections>()
-  for (const weekBlock of ['A', 'B'] as WeekBlock[]) {
-    trainingDays.forEach((day, ordinal) => {
-      const workout = layout.workouts.find((w) => w.day_of_week === day.day_of_week)
-      if (!workout) return
-      // B rotiert gegen den Rahmen desselben Tages in A.
-      const fromA = frames.get(frameKey('A', day.day_of_week))
-      const usedInA = new Set(weekBlock === 'B' && fromA
-        ? [...fromA.warmup, ...fromA.cooldown].filter((s) => s.exercise).map((s) => exerciseFamily(s.exercise!.slug))
-        : [])
-      frames.set(frameKey(weekBlock, day.day_of_week), buildFrame({
-        workout, day, weekBlock, pool: poolForDay(day.day_of_week), usedInA,
-        seed: { userId: input.user_id, planCount },
-        // COD-Mikro-Dosis wie v2 codMicroCnsPool: Fokus ≥ 2, kein Speed-Tag, erste zwei Sessions.
-        codNarrow: (input.pillar_levels.cod ?? 0) >= 2 && !hasSpeedDay && ordinal < 2,
-      }))
-    })
-  }
-
-  // ── 8. Prebuilt (Speed, Kondition, Mobility) für A und B ─────────────────
-  const sprintKeys = prebuiltKeysByDay(layout, 'speed', weightsFor(lookup, 'sprint_type'))
-  const conditioningWeights = weightsFor(lookup, 'conditioning_format')
-  const conditioningKeys = prebuiltKeysByDay(layout, 'conditioning', conditioningWeights)
-  const allV3 = uniqueBySlug([...v3Pool(null), ...[...dayEnvById.values()].flatMap((env) => v3Pool(env)), ...speedExercises])
-  const weightedSlugs = new Set(allV3
-    .filter((e) => e.mobility_type === 'loaded' && isWeightLoaded(equipmentSlugsOf(e.id))).map((e) => e.slug))
-  const prebuilt: Record<WeekBlock, PlannedSessionLike[]> = { A: [], B: [] }
-  for (const weekBlock of ['A', 'B'] as WeekBlock[]) {
-    const { formats, notes: formatNotes } = conditioningFormatsByDay(conditioningKeys[weekBlock], weekBlock)
-    notes.push(...formatNotes)
-    const r = buildPrebuiltForBlock({
-      layout, weekBlock, speedExercises,
-      exercisesForDay: (dow) => strictPool(dayEnvById.get(dow) ?? null),
-      frameExtrasForDay: (dow) => frameExtras(dayEnvById.get(dow) ?? null),
-      weightedSlugs,
-      levels: { sprints: input.pillar_levels.sprints ?? 0, cod: input.pillar_levels.cod ?? 0 },
-      allowMaxVelocity,
-      environmentId: outdoorEnvId ?? undefined,
-      sportGroup: input.sport_group_name || undefined,
-      runAnchorForDay: (dow) => {
-        const dayEnvIsOutdoor = dayEnvById.get(dow) === outdoorEnvId && outdoorEnvId !== null
-        return (dayEnvIsOutdoor || userHasOutdoor) ? easyJog : null
-      },
-      sprintTypeByDay: sprintKeys[weekBlock],
-      formatByDay: formats,
+  // Leiter im Warm-up: höchstens 2 Kraft-Tage je Woche, Plyo-Tage zuerst, nur mit Leiter im Pool.
+  const ladderDays = (weekBlock: WeekBlock) => ladderWeight <= 0 ? new Set<number>() : ladderWarmupDays(trainingDays
+    .filter((d) => poolForDay(d.day_of_week).some(isWarmupLadder))
+    .map((d) => {
+      const blocks = blocksForWeekBlock(layout, d.day_of_week, weekBlock)
+      return {
+        dow: d.day_of_week,
+        lowerPlyo: blocks.some((b) => b.block_type === 'plyo' && b.variant !== 'upper'),
+        lowerStrength: blocks.some((b) => b.block_type === 'lower_strength'),
+      }
+    }))
+  const ladderDaysBy: Record<WeekBlock, Set<number>> = { A: ladderDays('A'), B: ladderDays('B') }
+  // Warm-up-Übungen je Tag (zuletzt gebauter Rahmen): Wochensperre gegen die
+  // früheren Tage desselben Wochen-Blocks (18.12.). Tage werden aufsteigend gebaut.
+  const warmupSlugsBy = new Map<string, string[]>()
+  const weekUsedFor = (weekBlock: WeekBlock, dow: number) => new Set(trainingDays
+    .filter((d) => d.day_of_week < dow)
+    .flatMap((d) => warmupSlugsBy.get(frameKey(weekBlock, d.day_of_week)) ?? []))
+  const frameFor = (weekBlock: WeekBlock, day: typeof trainingDays[number], ordinal: number, selections: Selection[], extraCooldown: number): FrameSelections | null => {
+    const workout = layout.workouts.find((w) => w.day_of_week === day.day_of_week)
+    if (!workout) return null
+    // B rotiert gegen den Rahmen desselben Tages in A.
+    const fromA = frames.get(frameKey('A', day.day_of_week))
+    const usedInA = new Set(weekBlock === 'B' && fromA
+      ? [...fromA.warmup, ...fromA.cooldown].filter((s) => s.exercise).map((s) => exerciseFamily(s.exercise!.slug))
+      : [])
+    const frame = buildFrame({
+      workout, day, weekBlock, pool: poolForDay(day.day_of_week), usedInA,
+      weekUsed: weekUsedFor(weekBlock, day.day_of_week),
       seed: { userId: input.user_id, planCount },
+      // COD-Mikro-Dosis wie v2 codMicroCnsPool: Fokus ≥ 2, kein Speed-Tag, erste zwei Sessions.
+      codNarrow: (input.pillar_levels.cod ?? 0) >= 2 && !hasSpeedDay && ordinal < 2,
+      ladderDay: ladderDaysBy[weekBlock].has(day.day_of_week),
+      daySlugs: new Set(selections
+        .filter((s) => s.slot.weekBlock === weekBlock && s.slot.dayOfWeek === day.day_of_week && s.exercise)
+        .map((s) => s.exercise!.slug)),
+      dayFamilies: new Set(selections
+        .filter((s) => s.slot.weekBlock === weekBlock && s.slot.dayOfWeek === day.day_of_week && s.exercise)
+        .map((s) => dayFamily(s.exercise!))),
+      extraCooldown,
     })
-    prebuilt[weekBlock] = r.sessions
-    notes.push(...r.notes)
+    warmupSlugsBy.set(frameKey(weekBlock, day.day_of_week), frame.warmup.filter((s) => s.exercise).map((s) => s.exercise!.slug))
+    return frame
   }
 
-  // ── 9. Zusammensetzen ────────────────────────────────────────────────────
+  // ── 8. Kontext für Dosierung, Last und Dauer ────────────────────────────
+  const conditioningWeights = weightsFor(lookup, 'conditioning_format')
+  const allV3 = uniqueBySlug([...v3Pool(null), ...[...new Set([...dayEnvById.values(), defaultEnvId])].flatMap((env) => v3Pool(env)), ...speedExercises])
   // Finisher-Pool: nur Übungen, die an allen Finisher-Tagen machbar sind.
   const finisherDays = trainingDays.filter((d) => d.carries_conditioning_finisher).map((d) => d.day_of_week)
   const finisherPool = finisherDays.length === 0
     ? conditioningPoolSlugs(strictPool(null))
-    : finisherDays.map((dow) => conditioningPoolSlugs(strictPool(dayEnvById.get(dow) ?? null)))
+    : finisherDays.map((dow) => conditioningPoolSlugs(strictPool(envForDay(dow))))
       .reduce((acc, slugs) => acc.filter((s) => slugs.includes(s)))
   const dosing: DosingContext = {
     goal: dosingGoal, rules: dosingRules,
@@ -507,13 +603,124 @@ export async function prepareGenerationV3(
     lightOnlySlugs: new Set(allV3.filter((e) => e.light_only).map((e) => e.slug)),
     mobilityMeta: mobilityMetaFor(allV3, allV3.map((e) => e.slug)),
     finisherPool,
+    finisherPoolForDay: (dow) => conditioningPoolSlugs(strictPool(envForDay(dow))),
     finisherFormat: pickFinisherFormat(conditioningWeightsFromPriorities(conditioningWeights)),
     planCount,
+    perSideSlugs: new Set(allV3.filter((e) => e.laterality === 'unilateral' || e.laterality === 'alternating').map((e) => e.slug)),
+    footworkSlugs: new Set(allV3.filter((e) => e.plyo_slot === 'footwork').map((e) => e.slug)),
+    beginner: isBeginner(levelOf('strength')),
   }
-  const { sessions, notes: assembleNotes } = assemblePlan({ layout, selections, frames, prebuilt, ctx })
+
+  // ── 9. Auffüllen ─────────────────────────────────────────────────────────
+  // Auffüllen (18.12.): je Tag bis 90–105 % der Zielzeit, A vor B, Tage aufsteigend.
+  // Spätere Tage hängen von früheren ab (Familien-Dedupe), nie umgekehrt.
+  const strengthLevel = levelOf('strength')
+  const gameDays = (input.weekly_schedule?.sessions ?? [])
+    .filter((s) => s.type === 'game' || s.type === 'tournament').map((s) => s.day_of_week)
+  const fillEnv: FillEnv = { layout, baseSlots: slots, quotaBySlot, lookup, plyoCap, pullRatio, directionBySlot: softTargetBySlot }
+  const miniPlyo = miniPlyoKinds(lookup)
+  const fills = new Map<string, DayFill>()
+  let allExtras: Slot[] = []
+  for (const weekBlock of ['A', 'B'] as WeekBlock[]) {
+    trainingDays.forEach((day, ordinal) => {
+      const dow = day.day_of_week
+      const blocks = blocksForWeekBlock(layout, dow, weekBlock)
+      const plyoBlock = blocks.find((b) => b.block_type === 'plyo')
+      const pillar = input.pillar_levels
+      const others = allExtras
+      const r = fillDay({
+        at: { weekBlock, dow }, target: day.minutes, env: fillEnv, otherExtras: others, miniPlyo,
+        ctx: {
+          beginner: isBeginner(strengthLevel),
+          dayBeforeGame: isDayBeforeGame(dow, gameDays),
+          // Reduziert = Spielwoche/MD-1/MD-2 (dose maintenance), nicht jeder 45-min-Tag (18.12.).
+          reduced: day.dose === 'maintenance',
+          pillar: {
+            plyo: plyoBlock ? (pillar[plyoBlock.variant === 'upper' ? 'upper_body_plyometrics' : 'lower_body_plyometrics'] ?? 0) : 0,
+            strength: pillar.strength ?? 0, mobility: pillar.mobility ?? 0, conditioning: pillar.conditioning ?? 0,
+          },
+          carriesFinisher: day.carries_conditioning_finisher,
+        },
+        // MD-1: nur Oberkörper leicht + Core — keine Mindestzahl an Übungen.
+        ...(isDayBeforeGame(dow, gameDays) ? {} : { exerciseRange: exerciseCountRange(day.minutes, isBeginner(strengthLevel)) }),
+        estimate: (fill) => {
+          const selections = selectWith([...others, ...fill.extraSlots])
+          const frame = frameFor(weekBlock, day, ordinal, selections, fill.extraCooldown)
+          if (!frame) return { minutes: 0, exercises: 0 }
+          const session = assembleTrainingDay({ layout, day, weekBlock, selections, frame, ctx, fill })
+          return {
+            minutes: session?.estimated_duration_minutes ?? 0,
+            exercises: (session?.blocks ?? []).filter((b) => b.block_type !== 'warmup' && b.block_type !== 'cooldown')
+              .reduce((n, b) => n + b.exercises.length, 0),
+          }
+        },
+      })
+      fills.set(frameKey(weekBlock, dow), r.fill)
+      allExtras = [...allExtras, ...r.fill.extraSlots]
+      notes.push(`Auffüllen ${weekBlock} Tag ${dow}: ${r.minutes} von ${day.minutes} min, ${r.exercises} Übungen${r.steps.length > 0 ? ` — ${r.steps.join(', ')}` : ''}`)
+    })
+    // Rahmen von A endgültig (B braucht die A-Rahmen für die Rotation).
+    if (weekBlock === 'A') {
+      const selections = selectWith(allExtras)
+      trainingDays.forEach((day, ordinal) => {
+        const frame = frameFor('A', day, ordinal, selections, fills.get(frameKey('A', day.day_of_week))?.extraCooldown ?? 0)
+        if (frame) frames.set(frameKey('A', day.day_of_week), frame)
+      })
+    }
+  }
+
+  // Notes der endgültigen Auswahl (u. a. „Pool erschöpft → wiederholt“ für die Plan-Checks).
+  // Woche 4 (Deload) übernimmt Woche 3 vollständig — kein eigenes Auffüllen (18.12.).
+  const { selections, notes: selectNotes } = selectRun(allExtras)
+  notes.push(...selectNotes)
+  // Rahmen von B endgültig.
+  trainingDays.forEach((day, ordinal) => {
+    const key = frameKey('B', day.day_of_week)
+    const frame = frameFor('B', day, ordinal, selections, fills.get(key)?.extraCooldown ?? 0)
+    if (frame) frames.set(key, frame)
+  })
+
+  // ── 10. Prebuilt (Speed, Kondition, Mobility) für A und B ────────────────
+  const sprintKeys = prebuiltKeysByDay(layout, 'speed', weightsFor(lookup, 'sprint_type'))
+  const conditioningKeys = prebuiltKeysByDay(layout, 'conditioning', conditioningWeights)
+  const weightedSlugs = new Set(allV3
+    .filter((e) => e.mobility_type === 'loaded' && isWeightLoaded(equipmentSlugsOf(e.id))).map((e) => e.slug))
+  const prebuilt: Record<WeekBlock, PlannedSessionLike[]> = { A: [], B: [] }
+  for (const weekBlock of ['A', 'B'] as WeekBlock[]) {
+    const { formats, notes: formatNotes } = conditioningFormatsByDay(conditioningKeys[weekBlock], weekBlock)
+    notes.push(...formatNotes)
+    const r = buildPrebuiltForBlock({
+      layout, weekBlock, speedExercises,
+      exercisesForDay: (dow) => strictPool(envForDay(dow)),
+      frameExtrasForDay: (dow) => frameExtras(envForDay(dow)),
+      weightedSlugs,
+      levels: { sprints: input.pillar_levels.sprints ?? 0, cod: input.pillar_levels.cod ?? 0 },
+      allowMaxVelocity,
+      environmentId: outdoorEnvId ?? undefined,
+      sportGroup: input.sport_group_name || undefined,
+      // Lauf-Anker nur an einem Outdoor-Tag: der Ort steht vor den Übungen fest (18.12.).
+      runAnchorForDay: (dow) => (outdoorEnvId !== null && envForDay(dow) === outdoorEnvId ? easyJog : null),
+      sprintTypeByDay: sprintKeys[weekBlock],
+      formatByDay: formats,
+      seed: { userId: input.user_id, planCount },
+      ladderWarmup: ladderWeight > 0,
+      fill: {
+        dosing: ctx.dosing,
+        meta: { perSideSlugs: ctx.perSideSlugs ?? new Set(), footworkSlugs: ctx.footworkSlugs ?? new Set() },
+        // Prophylaxe/Core der Sprint-Session lieber nicht aus den Kraft-Tagen derselben Woche.
+        avoidSlugs: new Set(selections.filter((s) => s.slot.weekBlock === weekBlock && s.exercise).map((s) => s.exercise!.slug)),
+      },
+    })
+    prebuilt[weekBlock] = r.sessions
+    notes.push(...r.notes)
+  }
+
+  const { sessions: assembled, notes: assembleNotes } = assemblePlan({ layout, selections, frames, prebuilt, ctx, fills })
+  // Jede Einheit trägt den Ort, aus dem ihre Übungen stammen (Speed: outdoor vom Builder).
+  const sessions = assembled.map((s: any) => s.environment_id || !envForDay(s.day_of_week) ? s : { ...s, environment_id: envForDay(s.day_of_week) })
   notes.push(...assembleNotes)
 
-  // ── 10. Ergebnis ─────────────────────────────────────────────────────────
+  // ── 11. Ergebnis ─────────────────────────────────────────────────────────
   const weekPlanSummary = layout.placement.days.map((d) => {
     if (d.session_type !== 'training') return `- ${DAY_NAMES[d.day_of_week]}: ${d.session_type}`
     const workout = layout.workouts.find((w) => w.day_of_week === d.day_of_week)
@@ -581,8 +788,9 @@ async function loadPreviousPlan(supabase: SupabaseClient, userId: string, now: D
     if (blockError) throw new Error(`Failed to load previous plan blocks: ${blockError.message}`)
     const blockIds = (blockRows ?? []).map((r: any) => r.id as string)
     if (blockIds.length > 0) {
-      const { data: exRows, error: exError } = await supabase.from('workout_plan_session_block_exercises')
-        .select('slot_key, assigned_pattern, pattern_emphasis, exercises(slug)').in('workout_plan_session_block_id', blockIds)
+      // Vier Wochen Vorlagen können an 1000 Zeilen heranreichen — seitenweise.
+      const { data: exRows, error: exError } = await selectAll((from, to) => supabase.from('workout_plan_session_block_exercises')
+        .select('slot_key, assigned_pattern, pattern_emphasis, exercises(slug)').in('workout_plan_session_block_id', blockIds).order('id').range(from, to))
       if (exError) throw new Error(`Failed to load previous plan exercises: ${exError.message}`)
       rows = (exRows ?? []).map((r: any) => ({
         slot_key: r.slot_key ?? null,

@@ -2,8 +2,10 @@
 // plant die Woche als Ganzes — ein Primary pro Session (Kraft-Rotation),
 // Fokus-Blöcke nach Wochen-Budget, Core als Standard-Block.
 
+import { applyMatchDayRules } from './match-day'
 import type { PillarLevels, PillarSlug, PlacedDay, PlannedWorkoutBlock } from '../week-layout'
 import { COMPACT_SESSION_THRESHOLD_MINUTES, contentBlockCount, estimateMinutes } from '../week-layout-constants'
+import { balanceStrengthWeek, type PullRatio } from './strength-balance'
 
 /** Fokus-Säulen, die Content-Blöcke INNERHALB einer Training-Session erzeugen.
  *  sprints/cod/mobility werden vom Week-Layout als eigene Session-Typen platziert.
@@ -135,6 +137,8 @@ function legacyLeadAssignment(days: PlacedDay[], heavyIdx: number): LeadAssignme
 function gameAwareLeadAssignment(
   days: PlacedDay[], heavyIdx: number, gameDays: number[],
   protection: GameProtection, baseline: string[], notes: string[],
+  /** v3 (18.12.): MD-1 trägt keinen schweren Lead, egal welche Region (match-day.ts). */
+  restBeforeGame = false,
 ): LeadAssignment {
   const n = days.length
   const fwd = (d: number) => Math.min(...gameDays.map((g) => circFwd(d, g)))
@@ -151,7 +155,15 @@ function gameAwareLeadAssignment(
     const leads = days.map((_, i) => (((mask >> i) & 1) ? 'upper_strength' : 'lower_strength'))
     // Zwingende Demotes: schwere Tabu-Leads im Spielfenster.
     const demoted = new Set<number>()
-    leads.forEach((l, i) => { if (isTaboo(l) && inWindow(days[i].day_of_week)) demoted.add(i) })
+    leads.forEach((l, i) => {
+      if ((isTaboo(l) && inWindow(days[i].day_of_week)) || (restBeforeGame && fwd(days[i].day_of_week) === 1)) demoted.add(i)
+    })
+    // v3 (18.12.): in Spielwochen höchstens ein schwerer Unterkörper-Tag — der spielfernste.
+    if (restBeforeGame) {
+      const lowerHeavy = leads.map((l, i) => i).filter((i) => leads[i] === 'lower_strength' && !demoted.has(i))
+        .sort((a, b) => fwd(days[b].day_of_week) - fwd(days[a].day_of_week) || a - b)
+      for (const i of lowerHeavy.slice(1)) demoted.add(i)
+    }
     // 48h-Verstöße unter den verbleibenden heavies: den spielnäheren Tag
     // demoten (nie den heavy_lower-Tag, wenn vermeidbar).
     for (let guard = 0; guard < n; guard++) {
@@ -212,6 +224,10 @@ export function composeWeek(input: {
   gameProtection?: GameProtection
   /** Collector für Hinweise (Demotes, 48h-Flag) — landet in den Layout-Notes. */
   notes?: string[]
+  /** Kraftmuster-Balance je Woche (nur v3, s. strength-balance.ts); fehlt = v2 unverändert. */
+  strengthBalance?: { pullRatio: PullRatio }
+  /** Spieltags-Regeln MD-1/MD-2 (nur v3, match-day.ts) vor der Muster-Balance. */
+  matchDayRules?: boolean
 }): Map<number, PlannedWorkoutBlock[]> {
   const days = [...input.trainingDays].sort((a, b) => a.day_of_week - b.day_of_week)
   const n = days.length
@@ -230,7 +246,7 @@ export function composeWeek(input: {
   const heavyIdx = days.findIndex((d) => d.heavy_lower)
   const { leads, demoted: demotedLeads } = gameDays.length === 0
     ? legacyLeadAssignment(days, heavyIdx)
-    : gameAwareLeadAssignment(days, heavyIdx, gameDays, protection, legacyLeadAssignment(days, heavyIdx).leads, notes)
+    : gameAwareLeadAssignment(days, heavyIdx, gameDays, protection, legacyLeadAssignment(days, heavyIdx).leads, notes, !!input.matchDayRules)
 
   // Alternierungs-Zähler PRO ROLLE (Review 10.10.): Lead und Begleit zählen
   // getrennt — sonst frisst der Begleitblock den Lead-Slot und ein Muster ist
@@ -379,8 +395,15 @@ export function composeWeek(input: {
         // Spielfenster (31.10.): heavy Plyo einer Tabu-Region nie spielnah —
         // ohne legalen Tag entfällt der Säulen-Lead diese Woche (Blöcke bleiben light).
         .filter(({ d }) => !tabooInWindow(ownLead, d.day_of_week))
-        // Tage, die den Plyo-Block der Säule ohnehin tragen, zuerst
-        .sort((a, b) => (assigned.has(a.d.day_of_week) ? 0 : 1) - (assigned.has(b.d.day_of_week) ? 0 : 1) || a.d.day_of_week - b.d.day_of_week)
+        // v3-Spielwoche (18.12.): nie den einzigen schweren Beintag — Kraft geht vor,
+        // ohne anderen Tag entfällt der Säulen-Lead diese Woche.
+        .filter(({ i }) => !(input.matchDayRules && gameDays.length > 0 && ownLead === 'lower_strength' && !demotedLeads.has(i)
+          && leads.filter((l, j) => l === 'lower_strength' && !demotedLeads.has(j)).length === 1))
+        // v3-Spielwoche (18.12.): zuerst ein Lead-Tag, der ohnehin nicht schwer ist —
+        // sonst nimmt der Plyo-Lead den einzigen schweren Beintag der Woche.
+        // Dann Tage, die den Plyo-Block der Säule ohnehin tragen.
+        .sort((a, b) => (input.matchDayRules && gameDays.length > 0 ? (demotedLeads.has(a.i) ? 0 : 1) - (demotedLeads.has(b.i) ? 0 : 1) : 0)
+          || (assigned.has(a.d.day_of_week) ? 0 : 1) - (assigned.has(b.d.day_of_week) ? 0 : 1) || a.d.day_of_week - b.d.day_of_week)
       const chosen = candidates[0]
       if (chosen && assigned.size > 0) {
         plyoLeadDow = chosen.d.day_of_week
@@ -411,6 +434,9 @@ export function composeWeek(input: {
       const companionRegion = companionBlocks[i].block_type
       // Spielfenster (31.10.): auch der heavy Begleitblock darf keine Tabu-Region spielnah laden.
       if (tabooInWindow(companionRegion, days[i].day_of_week)) return false
+      // v3-Spielwoche (18.12.): kein zweiter schwerer Unterkörper über den Begleitblock.
+      if (input.matchDayRules && gameDays.length > 0 && companionRegion === 'lower_strength'
+        && leads.some((l, j) => l === 'lower_strength' && !demotedLeads.has(j))) return false
       return !days.some((d2, j) => j !== i && !demotedLeads.has(j)
         && leads[j] === companionRegion && calDist(d2.day_of_week, days[i].day_of_week) <= 1)
     })
@@ -487,5 +513,6 @@ export function composeWeek(input: {
       { block_type: 'cooldown', variant: null, emphasis: 'normal' } as PlannedWorkoutBlock,
     ])
   })
-  return result
+  const ruled = input.matchDayRules ? applyMatchDayRules(result, gameDays, notes) : result
+  return input.strengthBalance ? balanceStrengthWeek(days, ruled, input.strengthBalance.pullRatio) : ruled
 }

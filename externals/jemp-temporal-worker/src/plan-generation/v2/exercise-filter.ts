@@ -46,13 +46,14 @@ export function makeExerciseFilter(
     // Leeres User-Equipment heißt "nichts", nicht "unbekannt" (QA 15.10.):
     // der frühere size>0-Skip ließ Langhantel-Übungen zu Bodyweight-Usern durch.
     if (required && required.size > 0 && ![...required].some(equipUsable)) return false
+    // Ohne Ort-Zuordnung nirgends erlaubt (18.12.): bis dahin galt sie überall —
+    // so landeten durch das 1000er-Limit Gym-Übungen auch zu Hause.
     const allowed = maps.envByExercise.get(row.id)
-    if (allowed && allowed.size > 0) {
-      if (dayEnvId !== null) {
-        if (!allowed.has(dayEnvId)) return false
-      } else if (maps.userEnvs.size > 0 && ![...allowed].some((id) => maps.userEnvs.has(id))) {
-        return false
-      }
+    if (!allowed || allowed.size === 0) return false
+    if (dayEnvId !== null) {
+      if (!allowed.has(dayEnvId)) return false
+    } else if (maps.userEnvs.size > 0 && ![...allowed].some((id) => maps.userEnvs.has(id))) {
+      return false
     }
     const categoryId = (row.categories as { id?: string } | null)?.id
     if (maps.hasLevelData && categoryId) {
@@ -65,16 +66,40 @@ export function makeExerciseFilter(
   }
 }
 
+/** Übungen ohne Ort-Zuordnung (makeExerciseFilter sperrt sie): eine Warnung je
+ *  Ladevorgang, damit Datenlücken im Log auffallen statt still zu fehlen. */
+export function warnMissingEnvironments(
+  rows: Array<{ id: string; slug?: string | null }>,
+  envByExercise: Map<string, Set<string>>,
+  where: string,
+): string[] {
+  const missing = rows.filter((r) => (envByExercise.get(r.id)?.size ?? 0) === 0).map((r) => r.slug ?? r.id)
+  if (missing.length > 0) console.warn(`[${where}] ${missing.length} Übung(en) ohne Ort-Zuordnung, nicht verplanbar: ${missing.join(', ')}`)
+  return missing
+}
+
+/** Passt eine Zuordnung aus exercise_sport_groups zum Sport? Sie kennt die grobe
+ *  Gruppe (sports.group_name, z. B. combat_sports) und seit 18.12. auch die feine
+ *  (sports.athletic_group, z. B. combat_striking) — beide Ebenen zählen. */
+export function inSportGroups(
+  groups: Set<string> | undefined,
+  groupName: string | null | undefined,
+  athleticGroup?: string | null,
+): boolean {
+  if (!groups) return false
+  return (!!groupName && groups.has(groupName)) || (!!athleticGroup && groups.has(athleticGroup))
+}
+
 /** Sport-Gate (QA 10.10., v2-Portierung des Legacy-Verhaltens): is_sport_specific-
- *  Übungen sind nur für ihre zugeordneten Sportgruppen sichtbar; ohne Zuordnung
- *  für niemanden. Nicht-spezifische Übungen passieren immer. */
+ *  Übungen sind nur für ihre zugeordneten Sportgruppen sichtbar (grob oder fein);
+ *  ohne Zuordnung für niemanden. Nicht-spezifische Übungen passieren immer. */
 export function makeSportGate(
   sportGroupsByExercise: Map<string, Set<string>>,
   groupName: string | undefined,
+  athleticGroup?: string | null,
 ) {
   return (row: { id: string; is_sport_specific?: boolean | null }): boolean => {
     if (!row.is_sport_specific) return true
-    const groups = sportGroupsByExercise.get(row.id)
-    return !!groupName && !!groups && groups.has(groupName)
+    return inSportGroups(sportGroupsByExercise.get(row.id), groupName, athleticGroup)
   }
 }

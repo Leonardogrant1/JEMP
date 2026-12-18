@@ -11,6 +11,7 @@ export function circularDayDistance(from: number, to: number): number {
 import type { WeeklySchedule } from './types'
 import { WORKOUT_DAY_CAP, MIN_WORKOUT_DAYS, WORKOUT_BLOCK_SEQUENCE, BLOCK_MINUTES, blockMinutes, MAINTENANCE_DOSE_FACTOR, COMPACT_SESSION_THRESHOLD_MINUTES, INTEGRATED_SPRINT_BLOCK_MINUTES, CONDITIONING_FINISHER_MINUTES, DROP_PRIORITY, BLOCK_TO_PILLAR, estimateMinutes } from './week-layout-constants'
 import { composeWeek, gameProtectionFor } from './v2/composition'
+import type { PullRatio } from './v2/strength-balance'
 
 export type NewSessionType = 'training' | 'speed' | 'mobility' | 'conditioning'
 export type PillarSlug =
@@ -30,6 +31,10 @@ export type WeekLayoutInput = {
   /** Sportgruppe (z. B. 'team_sports', 'combat_sports') für den Spielfenster-
    *  Schutz der Lead-Zuweisung (composeWeek); fehlt = Default (Lower, 3 Tage). */
   sport_group_name?: string | null
+  /** Kraftmuster-Balance je Woche (nur v3); fehlt = v2 unverändert. */
+  strength_balance?: { pull_ratio: PullRatio }
+  /** Spieltags-Regeln MD-1/MD-2 (nur v3, v2/match-day.ts); MD-1/MD-2 laufen reduziert. */
+  match_day_rules?: boolean
   /** Tage, deren Umgebung echte Sprints erlaubt (Outdoor oder keine Tages-
    *  Umgebung gesetzt). Fehlt das Feld, gelten alle Tage als sprinttauglich.
    *  Weiche Präferenz: 72h-Regel und Legalität gewinnen immer. */
@@ -104,6 +109,8 @@ export type PlacedDay = {
   carries_conditioning_finisher: boolean
   heavy_lower: boolean
   suppress_micro_dose: boolean
+  /** Tage bis zum nächsten Spiel (nur v3 mit match_day_rules); 1 = MD-1 → Beschreibung Spielvorbereitung. */
+  days_to_game?: number
   /** Flexible-Window (Spec 2026-10-09): erlaubte Wochentage für die flexible
    *  Ausführung; day_of_week bleibt die Empfehlung. undefined = fest gepinnt. */
   flexible_window?: number[]
@@ -227,8 +234,10 @@ export function placeWeek(input: WeekLayoutInput, allocation: DayAllocation): We
   const conditioningLevel = input.pillar_levels.conditioning ?? 0
   const finisherAllowed = conditioningLevel === 3 || (conditioningLevel === 2 && input.load_profile !== 'high')
   if (!allocation.conditioning_day && finisherAllowed) {
+    // v3 (18.12.): auch nicht an MD-2.
+    const finisherFree = input.match_day_rules ? 2 : 1
     const candidates = trainingDays
-      .filter((d) => gameDays.every((g) => circularDayDistance(d, g) !== 1))
+      .filter((d) => gameDays.every((g) => circularDayDistance(d, g) > finisherFree || circularDayDistance(d, g) === 0))
       .sort((a, b) => gameFwdFinite(b) - gameFwdFinite(a) || minutesFor(input, b) - minutesFor(input, a) || a - b)
     finisherDay = candidates[0] ?? null
     if (finisherDay === null) notes.push('Conditioning: kein geeigneter Finisher-Tag — entfällt diese Woche')
@@ -270,7 +279,10 @@ export function placeWeek(input: WeekLayoutInput, allocation: DayAllocation): We
     dose: 'normal', carries_sprint_block: false, carries_conditioning_finisher: false, heavy_lower: false, suppress_micro_dose: false,
   })
   for (const d of trainingDays) days.push({
-    day_of_week: d, session_type: 'training', minutes: minutesFor(input, d), dose: 'normal',
+    day_of_week: d, session_type: 'training', minutes: minutesFor(input, d),
+    // v3 (18.12.): MD-1/MD-2 reduziert — keine Zusatzsätze, keine 90-%-Untergrenze.
+    dose: input.match_day_rules && gameFwd(d) <= 2 ? 'maintenance' : 'normal',
+    ...(input.match_day_rules && gameDays.length > 0 ? { days_to_game: gameFwd(d) } : {}),
     carries_sprint_block: false,
     carries_conditioning_finisher: d === finisherDay,
     heavy_lower: d === heavyDay,
@@ -298,6 +310,8 @@ export type PlannedWorkoutBlock = {
   variant: string | null
   emphasis: 'heavy' | 'normal' | 'light'
   patterns?: BlockPattern[]
+  /** Plyo: diese Power-Arten nicht (MD-2 ohne Max-Sprünge, v2/match-day.ts). */
+  exclude_power_kinds?: string[]
 }
 
 export function planWorkoutBlocks(placement: WeekPlacement): Map<number, PlannedWorkoutBlock[]> {
@@ -425,6 +439,8 @@ export function buildWeekLayout(input: WeekLayoutInput): WeekLayout {
       .map((s) => s.day_of_week),
     gameProtection: gameProtectionFor(input.sport_group_name),
     notes: compositionNotes,
+    ...(input.strength_balance ? { strengthBalance: { pullRatio: input.strength_balance.pull_ratio } } : {}),
+    matchDayRules: input.match_day_rules,
   })
   const { workouts, notes } = applyScalingLevers(placement, blockPlan, input.pillar_levels)
   return { placement, workouts, carrier: placement.carrier, notes: [...placement.notes, ...compositionNotes, ...notes] }

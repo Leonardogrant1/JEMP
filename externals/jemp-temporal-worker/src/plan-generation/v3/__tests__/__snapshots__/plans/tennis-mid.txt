@@ -1,0 +1,271 @@
+W1 Mo speed · 51 min · Sprint-Einheit
+  warmup
+    easy_jog 1×240s p0
+    ankle_cars 1×45s p0
+    arm_circle 1×45s p0
+    a_skip_drill 2×20s p30
+    carioca 2×20s p30
+    build_up_run 3×30m p60
+  sprint
+    sprint_start_blocks 7×20m p150
+  cod
+    pro_agility_shuttle 6×20m p90
+    t_drill 6×20m p90
+  cooldown
+    easy_jog 1×180s p0
+    hamstring_foam_roll 1×45s p0
+    hip_90_90_stretch 1×45s p0
+
+W1 Mi training · 58 min · Schwerpunkt Oberkörper
+  warmup
+    jump_rope_standard 1×150s p0
+    thread_the_needle 1×25s p0
+    standing_spinal_rotation 1×8-10 p0
+    banded_glute_bridge 1×8-10 p0
+    high_knees 1×25s p0
+  plyo
+    depth_push_up 3×4 p105
+    rotational_med_ball_slam 3×4 p105
+    explosive_cable_swing 3×4 p105
+  upper_strength
+    overhead_press 3×5-8 p90 rpe 7
+    pendlay_row 4×3-5 p150 rpe 7
+  lower_strength
+    sl_romanian_deadlift 3×5-8 p120 rpe 7
+  core
+    plank_landmine_steering_wheel 4×8-12 p50 rpe 6
+  accessory
+    dumbbell_lateral_raise 3×8-12 p60 rpe 6
+  cooldown
+    hip_90_90_stretch 1×45s p0
+    doorway_chest_stretch 1×45s p0
+    kneeling_lat_stretch 1×45s p0
+
+W1 Fr training · 57 min · Schwerpunkt Beine
+  warmup
+    stationary_bike_ride 1×150s p0
+    deep_lunge_rotation 1×8-10 p0
+    lunge_with_twist 1×8-10 p0
+    banded_hip_thrust 1×8-10 p0
+    banded_hip_flexor_march 1×8-10 p0
+  plyo
+    single_leg_broad_jump_to_stick 3×3 p75
+    side_to_side_hops 3×6 p75
+  lower_strength
+    trap_bar_deadlift 4×3-5 p180 rpe 7
+    front_squat 3×5-8 p120 rpe 7
+  upper_strength
+    single_arm_cable_press_rotation 3×5-8 p90 rpe 7
+    lat_pulldown 3×5-8 p90 rpe 7
+  core
+    turkish_get_up 4×3 p50 rpe 6
+  accessory
+    short_foot_hold 3×20s p45
+  cooldown
+    hip_90_90_stretch 1×45s p0
+    hip_flexor_lunge_stretch 1×45s p0
+    standing_calf_stretch 1×45s p0
+
+W2 Mo speed · 51 min · Sprint-Einheit
+  warmup
+    easy_jog 1×240s p0
+    ankle_cars 1×45s p0
+    arm_circle 1×45s p0
+    a_skip_drill 2×20s p30
+    carioca 2×20s p30
+    build_up_run 3×30m p60
+  sprint
+    sprint_start_blocks 7×20m p150
+  cod
+    pro_agility_shuttle 6×20m p90
+    t_drill 6×20m p90
+  cooldown
+    easy_jog 1×180s p0
+    hamstring_foam_roll 1×45s p0
+    hip_90_90_stretch 1×45s p0
+
+W2 Mi training · 58 min · Schwerpunkt Oberkörper
+  warmup
+    jump_rope_standard 1×150s p0
+    thread_the_needle 1×25s p0
+    standing_spinal_rotation 1×8-10 p0
+    banded_glute_bridge 1×8-10 p0
+    high_knees 1×25s p0
+  plyo
+    depth_push_up 3×4 p105
+    rotational_med_ball_slam 3×4 p105
+    explosive_cable_swing 3×4 p105
+  upper_strength
+    overhead_press 3×5-8 p90 rpe 7
+    pendlay_row 4×3-5 p150 rpe 7
+  lower_strength
+    sl_romanian_deadlift 3×5-8 p120 rpe 7
+  core
+    plank_landmine_steering_wheel 4×8-12 p50 rpe 6
+  accessory
+    dumbbell_lateral_raise 3×8-12 p60 rpe 6
+  cooldown
+    hip_90_90_stretch 1×45s p0
+    doorway_chest_stretch 1×45s p0
+    kneeling_lat_stretch 1×45s p0
+
+W2 Fr training · 57 min · Schwerpunkt Beine
+  warmup
+    stationary_bike_ride 1×150s p0
+    deep_lunge_rotation 1×8-10 p0
+    lunge_with_twist 1×8-10 p0
+    banded_hip_thrust 1×8-10 p0
+    banded_hip_flexor_march 1×8-10 p0
+  plyo
+    single_leg_broad_jump_to_stick 3×3 p75
+    side_to_side_hops 3×6 p75
+  lower_strength
+    trap_bar_deadlift 4×3-5 p180 rpe 7
+    front_squat 3×5-8 p120 rpe 7
+  upper_strength
+    single_arm_cable_press_rotation 3×5-8 p90 rpe 7
+    lat_pulldown 3×5-8 p90 rpe 7
+  core
+    turkish_get_up 4×3 p50 rpe 6
+  accessory
+    short_foot_hold 3×20s p45
+  cooldown
+    hip_90_90_stretch 1×45s p0
+    hip_flexor_lunge_stretch 1×45s p0
+    standing_calf_stretch 1×45s p0
+
+W3 Mo speed · 51 min · Sprint-Einheit
+  warmup
+    easy_jog 1×240s p0
+    ankle_cars 1×45s p0
+    arm_circle 1×45s p0
+    a_skip_drill 2×20s p30
+    carioca 2×20s p30
+    build_up_run 3×30m p60
+  sprint
+    banded_sprint_resistance_run 7×20m p150
+  cod
+    pro_agility_shuttle 6×20m p90
+    t_drill 6×20m p90
+  cooldown
+    easy_jog 1×180s p0
+    hamstring_foam_roll 1×45s p0
+    hip_90_90_stretch 1×45s p0
+
+W3 Mi training · 59 min · Schwerpunkt Oberkörper
+  warmup
+    jumping_jacks 1×150s p0
+    deep_lunge_rotation 1×8-10 p0
+    lunge_with_twist 1×8-10 p0
+    banded_standing_hip_extension 1×8-10 p0
+    lateral_shuffle 1×25s p0
+  plyo
+    crossover_plyo_push_up 3×4 p105
+    plate_in_and_outs 3×6 p75
+    rotational_med_ball_throw 3×4 p105
+  upper_strength
+    eccentric_landmine_press 3×5-8 p90 rpe 7
+    pendlay_row 4×3-5 p150 rpe 7
+  lower_strength
+    rotational_single_leg_rdl 3×5-8 p120 rpe 7
+  core
+    cable_chop 4×8-12 p50 rpe 6
+  accessory
+    vertical_bar_catch 3×20s p30 rpe 6
+  cooldown
+    hip_flexor_lunge_stretch 1×45s p0
+    it_band_foam_roll 1×45s p0
+    thoracic_foam_roll 1×45s p0
+
+W3 Fr training · 56 min · Schwerpunkt Beine
+  warmup
+    butt_kicks 1×75s p0
+    thread_the_needle 1×25s p0
+    standing_spinal_rotation 1×8-10 p0
+    reverse_lunge_knee_drive 1×8-10 p0
+    carioca 1×25s p0
+  plyo
+    pogos 3×6 p75
+    push_jerk 3×4 p105 rpe 6
+  lower_strength
+    trap_bar_deadlift 4×3-5 p180 rpe 7
+    dumbbell_lateral_lunge 3×5-8 p120 rpe 7
+  upper_strength
+    incline_bench_press 3×5-8 p90 rpe 7
+    lat_pulldown 3×5-8 p90 rpe 7
+  core
+    double_leg_kettlebell_lateral_sweep 4×8-12 p50 rpe 6
+  accessory
+    lying_leg_curl 3×8-12 p60 rpe 6
+  cooldown
+    ankle_cars 1×45s p0
+    wall_supported_butterfly_stretch 1×45s p0
+    kneeling_adductor_stretch 1×45s p0
+
+W4 Mo speed · 31 min · Sprint-Einheit
+  warmup
+    easy_jog 1×240s p0
+    ankle_cars 1×45s p0
+    arm_circle 1×45s p0
+    a_skip_drill 2×20s p30
+    carioca 2×20s p30
+    build_up_run 3×30m p60
+  sprint
+    banded_sprint_resistance_run 4×20m p150
+  cod
+    pro_agility_shuttle 2×20m p90
+    t_drill 2×20m p90
+  cooldown
+    easy_jog 1×180s p0
+    hamstring_foam_roll 1×45s p0
+    hip_90_90_stretch 1×45s p0
+
+W4 Mi training · 38 min · Schwerpunkt Oberkörper
+  warmup
+    jumping_jacks 1×150s p0
+    deep_lunge_rotation 1×8-10 p0
+    lunge_with_twist 1×8-10 p0
+    banded_standing_hip_extension 1×8-10 p0
+    lateral_shuffle 1×25s p0
+  plyo
+    crossover_plyo_push_up 2×4 p105
+    plate_in_and_outs 2×6 p75
+    rotational_med_ball_throw 2×4 p105
+  upper_strength
+    eccentric_landmine_press 2×5-8 p90 rpe 7
+    pendlay_row 2×3-5 p150 rpe 7
+  lower_strength
+    rotational_single_leg_rdl 2×5-8 p120 rpe 7
+  core
+    cable_chop 2×8-12 p50 rpe 6
+  accessory
+    vertical_bar_catch 2×20s p30 rpe 6
+  cooldown
+    hip_flexor_lunge_stretch 1×45s p0
+    it_band_foam_roll 1×45s p0
+    thoracic_foam_roll 1×45s p0
+
+W4 Fr training · 36 min · Schwerpunkt Beine
+  warmup
+    butt_kicks 1×75s p0
+    thread_the_needle 1×25s p0
+    standing_spinal_rotation 1×8-10 p0
+    reverse_lunge_knee_drive 1×8-10 p0
+    carioca 1×25s p0
+  plyo
+    pogos 2×6 p75
+    push_jerk 2×4 p105 rpe 6
+  lower_strength
+    trap_bar_deadlift 2×3-5 p180 rpe 7
+    dumbbell_lateral_lunge 2×5-8 p120 rpe 7
+  upper_strength
+    incline_bench_press 2×5-8 p90 rpe 7
+    lat_pulldown 2×5-8 p90 rpe 7
+  core
+    double_leg_kettlebell_lateral_sweep 2×8-12 p50 rpe 6
+  accessory
+    lying_leg_curl 2×8-12 p60 rpe 6
+  cooldown
+    ankle_cars 1×45s p0
+    wall_supported_butterfly_stretch 1×45s p0
+    kneeling_adductor_stretch 1×45s p0

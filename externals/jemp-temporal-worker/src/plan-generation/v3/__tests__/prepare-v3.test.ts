@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  buildPreviousPlan, conditioningFormatsByDay, fallbackOrderOf, isQuickRegen, loadClassForDay, quotasForSlots, usableRoles,
+  buildPreviousPlan, capSwingPerDay, conditioningFormatsByDay, fallbackOrderOf, isQuickRegen, loadClassForDay, quotasForSlots, usableRoles,
 } from '../prepare-v3'
 import type { Slot } from '../types'
 import { ex } from './helpers'
@@ -132,22 +132,69 @@ describe('quotasForSlots', () => {
     expect(planeTargetBySlot.has('A:5:lower_strength:0')).toBe(false)
   })
 
-  it('Power-Typ fest, Richtung weich: jump_court 2:1 über 4 Plyo-Slots ergibt mehr plyometric als ballistic', () => {
+  it('Fußball-Gewichte (swing 1, max_jump 2, quick_feet 3): Schwung 1× je Woche, jeder Tag mit Sprung, nie zweimal dieselbe Art am Tag', () => {
+    const slots: Slot[] = []
+    for (const weekBlock of ['A', 'B'] as const) {
+      for (const dayOfWeek of [1, 3, 5]) {
+        for (const index of [0, 1]) {
+          slots.push(slot({ key: `${weekBlock}:${dayOfWeek}:plyo:${index}`, weekBlock, dayOfWeek, index, dimension: 'power_type', plyoVariant: 'lower' }))
+        }
+      }
+    }
+    const weights: Record<string, number> = { 'power_type|swing': 1, 'power_type|max_jump': 2, 'power_type|quick_feet': 3 }
+    const { quotaBySlot } = quotasForSlots(slots, (d, k) => weights[`${d}|${k}`] ?? 0)
+    const kinds = slots.map((s) => quotaBySlot.get(s.key))
+    expect(kinds.filter((k) => k === 'swing')).toHaveLength(2)
+    expect(kinds.filter((k) => k === 'max_jump')).toHaveLength(4)
+    expect(kinds.filter((k) => k === 'quick_feet')).toHaveLength(6)
+    for (const wb of ['A', 'B']) {
+      expect(kinds.filter((k, i) => k === 'swing' && slots[i].weekBlock === wb)).toHaveLength(1)
+      for (const d of [1, 3, 5]) {
+        const day = [0, 1].map((i) => quotaBySlot.get(`${wb}:${d}:plyo:${i}`))
+        expect(day[0]).not.toBe(day[1])
+      }
+    }
+  })
+
+  it('capSwingPerDay: höchstens ein Schwung je Plyo-Tag, Rest an die schwerere Sprung-Art', () => {
+    const slots = [1, 2].flatMap((d) => [0, 1].map((index) =>
+      slot({ key: `A:${d}:plyo:${index}`, weekBlock: 'A', dayOfWeek: d, index, dimension: 'power_type' })))
+    expect(capSwingPerDay({ swing: 3, max_jump: 1 }, slots, { swing: 3, max_jump: 2, quick_feet: 1 }))
+      .toEqual({ swing: 2, max_jump: 2 })
+    expect(capSwingPerDay({ swing: 2, quick_feet: 2 }, slots, { swing: 3, max_jump: 1, quick_feet: 2 }))
+      .toEqual({ swing: 2, quick_feet: 2 })
+  })
+
+  it('Oberkörper-Plyo: Rotation auch auf Sprung-Plätzen (18.12.)', () => {
+    const upper = (dayOfWeek: number, index: number): Slot => slot({
+      key: `A:${dayOfWeek}:plyo:${index}`, weekBlock: 'A', dayOfWeek, index,
+      dimension: 'power_type', softDimension: 'plyo_direction', plyoVariant: 'upper',
+    })
+    const slots = [upper(1, 0), upper(1, 1)]
+    const weights: Record<string, number> = { 'power_type|max_jump': 3, 'plyo_direction|rotational': 3, 'plyo_direction|horizontal': 1 }
+    const { quotaBySlot, softTargetBySlot } = quotasForSlots(slots, (d, k) => weights[`${d}|${k}`] ?? 0)
+    expect(slots.every((s) => quotaBySlot.get(s.key) === 'max_jump')).toBe(true)
+    expect(slots.map((s) => softTargetBySlot.get(s.key))).toContain('rotational')
+  })
+  it('Power-Art fest, Richtung danach: max_jump 2 / swing 1 über 4 Plyo-Slots ergibt mehr max_jump als swing', () => {
     const plyoSlot = (weekBlock: 'A' | 'B', dayOfWeek: number, index: number): Slot => slot({
       key: `${weekBlock}:${dayOfWeek}:plyo:${index}`, weekBlock, dayOfWeek, index,
       dimension: 'power_type', softDimension: 'plyo_direction', plyoVariant: 'lower',
     })
     const slots = [plyoSlot('A', 1, 0), plyoSlot('A', 4, 0), plyoSlot('B', 1, 0), plyoSlot('B', 4, 0)]
     const weights: Record<string, number> = {
-      'power_type|plyometric': 2, 'power_type|ballistic': 1,
-      'plyo_direction|vertical': 3, 'plyo_direction|horizontal': 2, 'plyo_direction|lateral': 2, 'plyo_direction|rotational': 1,
+      'power_type|max_jump': 2, 'power_type|swing': 1,
+      'plyo_direction|vertical': 2, 'plyo_direction|horizontal': 2, 'plyo_direction|lateral': 2, 'plyo_direction|rotational': 3,
     }
     const { quotaBySlot, softTargetBySlot } = quotasForSlots(slots, (d, k) => weights[`${d}|${k}`] ?? 0)
     const power = slots.map((s) => quotaBySlot.get(s.key))
-    expect(power.filter((k) => k === 'plyometric')).toHaveLength(3)
-    expect(power.filter((k) => k === 'ballistic')).toHaveLength(1)
-    // Richtungen unabhängig verteilt (je Schlüssel mit Gewicht ≥ 1 einer), nur als weiches Ziel.
-    expect(new Set(slots.map((s) => softTargetBySlot.get(s.key)))).toEqual(new Set(['vertical', 'horizontal', 'lateral', 'rotational']))
+    expect(power.filter((k) => k === 'max_jump')).toHaveLength(3)
+    expect(power.filter((k) => k === 'swing')).toHaveLength(1)
+    // Richtung nach der Power-Art (18.12.): Rotation nur auf dem Schwung-Platz,
+    // die Sprung-Plätze teilen sich vertical/horizontal/lateral.
+    const swingSlot = slots.find((s) => quotaBySlot.get(s.key) === 'swing')!
+    expect(softTargetBySlot.get(swingSlot.key)).toBe('rotational')
+    expect(new Set(slots.filter((s) => s !== swingSlot).map((s) => softTargetBySlot.get(s.key)))).toEqual(new Set(['vertical', 'horizontal', 'lateral']))
     expect([...quotaBySlot.values()].some((k) => ['vertical', 'horizontal', 'lateral', 'rotational'].includes(k))).toBe(false)
   })
 })

@@ -103,6 +103,11 @@ export function buildMobilitySession(input: {
   /** Übungen über ihrem Höchstlevel (als Hauptübung zu leicht): nur für
    *  Einstieg und Dehnungen, nie für den Hauptteil. */
   frameExercises?: V2Exercise[]
+  /** Generator v3 (Auffüllen, 18.12.): zusätzliche Übungen im Hauptteil. */
+  extraMain?: number
+  /** Generator v3 (18.12.): höchstens eine Übung je Familie in der Einheit
+   *  (KB- und DB-Loaded-Cossack). Ohne Angabe wie bisher (v2). */
+  familyOf?: (e: V2Exercise) => string
 }): { session: PlannedSessionLike; notes: string[] } | null {
   const { day, exercises, orderIndex } = input
   const pool = exercises.filter((e) => e.category_slug === 'mobility').sort(byIntensityThenSlug)
@@ -116,13 +121,30 @@ export function buildMobilitySession(input: {
   // richten sich nach den Bereichen des Hauptteils. Picks rotieren mit
   // planCount. Der Pool ist bereits level-/equipment-gefiltert — wer keine
   // Loaded-Varianten sehen darf, bekommt aktive Übungen ohne Last.
-  const shape = MOBILITY_SHAPE[day.minutes <= MOBILITY_SHORT_MAX_MINUTES ? 'short' : 'full']
+  const baseShape = MOBILITY_SHAPE[day.minutes <= MOBILITY_SHORT_MAX_MINUTES ? 'short' : 'full']
+  const shape = { ...baseShape, main: baseShape.main + (input.extraMain ?? 0) }
   const offset = input.planCount ?? 0
   const used = new Set<string>()
+  const usedFamilies = new Set<string>()
+  const familyOf = input.familyOf
+  /** Je Familie nur die erste Kandidatin (Reihenfolge bleibt), ohne schon gewählte Familien. */
+  const onePerFamily = (cands: V2Exercise[]): V2Exercise[] => {
+    if (!familyOf) return cands
+    const seen = new Set(usedFamilies)
+    return cands.filter((e) => {
+      const f = familyOf(e)
+      if (seen.has(f)) return false
+      seen.add(f)
+      return true
+    })
+  }
   const take = (cands: V2Exercise[], n: number): V2Exercise[] => {
     if (n <= 0) return []
-    const picks = rotatedPoolWindow(cands.filter((e) => !used.has(e.slug)), offset, n)
-    for (const p of picks) used.add(p.slug)
+    const picks = rotatedPoolWindow(onePerFamily(cands.filter((e) => !used.has(e.slug))), offset, n)
+    for (const p of picks) {
+      used.add(p.slug)
+      if (familyOf) usedFamilies.add(familyOf(p))
+    }
     return picks
   }
   /** Erst Kandidaten, die die Bedingung erfüllen; der Rest füllt nur auf. */

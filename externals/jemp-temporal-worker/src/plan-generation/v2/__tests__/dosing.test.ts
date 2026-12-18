@@ -151,6 +151,17 @@ describe('resolveDosing — Seiten und Deckel', () => {
     const ex = exercise({ dosing_override: { max_reps: 6 } })
     expect(dose({ blockType: 'lower_strength', role: 'normal', exercise: ex })).toBe('2x5-6 r120')
   })
+  it('Rolle beginner: 3 Sätze auch an reduzierten Tagen (Einsteiger 3 × 8–10)', () => {
+    const rules = [{ block_type: 'lower_strength', goal: null, slot: 'beginner', stufe: 1 as const, unit: 'reps' as const, sets: 3, reps_min: 8, reps_max: 10, seconds: null, rest_seconds: 90 }]
+    const r = resolve({ blockType: 'lower_strength', role: 'beginner', mode: 'reduced', rules, exercise: exercise({}) })
+    expect([r.sets, r.repsMin, r.repsMax, r.restSeconds]).toEqual([3, 8, 10, 90])
+  })
+  it('min_reps: schwer 3–5 wird 5–8, eine Spanne darüber bleibt (DB Bulgarian Split Squat)', () => {
+    const ex = exercise({ dosing_override: { min_reps: 5 } })
+    expect(dose({ blockType: 'lower_strength', role: 'heavy', exercise: ex })).toBe('3x5-8 r180')
+    expect(dose({ blockType: 'lower_strength', role: 'normal', exercise: ex })).toBe('2x5-8 r120')
+    expect(dose({ blockType: 'lower_strength', role: 'light', exercise: ex })).toBe('2x8-10 r75')
+  })
   it('der Deckel greift nach dem reduced-Abzug', () => {
     const ex = exercise({ plyo_slot: 'explosive', dosing_override: { max_sets: 3 } })
     // Stufe 2 (4x4) → reduced 3 Sätze → Deckel 3 lässt es bei 3
@@ -194,7 +205,7 @@ describe('Startwerte', () => {
 })
 
 describe('deloadSets', () => {
-  it.each([[7, 5], [5, 4], [4, 3], [3, 2], [2, 1], [1, 1]])('%i Sätze → %i', (sets, expected) => {
+  it.each([[7, 4], [5, 3], [4, 2], [3, 2], [2, 1], [1, 1]])('halbiert, aufgerundet, min. 1: %i Sätze → %i', (sets, expected) => {
     expect(deloadSets(sets)).toBe(expected)
   })
 })
@@ -204,13 +215,11 @@ describe('resolveDosing — deload', () => {
     expect(stufeFor(5, 'deload')).toBe(3)
     expect(stufeFor(0, 'deload')).toBe(1)
   })
-  it('senkt nur die Sätze, Wdh., Sekunden und Pause bleiben wie bei normal', () => {
+  it('wie normal — halbiert wird erst nach den Zusatzsätzen (applyDeloadSets, 18.12.)', () => {
     const over = { blockType: 'lower_strength', role: 'heavy' as const, completedCount: 0 }
-    expect(dose({ ...over, mode: 'normal' })).toBe('3x3-5 r180')
-    expect(dose({ ...over, mode: 'deload' })).toBe('2x3-5 r180')
+    expect(dose({ ...over, mode: 'deload' })).toBe(dose({ ...over, mode: 'normal' }))
     const stufe3 = { ...over, completedCount: 4 }
-    expect(dose({ ...stufe3, mode: 'normal' })).toBe('4x3-5 r180')
-    expect(dose({ ...stufe3, mode: 'deload' })).toBe('3x3-5 r180')
+    expect(dose({ ...stufe3, mode: 'deload' })).toBe('4x3-5 r180')
   })
   it('Ein-Satz-Regeln bleiben bei 1', () => {
     expect(dose({ blockType: 'warmup', mode: 'deload' })).toBe('1x8-10 r0')
@@ -222,11 +231,11 @@ describe('resolveDosing — deload', () => {
 })
 
 describe('resolveDosing — deload auf reduced-Basis (v3, Spielwochen-Tag)', () => {
-  it('Stufe wie reduced, Sätze = deloadSets(reduced-Sätze), Wdh./Pause wie reduced', () => {
+  it('Stufe und Sätze wie reduced (halbiert wird danach), Wdh./Pause wie reduced', () => {
     const ex = exercise({ plyo_slot: 'explosive' })
     // Stufe 3 → reduced Stufe 2: 4x4 → reduced 3x4
     expect(dose({ exercise: ex, completedCount: 4, mode: 'reduced' })).toBe('3x4 r105')
-    expect(dose({ exercise: ex, completedCount: 4, mode: 'deload', reducedBase: true })).toBe('2x4 r105')
+    expect(dose({ exercise: ex, completedCount: 4, mode: 'deload', reducedBase: true })).toBe('3x4 r105')
     expect(stufeFor(4, 'deload', true)).toBe(2)
   })
   it('ohne mode deload wirkungslos', () => {

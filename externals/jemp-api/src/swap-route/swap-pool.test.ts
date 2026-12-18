@@ -19,9 +19,14 @@ function mkEx(over: Partial<V2Exercise>): V2Exercise {
     is_sport_specific: false, preferred: false, ...over,
   }
 }
+// Seit 18.12. ist eine Übung ohne Ort-Zuordnung nirgends erlaubt: in den Tests
+// hat jede Übung standardmäßig einen Ort (Gym), sofern sie nicht eigens gesetzt ist.
+class EnvWithDefault extends Map<string, Set<string>> {
+  get(id: string): Set<string> | undefined { return super.has(id) ? super.get(id) : new Set(['env_gym']) }
+}
 function mkMaps(over: Partial<ExerciseFilterMaps> = {}): ExerciseFilterMaps {
   return {
-    envByExercise: new Map(), equipByExercise: new Map(),
+    envByExercise: new EnvWithDefault(), equipByExercise: new Map(),
     userEnvs: new Set(), userEquip: new Set(), equipmentEnvs: new Map(),
     levelByCategoryId: new Map([['cat_strength', 50]]), hasLevelData: true, ...over,
   }
@@ -378,4 +383,17 @@ test('v3: light_only scheidet am schweren Slot aus, im normalen nicht', () => {
   assert.equal(heavy.alternatives.length, 0)
   const normal = buildSwapPool({ ...v3Input([cur, lo], cur, 'lower_strength', 'knee_dominant', 'normal'), injuryExclusions: exclusions })
   assert.deepEqual(normal.alternatives.map(a => a.slug), ['front_squat'])
+})
+
+test('Ohne Ort-Zuordnung keine Alternative (18.12., 1000er-Limit auf Prod)', () => {
+  const cur = withCat(mkEx({ slug: 'barbell_row', strength_pattern: 'pull_horizontal' }))
+  const placed = withCat(mkEx({ slug: 'cable_row', strength_pattern: 'pull_horizontal' }))
+  const unplaced = withCat(mkEx({ slug: 'seated_row', strength_pattern: 'pull_horizontal' }))
+  const envByExercise = new EnvWithDefault([[unplaced.id, new Set<string>()]])
+  const r = buildSwapPool({
+    exercises: [cur, placed, unplaced], maps: mkMaps({ envByExercise }), sportGate: gate, dayEnvId: 'env_gym',
+    blockTypeSlug: 'upper_strength', currentExercise: cur,
+    assignedPattern: 'pull_horizontal', patternEmphasis: 'normal',
+  })
+  assert.deepEqual(r.alternatives.map(a => a.slug), ['cable_row'])
 })

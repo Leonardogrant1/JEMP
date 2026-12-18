@@ -45,6 +45,13 @@ describe('Leichte Ergänzung im Kraftblock (03.12.)', () => {
     expect(slugs(blocks[0])).toEqual(['conventional_deadlift', 'bulgarian_split_squat'])
     expect(blocks[0].exercises.map((e) => e.order_index)).toEqual([0, 1])
   })
+  it('einbeinige Variante ist eine eigene Familie (18.12.: SL RDL nach Deadlift bleibt)', () => {
+    // prepare-v2 liefert für einseitige Übungen dayFamily → 'deadlift:einseitig'.
+    const meta = { ...META, familyBySlug: { ...META.familyBySlug, sl_romanian_deadlift: 'deadlift:einseitig' } }
+    const blocks = [blk('lower_strength', ['conventional_deadlift', 'bulgarian_split_squat', 'sl_romanian_deadlift'])]
+    expect(settleStrengthAdditions(blocks, { lower_strength: [] }, LOWER, meta)).toEqual([])
+    expect(slugs(blocks[0])).toEqual(['conventional_deadlift', 'bulgarian_split_squat', 'sl_romanian_deadlift'])
+  })
   it('ohne Spalte entscheidet weiter der Name (Equipment-Variante)', () => {
     const blocks = [blk('lower_strength', ['conventional_deadlift', 'bulgarian_split_squat', 'dumbbell_bulgarian_split_squat'])]
     settleStrengthAdditions(blocks, { lower_strength: ['hip_thrust'] }, LOWER, META)

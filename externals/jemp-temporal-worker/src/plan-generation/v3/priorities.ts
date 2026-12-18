@@ -1,5 +1,5 @@
 // Generator v3: Prioritäten-Auflösung (Spec 4.3): Sport > Gruppe > general > 1.
-import type { PriorityDimension, PriorityRow } from './types'
+import { MINI_PLYO_KINDS, type PriorityDimension, type PriorityRow } from './types'
 
 const PATTERNS = ['knee_dominant', 'hinge', 'push', 'pull']
 const PLANES = ['sagittal', 'frontal', 'transverse']
@@ -11,7 +11,15 @@ export const DIMENSION_KEYS: Record<PriorityDimension, string[]> = {
   core_plane: ['sagittal', 'frontal', 'transverse'],
   conditioning_format: ['extensive', 'intensive', 'rounds'],
   sprint_type: ['acceleration', 'max_velocity', 'resisted'],
-  power_type: ['plyometric', 'ballistic'],
+  // Dimension heißt weiter power_type, die Schlüssel sind die Power-Arten (powerKind).
+  power_type: ['swing', 'max_jump', 'quick_feet'],
+  // Kein Kontingent: nur das Gewicht zählt (Leiter im Warm-up/Plyo-Block ja/nein).
+  footwork: ['ladder'],
+  // Kein Kontingent: Gewicht der Ziehen-Seite (v2/strength-balance pullRatioForWeight),
+  // overhead > 0 = Überkopfdrücken Pflicht (balance.ts).
+  strength_balance: ['pull', 'overhead'],
+  // Kein Kontingent: Mini-Plyo-Arten am Oberkörper-Tag (fill.ts miniPlyoKinds).
+  mini_plyo: [...MINI_PLYO_KINDS],
 }
 
 const DEFAULT_WEIGHT = 1

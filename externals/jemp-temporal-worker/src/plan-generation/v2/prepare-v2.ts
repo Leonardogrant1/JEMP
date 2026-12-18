@@ -77,7 +77,10 @@ export function shouldUseV2(rows: Array<{ set_by_wizard: boolean }>): boolean {
   return rows.some((r) => r.set_by_wizard)
 }
 
-import { makeExerciseFilter, makeSportGate, type ExerciseFilterMaps } from './exercise-filter'
+import { inSportGroups, makeExerciseFilter, makeSportGate, warnMissingEnvironments, type ExerciseFilterMaps } from './exercise-filter'
+import { selectAll } from '../select-all'
+import { dayFamily } from '../v3/family'
+import { defaultEnvironmentId, environmentForDay } from '../day-environment'
 export { makeExerciseFilter, makeSportGate, type ExerciseFilterMaps }
 
 export type PlanGenerationInputV2 = PlanGenerationInput & {
@@ -156,14 +159,17 @@ export async function prepareGenerationV2(
   const notes: string[] = []
 
   // ── 1. Exercises incl. v2 metadata, filtered for the user ────────────────
-  const [{ data: exerciseRows }, { data: exerciseEnvRows }, { data: exerciseEquipRows }, { data: exerciseBlockRows }, { data: environmentRows }, { data: exerciseContraindicationRows, error: exerciseContraindicationsError }] = await Promise.all([
-    supabase.from('exercises').select('id, slug, name, body_region, dominant_region, strength_pattern, plyo_type, plyo_slot, plyo_direction, isometric_type, family, one_rm_metric_id, load_adds_bodyweight, dosing_override, core_type, sprint_type, covered_patterns, laterality, min_level, max_level, intensity_score, measurement_type, exercise_type, mobility_type, movement_type, is_explosive, is_sport_specific, categories(id, slug)').eq('is_live', true),
-    supabase.from('exercise_environments').select('exercise_id, environment_id'),
-    supabase.from('exercise_equipments').select('exercise_id, equipment_id'),
-    supabase.from('exercise_blocks').select('exercise_id, block_types(slug)'),
+  // Katalog-Tabellen seitenweise (selectAll): über 1000 Zeilen schnitte PostgREST still ab.
+  const [{ data: exerciseRows }, { data: exerciseEnvRows, error: exerciseEnvError }, { data: exerciseEquipRows }, { data: exerciseBlockRows }, { data: environmentRows }, { data: exerciseContraindicationRows, error: exerciseContraindicationsError }] = await Promise.all([
+    selectAll((from, to) => supabase.from('exercises').select('id, slug, name, body_region, dominant_region, strength_pattern, plyo_type, plyo_slot, plyo_direction, isometric_type, family, one_rm_metric_id, load_adds_bodyweight, dosing_override, core_type, sprint_type, covered_patterns, laterality, min_level, max_level, intensity_score, measurement_type, exercise_type, mobility_type, movement_type, is_explosive, is_sport_specific, categories(id, slug)').eq('is_live', true).order('id').range(from, to)),
+    selectAll((from, to) => supabase.from('exercise_environments').select('exercise_id, environment_id').order('exercise_id').order('environment_id').range(from, to)),
+    selectAll((from, to) => supabase.from('exercise_equipments').select('exercise_id, equipment_id').order('id').range(from, to)),
+    selectAll((from, to) => supabase.from('exercise_blocks').select('exercise_id, block_types(slug)').order('id').range(from, to)),
     supabase.from('environments').select('id, slug'),
-    supabase.from('exercise_contraindications').select('exercise_id, contraindication_tags(slug)'),
+    selectAll((from, to) => supabase.from('exercise_contraindications').select('exercise_id, contraindication_tags(slug)').order('exercise_id').order('contraindication_tag_id').range(from, to)),
   ])
+  // Ohne Ort gilt eine Übung als nirgends erlaubt — ein Ladefehler sperrte sonst den ganzen Katalog.
+  if (exerciseEnvError) throw new Error(`Failed to load exercise environments: ${exerciseEnvError.message}`)
   // Safety-critical: a DB error on exercise_contraindications must not
   // be indistinguishable from "no contraindications" (fail-open risk).
   if (exerciseContraindicationsError) {
@@ -180,14 +186,14 @@ export async function prepareGenerationV2(
   }
   // exercise_regions (10.10.): betroffene Regionen inkl. primary/secondary —
   // eigener Call, damit der destrukturierte Promise.all-Block lesbar bleibt.
-  const { data: exerciseRegionRows } = await supabase.from('exercise_regions').select('exercise_id, region, role')
+  const { data: exerciseRegionRows } = await selectAll((from, to) => supabase.from('exercise_regions').select('exercise_id, region, role').order('exercise_id').order('region').range(from, to))
 
   // Conditioning-Formate (Spec 2026-10-10 §3): Gewichte je Sportgruppe + Plan-
   // Zähler für die deterministische Format-Rotation. null-Count → 0 (erster Plan).
   const [{ data: weightRows }, { count: planCountRaw }, { data: sportGroupRows }, { data: planeRows }] = await Promise.all([
     supabase.from('sport_conditioning_weights').select('group_name, format, weight'),
     supabase.from('workout_plans').select('id', { count: 'exact', head: true }).eq('user_id', input.user_id),
-    supabase.from('exercise_sport_groups').select('exercise_id, sport_group'),
+    selectAll((from, to) => supabase.from('exercise_sport_groups').select('exercise_id, sport_group').order('exercise_id').order('sport_group').range(from, to)),
     supabase.from('sport_plane_weights').select('group_name, pattern, plane, weight'),
   ])
   // Gate + Präferenz (QA 10.10.): is_sport_specific=true → nur für zugeordnete
@@ -197,7 +203,7 @@ export async function prepareGenerationV2(
     if (!sportGroupsByExercise.has(r.exercise_id)) sportGroupsByExercise.set(r.exercise_id, new Set())
     sportGroupsByExercise.get(r.exercise_id)!.add(r.sport_group)
   }
-  const sportGate = makeSportGate(sportGroupsByExercise, input.sport_group_name || undefined)
+  const sportGate = makeSportGate(sportGroupsByExercise, input.sport_group_name || undefined, input.athletic_group)
   const conditioningWeights = resolveConditioningWeights(weightRows ?? [], input.sport_group_name || undefined)
   const priorPlans = planCountRaw ?? 0
   const sessionFormat = pickSessionFormat(conditioningWeights, priorPlans)
@@ -257,6 +263,7 @@ export async function prepareGenerationV2(
     if (!envByExercise.has(r.exercise_id)) envByExercise.set(r.exercise_id, new Set())
     envByExercise.get(r.exercise_id)!.add(r.environment_id)
   }
+  warnMissingEnvironments(exerciseRows ?? [], envByExercise, 'v2')
   const equipByExercise = new Map<string, Set<string>>()
   for (const r of exerciseEquipRows ?? []) {
     if (!equipByExercise.has(r.exercise_id)) equipByExercise.set(r.exercise_id, new Set())
@@ -351,7 +358,7 @@ export async function prepareGenerationV2(
     movement_type: row.movement_type ?? 'sagittal', is_explosive: row.is_explosive ?? false,
     regions: regionsByExercise.get(row.id) ?? null,
     is_sport_specific: row.is_sport_specific ?? false,
-    preferred: !!input.sport_group_name && (sportGroupsByExercise.get(row.id)?.has(input.sport_group_name) ?? false),
+    preferred: inSportGroups(sportGroupsByExercise.get(row.id), input.sport_group_name, input.athletic_group),
     light_only: injuryExclusions.lightOnlyIds.has(row.id),
   })
 
@@ -360,9 +367,12 @@ export async function prepareGenerationV2(
   // Tages-Umgebungen (Lückenschluss 08.10.): hat ein Tag eine feste Umgebung,
   // zählen nur dort erlaubte Übungen und dort verfügbares Equipment.
   const dayEnvById = new Map((input.day_environments ?? []).map((de) => [de.day_of_week, de.environment_id]))
+  // Ort je Tag (18.12.): erst der Ort, dann die Übungen — auch ohne festen Tages-Ort.
+  // Vorher zog ein solcher Tag aus allen Orten, und save-plan schrieb den ersten Ort dran.
+  const envForDay = environmentForDay(dayEnvById, defaultEnvironmentId(filterMaps, allowedRows.filter(sportGate), equipmentSlugById))
   const byEnvCache = new Map<string, V2Exercise[]>()
   const exercisesForDay = (dayOfWeek: number): V2Exercise[] => {
-    const envId = dayEnvById.get(dayOfWeek)
+    const envId = envForDay(dayOfWeek)
     if (!envId) return exercises
     if (!byEnvCache.has(envId)) {
       byEnvCache.set(envId, allowedRows.filter(sportGate).filter(makeExerciseFilter(filterMaps, envId)).map(toV2))
@@ -374,7 +384,7 @@ export async function prepareGenerationV2(
   // Mindestlevel, Equipment und Umgebung gelten unverändert.
   const frameCache = new Map<string, V2Exercise[]>()
   const frameExtrasForDay = (dayOfWeek: number): V2Exercise[] => {
-    const envId = dayEnvById.get(dayOfWeek) ?? null
+    const envId = envForDay(dayOfWeek)
     const key = envId ?? '*'
     if (!frameCache.has(key)) {
       const strict = makeExerciseFilter(filterMaps, envId)
@@ -396,7 +406,6 @@ export async function prepareGenerationV2(
   // Extensiv-Lauf-Anker (Spec §1.1): easy_jog lebt in der sprints-Kategorie und
   // wird wie im Speed-Builder direkt geholt, nicht über den Conditioning-Pool.
   const easyJog = speedExercises.find((e) => e.slug === 'easy_jog') ?? null
-  const userHasOutdoor = outdoorEnvId !== null && input.environment_ids.includes(outdoorEnvId)
 
   // ── 2. Measured sprint value within the aging window (max-velocity gate) ──
   const since = new Date(Date.now() - MEASURED_SPRINT_MAX_AGE_DAYS * 24 * 60 * 60 * 1000).toISOString()
@@ -480,17 +489,18 @@ export async function prepareGenerationV2(
         weightedSlugs: new Set(dayExercises
           .filter((e) => e.mobility_type === 'loaded' && isWeightLoaded(equipmentSlugsOf(e.id))).map((e) => e.slug)),
       })
-      if (r) prebuiltSessions.push(r.session)
+      if (r) prebuiltSessions.push(withEnvironment(r.session, envForDay(day.day_of_week)))
       else notes.push(`Mobility-Session Tag ${day.day_of_week}: Pool zu klein — Session entfällt`)
     } else if (day.session_type === 'conditioning') {
-      const dayEnvIsOutdoor = dayEnvById.get(day.day_of_week) === outdoorEnvId && outdoorEnvId !== null
+      // Lauf-Anker nur an einem Outdoor-Tag: der Ort steht vor den Übungen fest (18.12.).
+      const dayEnvIsOutdoor = envForDay(day.day_of_week) === outdoorEnvId && outdoorEnvId !== null
       const r = buildConditioningSession({
         day, exercises: dayExercises, orderIndex: orderIndex++,
         format: sessionFormat, planCount: priorPlans,
         sportGroup: input.sport_group_name || undefined,
-        runAnchor: (dayEnvIsOutdoor || userHasOutdoor) ? easyJog : null,
+        runAnchor: dayEnvIsOutdoor ? easyJog : null,
       })
-      if (r) { prebuiltSessions.push(r.session); notes.push(...r.notes.map((n) => `Tag ${day.day_of_week}: ${n}`)) }
+      if (r) { prebuiltSessions.push(withEnvironment(r.session, envForDay(day.day_of_week))); notes.push(...r.notes.map((n) => `Tag ${day.day_of_week}: ${n}`)) }
       else notes.push(`Conditioning-Session Tag ${day.day_of_week}: Pool zu klein — Session entfällt`)
     }
   }
@@ -649,7 +659,9 @@ export async function prepareGenerationV2(
       // die im Pool — für die Wochen-Regel).
       strengthAdditions: {
         reservedHeavySlugs: [...new Set([...reservedHeavy.values()].flatMap((slugs) => [...slugs]))].sort(),
-        familyBySlug: Object.fromEntries(dayExercises.filter((e) => e.family).map((e) => [e.slug, e.family!])),
+        // Einseitig ist eine eigene Familie (18.12., wie v3/family.ts): Single-Leg RDL
+        // (family deadlift) bleibt neben einem schweren Deadlift wählbar.
+        familyBySlug: Object.fromEntries(dayExercises.filter((e) => e.family).map((e) => [e.slug, dayFamily(e)])),
         overcomingHalf: Object.fromEntries(dayExercises.filter(isOvercomingIsometric).map((e) => [e.slug, strengthHalf(e)])),
         allowLight: day.minutes >= LIGHT_ADDITION_MIN_MINUTES,
         lightPreferredSlugs: dayExercises.filter((e) => e.laterality === 'unilateral').map((e) => e.slug).sort(),
@@ -691,7 +703,7 @@ export async function prepareGenerationV2(
     return {
       spec: { day_of_week: workout.day_of_week, mode_slug: day.dose === 'maintenance' ? 'reduced' : 'full' },
       duration: { min: Math.max(20, day.minutes - 10), max: day.minutes },
-      environment_id: null,
+      environment_id: envForDay(workout.day_of_week),
       blockPools: [],
       bodyRegions: [],
       warmupExercisesString: '', warmupSlugs: '', warmupCategorySlugs: [],
@@ -735,4 +747,9 @@ export async function prepareGenerationV2(
     injuryConflicts,
     hypertrophyFocus: dosingGoal === 'hypertrophy',
   }
+}
+
+/** Einheit mit dem Ort, aus dem ihre Übungen stammen (18.12.); ohne Ort unverändert. */
+function withEnvironment<T extends object>(session: T, environmentId: string | null): T {
+  return environmentId ? { ...session, environment_id: environmentId } : session
 }

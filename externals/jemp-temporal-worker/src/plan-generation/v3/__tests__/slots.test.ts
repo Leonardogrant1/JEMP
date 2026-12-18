@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { blocksForWeekBlock, buildSlots, BLOCK_SLOTS } from '../slots'
+import { blocksForWeekBlock, buildSlots, BLOCK_SLOTS, plyoCapForLevel } from '../slots'
 import type { WeekLayout, PlannedWorkoutBlock } from '../../week-layout'
 
 const mkLayout = (
@@ -36,19 +36,23 @@ describe('buildSlots', () => {
     expect(strip('A')).toEqual(strip('B'))
   })
 
-  it('60 Minuten ohne leichten Slot, 90 Minuten mit', () => {
+  it('Basis ohne leichten Slot, auch bei 90 Minuten (Ergänzungen vergibt das Auffüllen)', () => {
     const b = () => [strength([['hinge', 'heavy'], ['push_vertical', 'normal']])]
-    const a = buildSlots(mkLayout([{ dow: 1, minutes: 60, blocks: b() }])).filter((s) => s.weekBlock === 'A')
-    expect(a.map((s) => s.emphasis)).toEqual(['heavy', 'normal'])
     const c = buildSlots(mkLayout([{ dow: 1, minutes: 90, blocks: b() }])).filter((s) => s.weekBlock === 'A')
-    expect(c.map((s) => s.emphasis)).toEqual(['heavy', 'normal', 'light'])
-    expect(c[2]).toMatchObject({ role: 'kraft', pattern: 'hinge' })
-    expect(c.map((x) => x.dimension)).toEqual([undefined, 'strength_plane', undefined])
+    expect(c.map((s) => s.emphasis)).toEqual(['heavy', 'normal'])
+    expect(c.map((x) => x.dimension)).toEqual([undefined, 'strength_plane'])
   })
 
   it('kein leichter Slot ohne schweres Muster', () => {
     const s = buildSlots(mkLayout([{ dow: 1, minutes: 90, blocks: [strength([['hinge', 'normal']])] }]))
     expect(s.filter((x) => x.emphasis === 'light')).toHaveLength(0)
+  })
+
+  it('Plyo-Obergrenze nach Level: Einsteiger 2, Mittel 3, Fortgeschritten 4', () => {
+    expect([plyoCapForLevel(10), plyoCapForLevel(29), plyoCapForLevel(30), plyoCapForLevel(59), plyoCapForLevel(60)]).toEqual([2, 2, 3, 3, 4])
+    const s = buildSlots(mkLayout([{ dow: 1, minutes: 60, blocks: [blk('plyo', 'lower', 'heavy')] }]), () => 2)
+      .filter((x) => x.weekBlock === 'A')
+    expect(s).toHaveLength(2)
   })
 
   it('Plyo: Variante, Dimension, +1 bei heavy', () => {
@@ -60,15 +64,15 @@ describe('buildSlots', () => {
     expect(s.every((x) => x.dimension === 'power_type' && x.softDimension === 'plyo_direction' && x.role === 'plyo')).toBe(true)
   })
 
-  it('Core/Accessory +1 ab 75 Minuten, Optional ohne Dimension', () => {
+  it('Core/Accessory je ein Platz unabhängig von der Dauer, Optional ohne Dimension', () => {
     const blocks = [blk('core'), blk('accessory'), blk('optional')]
     const n = (m: number, bt: string) =>
       buildSlots(mkLayout([{ dow: 1, minutes: m, blocks }])).filter((x) => x.weekBlock === 'A' && x.blockType === bt)
     expect(n(60, 'core')).toHaveLength(BLOCK_SLOTS.core)
-    expect(n(75, 'core')).toHaveLength(BLOCK_SLOTS.core + 1)
-    expect(n(75, 'accessory')).toHaveLength(BLOCK_SLOTS.accessory + 1)
-    expect(n(75, 'core')[0].dimension).toBe('core_plane')
-    expect(n(75, 'accessory')[0].dimension).toBe('accessory_focus')
+    expect(n(90, 'core')).toHaveLength(BLOCK_SLOTS.core)
+    expect(n(90, 'accessory')).toHaveLength(BLOCK_SLOTS.accessory)
+    expect(n(90, 'core')[0].dimension).toBe('core_plane')
+    expect(n(90, 'accessory')[0].dimension).toBe('accessory_focus')
     const o = n(60, 'optional')
     expect(o).toHaveLength(BLOCK_SLOTS.optional)
     expect(o[0].dimension).toBeUndefined()

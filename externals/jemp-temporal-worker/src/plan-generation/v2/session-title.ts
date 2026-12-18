@@ -61,6 +61,9 @@ export function trainingSessionTitle(blocks: TitleBlock[], _day: TitleDay): stri
  * Ergänzungen sind immer dabei und bleiben ungenannt. Ersetzt die frühere
  * LLM-Beschreibung (Jargon, teils Englisch, für die App nicht übersetzbar).
  */
+/** MD-1 (v3, 18.12.): feste Beschreibung statt der Bausteine. */
+export const MATCH_PREP_DESCRIPTION = 'Spielvorbereitung: kurz und locker, damit du morgen frisch bist.'
+
 export function trainingSessionDescription(blocks: TitleBlock[], opts: { conditioning: boolean }): string {
   const parts: string[] = []
   for (const b of blocks) {

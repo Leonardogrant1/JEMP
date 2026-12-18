@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import type { PlannedSessionLike } from '../../v2/build-speed-session'
-import { checkPlanProperties, type PlanChecksContext } from '../plan-checks'
+import { checkPlanProperties, checkPlanWarnings, type PlanChecksContext } from '../plan-checks'
 
 type Session = PlannedSessionLike & { week_index: number }
 type RowOver = { slot_key?: string; assigned_pattern?: string | null; pattern_emphasis?: string | null }
@@ -145,6 +145,13 @@ describe('checkPlanProperties', () => {
     expect(v).toEqual([expect.stringMatching(/Woche 4.*Woche 3.*Dienstag|Woche 4.*Tag 2/)])
   })
 
+  it('Woche 4 muss Woche 3 vollständig übernehmen (18.12.): eine fehlende Übung ist ein Verstoß', () => {
+    const plan = cleanPlan()
+    const w4 = plan[6]
+    plan[6] = { ...w4, blocks: w4.blocks.map((b, i) => (i === w4.blocks.length - 1 ? { ...b, exercises: b.exercises.slice(0, -1) } : b)) }
+    expect(checkPlanProperties(plan, ctx).filter((m) => m.includes('Woche 4'))).toHaveLength(1)
+  })
+
   it('erlaubte Wiederholung: Pool erschöpft laut Note für genau Slug und Tag', () => {
     const plan = cleanPlan()
     plan[1] = session(1, 5, [{ type: 'core', rows: [row('nordic_curl', 0, { slot_key: 'A:5:core:0' })] }])
@@ -195,5 +202,71 @@ describe('checkPlanProperties', () => {
     // Muster am Tag ohne Kandidaten (gestrichen): entschuldigt.
     expect(checkPlanProperties(plan, { ...ctx, strickenSlotKeys: ['A:2:lower_strength:1'] })
       .some((m) => m.startsWith('Unterkörper-Kraft'))).toBe(false)
+  })
+})
+
+describe('checkPlanWarnings (18.12.)', () => {
+  const meta = {
+    back_squat: { strength_pattern: 'knee_dominant', laterality: 'bilateral', power_type: null },
+    split_squat: { strength_pattern: 'knee_dominant', laterality: 'unilateral', power_type: null },
+    rdl: { strength_pattern: 'hinge', laterality: 'bilateral', power_type: null },
+    sl_rdl: { strength_pattern: 'hinge', laterality: 'unilateral', power_type: null },
+    kb_swing: { strength_pattern: 'hinge', laterality: 'bilateral', power_type: 'ballistic' },
+    bench: { strength_pattern: 'push_horizontal', laterality: 'bilateral', power_type: null },
+    ohp: { strength_pattern: 'push_vertical', laterality: 'bilateral', power_type: null },
+    row: { strength_pattern: 'pull_horizontal', laterality: 'bilateral', power_type: null },
+    pull_up: { strength_pattern: 'pull_vertical', laterality: 'bilateral', power_type: null },
+  }
+  const ctx = (over: Partial<Parameters<typeof checkPlanWarnings>[1]> = {}) => ({
+    targetMinutesByDay: { 2: 60 }, beginner: false, pullRatioMin: 1, metaBySlug: meta, ...over,
+  })
+  const strengthDay = (week: number, lower: string[], upper: string[], filler = 4) => session(week, 2, [
+    { type: 'warmup', rows: [row('leg_swing', 0)] },
+    { type: 'lower_strength', rows: lower.map((s, i) => row(s, i, { pattern_emphasis: 'normal' })) },
+    { type: 'upper_strength', rows: upper.map((s, i) => row(s, i, { pattern_emphasis: 'normal' })) },
+    { type: 'core', rows: Array.from({ length: filler }, (_, i) => row(`core_${i}`, i)) },
+    { type: 'cooldown', rows: [row('couch_stretch', 0)] },
+  ])
+  const full = (week: number) => strengthDay(week, ['back_squat', 'split_squat', 'rdl', 'sl_rdl'], ['bench', 'ohp', 'row', 'pull_up'], 0)
+
+  it('ausgewogene Woche: keine Warnung', () => {
+    expect(checkPlanWarnings([full(1), full(3)], ctx())).toEqual([])
+  })
+  it('Übungszahl außerhalb der Spanne', () => {
+    const w = checkPlanWarnings([strengthDay(1, ['back_squat', 'split_squat', 'rdl', 'sl_rdl'], ['bench', 'ohp', 'row', 'pull_up'], 4)], ctx())
+    expect(w).toContain('Woche 1, Dienstag: 12 Übungen im Hauptteil, Ziel 8–10')
+  })
+  it('Drücken:Ziehen unter dem Minimum und fehlendes Oberkörper-Muster ab 60 min', () => {
+    const w = checkPlanWarnings([strengthDay(1, ['back_squat', 'split_squat', 'rdl', 'sl_rdl'], ['bench', 'ohp', 'row'], 1)], ctx({ pullRatioMin: 1.5 }))
+    expect(w).toContain('Woche 1: Drücken:Ziehen 2:1, Ziehen unter 1,5×')
+    expect(w).toContain('Woche 1: Oberkörper-Muster fehlt: pull_vertical')
+  })
+  it('Knie:Hinge außerhalb 0,8–1,25 und fehlende Unterkörper-Kombination; Swings zählen nicht', () => {
+    const w = checkPlanWarnings([strengthDay(1, ['back_squat', 'split_squat', 'back_squat', 'rdl', 'kb_swing'], ['bench', 'ohp', 'row', 'pull_up'], 0)], ctx())
+    expect(w).toContain('Woche 1: Knie:Hinge 3:1 außerhalb 0,8–1,25')
+    expect(w).toContain('Unterkörper-Muster fehlt in Woche 1: Hinge einbeinig')
+  })
+  it('Unterkörper-Muster: nur melden, wenn es in Block A UND B fehlt', () => {
+    const w1 = strengthDay(1, ['back_squat', 'rdl', 'sl_rdl'], ['bench', 'ohp', 'row', 'pull_up'], 1)
+    const w3 = strengthDay(3, ['split_squat', 'rdl', 'sl_rdl'], ['bench', 'ohp', 'row', 'pull_up'], 1)
+    expect(checkPlanWarnings([w1, w3], ctx()).filter((x) => x.includes('Unterkörper-Muster'))).toEqual([])
+    const w3b = strengthDay(3, ['back_squat', 'rdl', 'sl_rdl'], ['bench', 'ohp', 'row', 'pull_up'], 1)
+    expect(checkPlanWarnings([w1, w3b], ctx()).filter((x) => x.includes('Unterkörper-Muster'))).toEqual(['Unterkörper-Muster fehlt in Woche 1 und 3: Knie einbeinig'])
+  })
+  it('Knie:Hinge 3:2 bei fünf Plätzen ist so ausgeglichen wie möglich: keine Warnung', () => {
+    const w = checkPlanWarnings([strengthDay(1, ['back_squat', 'split_squat', 'back_squat', 'rdl', 'sl_rdl'], ['bench', 'ohp', 'row', 'pull_up'], 0)], ctx())
+    expect(w.filter((x) => x.includes('Knie:Hinge'))).toEqual([])
+  })
+  it('unter 60 min keine Muster-Pflicht; Einsteiger mit 3–5 Wdh.', () => {
+    const s = strengthDay(1, ['back_squat', 'rdl'], ['bench', 'row'], 2)
+    s.blocks[1].exercises[0].target_reps_min = 3
+    s.blocks[1].exercises[0].target_reps_max = 5
+    const w = checkPlanWarnings([s], ctx({ targetMinutesByDay: { 2: 45 }, beginner: true }))
+    expect(w).toEqual(['Woche 1, Dienstag: Einsteiger mit 3–5 Wdh. (back_squat)'])
+  })
+  it('MD-1: keine Mindestzahl an Übungen (nur Oberkörper leicht + Core)', () => {
+    const s = strengthDay(1, [], ['bench', 'row'], 1)
+    expect(checkPlanWarnings([s], ctx()).some((x) => x.includes('Übungen im Hauptteil'))).toBe(true)
+    expect(checkPlanWarnings([s], ctx({ dayBeforeGameDays: [2] })).some((x) => x.includes('Übungen im Hauptteil'))).toBe(false)
   })
 })

@@ -1,12 +1,12 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { makeExerciseFilter, makeSportGate, type ExerciseFilterMaps } from '../prepare-v2'
-import { usableEquipmentIds } from '../exercise-filter'
+import { usableEquipmentIds, warnMissingEnvironments } from '../exercise-filter'
 
 const row = (id: string) => ({ id, min_level: 1, max_level: 100, categories: { id: 'cat1' } })
 
 function maps(overrides: Partial<ExerciseFilterMaps> = {}): ExerciseFilterMaps {
   return {
-    envByExercise: new Map([['sprint30', new Set(['env_outdoor'])], ['sled', new Set(['env_gym', 'env_outdoor'])]]),
+    envByExercise: new Map([['sprint30', new Set(['env_outdoor'])], ['sled', new Set(['env_gym', 'env_outdoor'])], ['wall_drill', new Set(['env_gym'])]]),
     equipByExercise: new Map([['sled', new Set(['eq_sled'])]]),
     userEnvs: new Set(['env_gym', 'env_outdoor']),
     userEquip: new Set(['eq_sled']),
@@ -56,6 +56,40 @@ describe('makeExerciseFilter (per-day environments)', () => {
   })
 })
 
+describe('makeExerciseFilter — Übung ohne Ort-Zuordnung (18.12.)', () => {
+  // Bis 18.12. galt eine Übung ohne Zeile in exercise_environments als überall
+  // erlaubt; durch das 1000er-Limit fehlten auf Prod 15 Zuordnungen.
+  it('ist nirgends erlaubt — weder an einem Ort-Tag noch ohne Tages-Ort', () => {
+    expect(makeExerciseFilter(maps(), 'env_gym')(row('ohne_ort'))).toBe(false)
+    expect(makeExerciseFilter(maps(), null)(row('ohne_ort'))).toBe(false)
+    expect(makeExerciseFilter(maps({ userEnvs: new Set() }), null)(row('ohne_ort'))).toBe(false)
+  })
+  it('leere Ort-Menge zählt wie fehlende', () => {
+    const m = maps({ envByExercise: new Map([['leer', new Set<string>()]]) })
+    expect(makeExerciseFilter(m, null)(row('leer'))).toBe(false)
+  })
+})
+
+describe('warnMissingEnvironments', () => {
+  it('warnt einmal mit allen Übungen ohne Ort und gibt sie zurück', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const missing = warnMissingEnvironments(
+      [{ id: 'sled', slug: 'sled_push' }, { id: 'a', slug: 'ohne_ort_a' }, { id: 'b', slug: 'ohne_ort_b' }],
+      maps().envByExercise, 'v3',
+    )
+    expect(missing).toEqual(['ohne_ort_a', 'ohne_ort_b'])
+    expect(warn).toHaveBeenCalledTimes(1)
+    expect(warn.mock.calls[0][0]).toContain('[v3] 2 Übung(en) ohne Ort-Zuordnung')
+    warn.mockRestore()
+  })
+  it('schweigt, wenn alle Übungen einen Ort haben', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    expect(warnMissingEnvironments([{ id: 'sled', slug: 'sled_push' }], maps().envByExercise, 'v2')).toEqual([])
+    expect(warn).not.toHaveBeenCalled()
+    warn.mockRestore()
+  })
+})
+
 describe('makeSportGate (QA 10.10. — v2-Portierung des is_sport_specific-Gates)', () => {
 
   const map = new Map([['ex-1', new Set(['combat_sports'])]])
@@ -70,6 +104,14 @@ describe('makeSportGate (QA 10.10. — v2-Portierung des is_sport_specific-Gates
   })
   it('nicht-spezifisch passiert immer — Zuordnung wirkt dann nur als Präferenz', () => {
     expect(makeSportGate(map, undefined)({ id: 'ex-1', is_sport_specific: false })).toBe(true)
+  })
+  it('feine Gruppe (18.12.): Shadow Boxing für Striking und Hybrid, nicht für Grappling', () => {
+    const fine = new Map([['shadow', new Set(['combat_striking', 'combat_hybrid'])]])
+    const row = { id: 'shadow', is_sport_specific: true }
+    expect(makeSportGate(fine, 'combat_sports', 'combat_striking')(row)).toBe(true)
+    expect(makeSportGate(fine, 'combat_sports', 'combat_hybrid')(row)).toBe(true)
+    expect(makeSportGate(fine, 'combat_sports', 'combat_grappling')(row)).toBe(false)
+    expect(makeSportGate(fine, 'combat_sports')(row)).toBe(false)
   })
 })
 

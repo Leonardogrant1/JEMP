@@ -6,11 +6,15 @@ import type { WeekLayout } from '../week-layout'
 import type { V2Exercise } from '../v2/pool'
 import { buildSpeedSession, SPRINT_DISTANCE_M, type MainSprintType, type PlannedSessionLike } from '../v2/build-speed-session'
 import { buildConditioningSession, buildMobilitySession } from '../v2/build-simple-sessions'
+import { dayFamily } from './family'
 import type { ConditioningFormat, ConditioningWeights } from '../v2/conditioning-format'
 import { deloadSets } from '../v2/dosing'
+import type { DosingSnapshot } from '../v2/apply-dosing'
+import { isWarmupLadder, pickLadderDrills, WARMUP_LADDER_DOSE } from './candidates'
 import { allocateQuota, spreadQuota } from './quota'
+import { fillConditioningSession, fillMobilitySession, fillSpeedSession, type PrebuiltFill } from './prebuilt-fill'
 import { SCORE, seedRank } from './score'
-import type { Slot, WeekBlock } from './types'
+import type { Slot, V3Exercise, WeekBlock } from './types'
 
 /** Punktwert ohne Lastklasse: Sport-Präferenz und (bei v3-Übungen) Level-Nähe. */
 function prebuiltScore(ex: V2Exercise & { user_level?: number | null }): number {
@@ -80,6 +84,50 @@ export type PrebuiltBlockInput = {
   /** Format je Konditions-Tag (prebuiltKeysByDay aus conditioning_format). */
   formatByDay: Map<number, ConditioningFormat>
   seed: { userId: string; planCount: number }
+  /** Leiter am Ende des Sprint-Warm-ups (Leiter-Gewicht des Sports > 0, 18.12.). */
+  ladderWarmup?: boolean
+  /** Auffüllen und Zeitschätzung (18.12.); fehlt = Dauer aus den v2-Buildern. */
+  fill?: PrebuiltFill
+}
+
+const BUILD_UP_RUN = 'build_up_run'
+
+/** Sprint-Session (18.12.): 2–3 Leiter-Drills am Ende des Warm-ups, nach der
+ *  Mobilisation und dem Lauf-ABC, direkt vor den Steigerungsläufen. Nur Drills
+ *  mit Leiter im Pool (Equipment) und passendem Level; Sportstil filtert der Pool. */
+export function withLadderWarmup(session: PlannedSessionLike, pool: V2Exercise[], order: (p: V2Exercise[]) => V2Exercise[]): PlannedSessionLike {
+  const warmup = session.blocks.find((b) => b.block_type === 'warmup')
+  if (!warmup) return session
+  const taken = new Set(session.blocks.flatMap((b) => b.exercises.map((e) => e.exercise_slug)))
+  const cands = pool.filter((e) => {
+    const v3 = e as Partial<V3Exercise>
+    return isWarmupLadder({ plyo_slot: e.plyo_slot ?? null, roles: v3.roles ?? [], intensity_score: e.intensity_score })
+      && !taken.has(e.slug) && (v3.user_level == null || v3.user_level >= e.min_level)
+  })
+  const drills = pickLadderDrills(order(cands))
+  if (drills.length === 0) return session
+  const rows = drills.map((e) => ({
+    exercise_slug: e.slug, order_index: 0, notes: '',
+    target_sets: WARMUP_LADDER_DOSE.sets, target_reps_min: WARMUP_LADDER_DOSE.lengths, target_reps_max: WARMUP_LADDER_DOSE.lengths,
+    target_duration_seconds: -1, target_distance_meters: -1, target_rest_seconds: 0,
+    target_load_type: 'bodyweight' as const, target_load_value: -1,
+  }))
+  const at = warmup.exercises.findIndex((e) => e.exercise_slug === BUILD_UP_RUN)
+  const exercises = [...warmup.exercises]
+  exercises.splice(at === -1 ? exercises.length : at, 0, ...rows)
+  return {
+    ...session,
+    blocks: session.blocks.map((b) => b === warmup ? { ...b, exercises: exercises.map((e, i) => ({ ...e, order_index: i })) } : b),
+  }
+}
+
+/** Ab 2 auf die nächste gerade Zahl abrunden (3 → 2, 5 → 4); 1 bleibt. */
+const evenDown = (n: number): number => (n >= 2 ? n - (n % 2) : n)
+
+/** COD-Block der Speed-Session (18.12.): 4–6 Durchgänge je Drill, gerade Zahl, damit
+ *  beide Startrichtungen gleich oft vorkommen; 6 nur bei COD-Fokus 3. Pause 90 s. */
+export function codDoseV3(codLevel: number, maintenance: boolean): { sets: number; restSeconds: number } {
+  return { sets: !maintenance && codLevel >= 3 ? 6 : 4, restSeconds: 90 }
 }
 
 const isMainSprintType = (k: string | undefined): k is MainSprintType => k !== undefined && k in SPRINT_DISTANCE_M
@@ -107,18 +155,30 @@ export function buildPrebuiltForBlock(input: PrebuiltBlockInput): { sessions: Pl
         allowMaxVelocity: input.allowMaxVelocity, orderIndex: orderIndex++,
         environmentId: input.environmentId, sportGroup: input.sportGroup,
         order: orderFor(dow, 'speed'), mainSprintType,
+        // Nur echtes COD (Rolle cod): Leiter, Carioca und Shuffle sind Warm-up/Fußarbeit (18.12.).
+        codFilter: (e) => (e as Partial<V3Exercise>).roles?.includes('cod') ?? true,
+        codDose: ({ maintenance }) => codDoseV3(input.levels.cod, maintenance),
       })
-      if (r) { sessions.push(r.session); notes.push(...r.notes.map((n) => `${weekBlock} Tag ${dow}: ${n}`)) }
-      else notes.push(`${weekBlock} Speed-Session Tag ${dow}: Pool leer — Session entfällt`)
+      if (r) {
+        const withLadder = input.ladderWarmup ? withLadderWarmup(r.session, input.speedExercises, orderFor(dow, 'speed')) : r.session
+        sessions.push(input.fill
+          ? fillSpeedSession(withLadder, { ...input.fill, day, pool: input.speedExercises as V3Exercise[], order: orderFor(dow, 'speed') })
+          : withLadder)
+        notes.push(...r.notes.map((n) => `${weekBlock} Tag ${dow}: ${n}`))
+      } else notes.push(`${weekBlock} Speed-Session Tag ${dow}: Pool leer — Session entfällt`)
     } else if (day.session_type === 'mobility') {
       // Fensterrotation wie v2; A und B bekommen verschiedene Offsets.
-      const r = buildMobilitySession({
-        day, exercises: input.exercisesForDay(dow), orderIndex: orderIndex++,
+      const mobilityOrder = orderIndex++
+      const build = (extraMain: number) => buildMobilitySession({
+        day, exercises: input.exercisesForDay(dow), orderIndex: mobilityOrder,
         planCount: seed.planCount * 2 + (weekBlock === 'B' ? 1 : 0),
         frameExercises: input.frameExtrasForDay(dow),
         weightedSlugs: input.weightedSlugs,
-      })
-      if (r) sessions.push(r.session)
+        extraMain,
+        familyOf: dayFamily,
+      })?.session ?? null
+      const r = input.fill ? fillMobilitySession(build, day.minutes, input.fill.meta) : build(0)
+      if (r) sessions.push(r)
       else notes.push(`${weekBlock} Mobility-Session Tag ${dow}: Pool zu klein — Session entfällt`)
     } else if (day.session_type === 'conditioning') {
       const r = buildConditioningSession({
@@ -127,14 +187,27 @@ export function buildPrebuiltForBlock(input: PrebuiltBlockInput): { sessions: Pl
         sportGroup: input.sportGroup, runAnchor: input.runAnchorForDay(dow),
         order: orderFor(dow, 'conditioning'),
       })
-      if (r) { sessions.push(r.session); notes.push(...r.notes.map((n) => `${weekBlock} Tag ${dow}: ${n}`)) }
-      else notes.push(`${weekBlock} Conditioning-Session Tag ${dow}: Pool zu klein — Session entfällt`)
+      if (r) {
+        sessions.push(input.fill ? fillConditioningSession(r.session, day.minutes, input.fill.meta) : r.session)
+        notes.push(...r.notes.map((n) => `${weekBlock} Tag ${dow}: ${n}`))
+      } else notes.push(`${weekBlock} Conditioning-Session Tag ${dow}: Pool zu klein — Session entfällt`)
     }
   }
   return { sessions, notes }
 }
 
 const FRAME_BLOCKS = new Set(['warmup', 'cooldown'])
+
+/** Schnappschuss einer Woche-3-Zeile für Woche 4: Modus deload (bei reduced mit
+ *  reduced_base), Sätze halbiert. null ohne Schnappschuss. */
+function deloadSnapshot(e: PlannedSessionLike['blocks'][number]['exercises'][number]): DosingSnapshot | null {
+  const snap = (e as { resolved_dosing?: DosingSnapshot }).resolved_dosing
+  if (!snap) return null
+  return {
+    ...snap, mode: 'deload', sets: deloadSets(snap.sets),
+    ...(snap.mode === 'reduced' ? { reduced_base: true as const } : {}),
+  }
+}
 
 /** Deload (Spec 5.5) für Prebuilt-Sessions: deloadSets auf alle Blöcke außer
  *  Warm-up/Cool-down, auf Sätze und (falls gesetzt) Runden. Strecke, Sekunden
@@ -147,7 +220,11 @@ export function deloadPrebuilt(session: PlannedSessionLike): PlannedSessionLike 
       ? { ...b, exercises: b.exercises.map((e) => ({ ...e })) }
       : { ...b, exercises: b.exercises.map((e) => ({
         ...e,
-        target_sets: deloadSets(e.target_sets),
+        // COD: gerade Zahl, damit beide Startrichtungen gleich oft vorkommen (18.12.).
+        target_sets: b.block_type === 'cod' ? evenDown(deloadSets(e.target_sets)) : deloadSets(e.target_sets),
+        // Regel-dosierte Zeilen (Prophylaxe/Core der Sprint-Session): Schnappschuss im
+        // Modus deload, damit die Neu-Auflösung beim Öffnen ebenfalls halbiert.
+        ...(deloadSnapshot(e) ? { resolved_dosing: deloadSnapshot(e) } : {}),
         // Konditions-Zeilen tragen ihr Volumen in den Runden (sets = 1).
         ...(e.target_rounds != null && e.target_rounds > 0 ? { target_rounds: deloadSets(e.target_rounds) } : {}),
       })) }),

@@ -5,7 +5,7 @@
 import type { FinalWorkout, PlacedDay, WeekLayout } from '../week-layout'
 import { SPRINT_DISTANCE_M, type MainSprintType, type PlannedSessionLike } from '../v2/build-speed-session'
 import { buildConditioningFinisherBlock } from '../v2/build-simple-sessions'
-import { applyDosingRules, type DosingContext } from '../v2/apply-dosing'
+import { applyDeloadSets, applyDosingRules, withExtraSets, type DosingContext, type DosingSnapshot } from '../v2/apply-dosing'
 import { deloadSets, type DosingMode } from '../v2/dosing'
 import { capWarmupHolds, type MobilityMeta } from '../v2/frame-mobility'
 import { applyLoads, deloadLoad, type LoadContext, type LoadSnapshot } from '../v2/load'
@@ -13,10 +13,17 @@ import {
   capLightOnlyIntensity, dosingModeFor, enforceBodyweightLoads, enforceMeasurementTypes,
   flagAmrapExercises, zeroWarmupCooldownRest,
 } from '../v2/run-session-v2'
-import { trainingSessionDescription, trainingSessionTitle } from '../v2/session-title'
+import { MATCH_PREP_DESCRIPTION, trainingSessionDescription, trainingSessionTitle } from '../v2/session-title'
+import { WARMUP_LADDER_DOSE, powerKind } from './candidates'
+import { sessionMinutes } from './duration'
+import type { DayFill } from './fill'
 import { deloadPrebuilt } from './prebuilt'
 import { blocksForWeekBlock } from './slots'
 import type { Selection, WeekBlock } from './types'
+
+/** Reihenfolge im Plyo-Block (18.12.): Max-Sprung, schnelle Füße, Schwung/Wurf zuletzt. */
+const PLYO_ORDER: Record<string, number> = { max_jump: 0, quick_feet: 1, swing: 2 }
+const plyoRank = (s: Selection): number => (s.exercise ? PLYO_ORDER[powerKind(s.exercise) ?? 'quick_feet'] : 1)
 
 export type WeekIndex = 1 | 2 | 3 | 4
 
@@ -31,8 +38,16 @@ export type AssembleContext = {
   lightOnlySlugs: Set<string>
   mobilityMeta: MobilityMeta
   finisherPool: string[]
+  /** Finisher-Pool je Tag für Finisher, die das Auffüllen ergänzt (sonst finisherPool). */
+  finisherPoolForDay?: (dow: number) => string[]
   finisherFormat: 'intensive' | 'rounds'
   planCount: number
+  /** Übungen pro Seite (Zeitschätzung: Arbeit × 2). */
+  perSideSlugs?: Set<string>
+  /** Leiter-Drills (Warm-up-Dosis 1 × 2 Längen, Zeitschätzung je Länge). */
+  footworkSlugs?: Set<string>
+  /** Einsteiger (Kraft-Level < 30, 18.12.): Hauptübungen 3 × 8–10 (Rolle beginner), ohne Zusatzsätze. */
+  beginner?: boolean
 }
 
 export type FrameSelections = { warmup: Selection[]; cooldown: Selection[] }
@@ -44,6 +59,8 @@ export type AssembleInput = {
   frames: Map<string, FrameSelections>
   prebuilt: Record<WeekBlock, PlannedSessionLike[]>
   ctx: AssembleContext
+  /** Auffüllen je Trainingstag und Wochen-Block, Schlüssel `frameKey(weekBlock, dow)`. */
+  fills?: Map<string, DayFill>
 }
 
 export type AssembledSession = PlannedSessionLike & { week_index: WeekIndex }
@@ -66,6 +83,25 @@ const DISTANCE_DEFAULT = { sets: 2, meters: 20, rest: 60 }
 const PAUSE_BETWEEN_SETS = 90
 
 const FRAME_BLOCKS = new Set(['warmup', 'cooldown'])
+const STRENGTH_BLOCKS = new Set(['lower_strength', 'upper_strength'])
+
+/** Reihenfolge, in der ergänzte Blöcke in den Tag einsortiert werden. */
+const BLOCK_ORDER = ['warmup', 'plyo', 'lower_strength', 'upper_strength', 'core', 'accessory', 'optional', 'cooldown']
+
+type LayoutBlock = FinalWorkout['blocks'][number]
+
+/** Ergänzte Blöcke vor dem ersten Block einsortieren, der in BLOCK_ORDER später kommt. */
+export function withAddedBlocks(blocks: LayoutBlock[], added: Array<{ block_type: string; variant: string | null }>): LayoutBlock[] {
+  const out = [...blocks]
+  for (const a of added) {
+    if (out.some((b) => b.block_type === a.block_type)) continue
+    const rank = BLOCK_ORDER.indexOf(a.block_type)
+    const at = out.findIndex((b) => BLOCK_ORDER.indexOf(b.block_type) > rank)
+    const block = { block_type: a.block_type, ...(a.variant ? { variant: a.variant } : {}) } as LayoutBlock
+    out.splice(at === -1 ? out.length : at, 0, block)
+  }
+  return out
+}
 
 type Row = PlannedSessionLike['blocks'][number]['exercises'][number] & {
   selection_reason: string
@@ -99,7 +135,8 @@ function rowFor(sel: Selection, order: number, measurement: string | undefined):
     target_rest_seconds: distance ? DISTANCE_DEFAULT.rest : 0,
     target_load_type: 'bodyweight', target_load_value: -1,
     // Der leichte Slot bleibt über Begründung und slot_key erkennbar.
-    selection_reason: light ? `${sel.reason} · leichte Ergänzung` : sel.reason,
+    selection_reason: [sel.reason, light ? 'leichte Ergänzung' : null, slot.mini ? 'Mini-Plyo' : null]
+      .filter(Boolean).join(' · '),
     slot_key: slot.key,
     // Der leichte Slot zählt als Ergänzung: ohne Muster und Gewichtung dosiert
     // applyDosingRules ihn als light. 'light' selbst verbietet der DB-Check
@@ -120,6 +157,65 @@ function sprintRow(sel: Selection, day: PlacedDay): Row {
   }
 }
 
+/** Zusatzsätze (Auffüllen) auf die Hauptübungen der Kraftblöcke (schwer max. 5,
+ *  normal max. 4) und seit 18.12. auf Core und Accessory (max. 4) — lieber Sätze
+ *  als neue Übungen. Der Schnappschuss trägt sie als extra_sets, damit die
+ *  Neu-Auflösung beim Öffnen sie wieder auflegt (withExtraSets). */
+const SET_BONUS_BLOCKS = new Set(['core', 'accessory'])
+function addExtraSets(blocks: Block[], bonus: number): void {
+  for (const b of blocks) {
+    const strength = STRENGTH_BLOCKS.has(b.block_type)
+    if (!strength && !SET_BONUS_BLOCKS.has(b.block_type)) continue
+    for (const e of b.exercises) {
+      const snap = (e as { resolved_dosing?: DosingSnapshot }).resolved_dosing
+      // Kraft: nur Hauptübungen; Einsteiger (Rolle beginner) bleiben bei 3 Sätzen.
+      if (!snap || (strength && snap.role !== 'heavy' && snap.role !== 'normal')) continue
+      const sets = withExtraSets(snap.sets, snap.role, bonus)
+      if (sets === snap.sets) continue
+      e.target_sets = sets
+      ;(e as { resolved_dosing?: DosingSnapshot }).resolved_dosing = { ...snap, sets, extra_sets: sets - snap.sets }
+    }
+  }
+}
+
+/** Leiter im Warm-up: je Drill 2 Leiterlängen (18.12.). Ohne Schnappschuss — die
+ *  Warm-up-Regel (8–10 Wdh.) passt nicht auf Leiterlängen. */
+function doseWarmupLadder(blocks: Block[], footworkSlugs: Set<string> | undefined): void {
+  if (!footworkSlugs) return
+  for (const b of blocks) {
+    if (b.block_type !== 'warmup') continue
+    for (const e of b.exercises) {
+      if (!footworkSlugs.has(e.exercise_slug)) continue
+      e.target_sets = WARMUP_LADDER_DOSE.sets
+      e.target_reps_min = WARMUP_LADDER_DOSE.lengths
+      e.target_reps_max = WARMUP_LADDER_DOSE.lengths
+      e.target_duration_seconds = -1
+      e.target_rest_seconds = 0
+      delete (e as { resolved_dosing?: DosingSnapshot }).resolved_dosing
+    }
+  }
+}
+
+/** Puls-Phase am Anfang des Warm-ups (18.12.): 1 × 2,5 min am Stück. Ohne
+ *  Schnappschuss — die Warm-up-Regel (25 s) ist für Mobility gedacht.
+ *  Abwechselnde Übungen (High Knees) tragen die Vorgabe pro Seite: die Hälfte. */
+export const WARMUP_PULSE_SECONDS = 150
+
+function doseWarmupPulse(blocks: Block[], pulseSlugs: Set<string>, perSideSlugs: Set<string>): void {
+  for (const b of blocks) {
+    if (b.block_type !== 'warmup') continue
+    for (const e of b.exercises) {
+      if (!pulseSlugs.has(e.exercise_slug)) continue
+      e.target_sets = 1
+      e.target_reps_min = -1
+      e.target_reps_max = -1
+      e.target_duration_seconds = perSideSlugs.has(e.exercise_slug) ? WARMUP_PULSE_SECONDS / 2 : WARMUP_PULSE_SECONDS
+      e.target_rest_seconds = 0
+      delete (e as { resolved_dosing?: DosingSnapshot }).resolved_dosing
+    }
+  }
+}
+
 function buildTrainingSession(args: {
   workout: FinalWorkout
   day: PlacedDay
@@ -130,11 +226,24 @@ function buildTrainingSession(args: {
   orderIndex: number
   ctx: AssembleContext
   notes: string[]
+  fill?: DayFill
 }): AssembledSession {
-  const { workout, day, weekBlock, weekIndex, frame, ctx, notes } = args
+  const { workout, day, weekBlock, weekIndex, ctx, notes } = args
   const dow = day.day_of_week
   const deload = weekIndex === 4
-  const daySelections = args.selections.filter((s) => s.slot.weekBlock === weekBlock && s.slot.dayOfWeek === dow && s.exercise)
+  // Auffüllen dieser Woche (Woche 4 übernimmt Woche 3 vollständig). Zusatz-Plätze stehen
+  // nur in den Wochen, deren Auffüllen sie nennt; Cool-down-Extras in der genannten Zahl.
+  const fill = args.fill
+  const fillKeys = new Set((fill?.extraSlots ?? []).map((s) => s.key))
+  const removed = new Set(fill?.removedSlots ?? [])
+  const keep = (s: Selection) => (!s.slot.extra || fillKeys.has(s.slot.key)) && !removed.has(s.slot.key)
+  const extraCooldown = args.frame.cooldown.filter((s) => s.slot.extra).slice(0, fill?.extraCooldown ?? 0)
+  const frame = {
+    warmup: args.frame.warmup.filter((s) => !s.slot.extra),
+    cooldown: args.frame.cooldown.filter((s) => !s.slot.extra || extraCooldown.includes(s)),
+  }
+  const plannedBlocks = withAddedBlocks(workout.blocks, fill?.addedBlocks ?? [])
+  const daySelections = args.selections.filter((s) => s.slot.weekBlock === weekBlock && s.slot.dayOfWeek === dow && s.exercise && keep(s))
   const rowsOf = (sels: Selection[]): Row[] => sels.map((s, i) => rowFor(s, i, ctx.measurementBySlug[s.exercise!.slug]))
   const sprints = daySelections.filter((s) => s.slot.blockType === 'sprint').sort((a, b) => a.slot.index - b.slot.index)
 
@@ -156,8 +265,8 @@ function buildTrainingSession(args: {
   }
 
   // Sprint direkt nach dem Warm-up (wie v2 expectedBlocks); ohne Warm-up vorn.
-  if (!workout.blocks.some((b) => b.block_type === 'warmup')) pushSprint()
-  for (const planned of workout.blocks) {
+  if (!plannedBlocks.some((b) => b.block_type === 'warmup')) pushSprint()
+  for (const planned of plannedBlocks) {
     const bt = planned.block_type
     if (bt === 'warmup' || bt === 'cooldown') {
       // Rahmen wird nie gedroppt.
@@ -165,7 +274,13 @@ function buildTrainingSession(args: {
       if (bt === 'warmup') pushSprint()
       continue
     }
-    const sels = daySelections.filter((s) => s.slot.blockType === bt).sort((a, b) => a.slot.index - b.slot.index)
+    const sels = daySelections.filter((s) => s.slot.blockType === bt)
+      .sort((a, b) => (bt === 'plyo' ? plyoRank(a) - plyoRank(b) : 0) || a.slot.index - b.slot.index)
+    if (sels.length === 0 && [...removed].some((k) => k.startsWith(`${weekBlock}:${dow}:${bt}:`))) {
+      // Vom Auffüllen gestrichen (Zeit/Übungszahl, 18.12.): kein Lückenbefund.
+      dropped.push({ block_type: bt, reason: 'time' })
+      continue
+    }
     if (sels.length === 0) {
       dropped.push({ block_type: bt, reason: 'coverage' })
       notes.push(`Block ${weekBlock} Tag ${dow}: Block ${bt} ohne Übung — entfällt (coverage)`)
@@ -182,12 +297,17 @@ function buildTrainingSession(args: {
   // (Spielwoche/Kompakt), bleibt die Stufe gesenkt und nur die Sätze sinken —
   // Wdh., Sekunden und Pausen gleich (Spec 5.5). Der Snapshot trägt das als
   // reduced_base, damit die Dosierungs-Route beim Öffnen dieselbe Stufe nimmt.
-  applyDosingRules(blocks, ctx.dosing, dosingModeForWeek(day, weekIndex), { reducedBase: deload && dosingModeFor(day) === 'reduced' })
+  applyDosingRules(blocks, ctx.dosing, dosingModeForWeek(day, weekIndex), { reducedBase: deload && dosingModeFor(day) === 'reduced', beginner: ctx.beginner })
+  if (fill && fill.setBonus > 0) addExtraSets(blocks, fill.setBonus)
+  // Deload (18.12.): Sätze von Woche 3 (mit Zusatzsätzen) halbiert, aufgerundet, min. 1.
+  if (deload) applyDeloadSets(blocks)
+  doseWarmupLadder(blocks, ctx.footworkSlugs)
+  doseWarmupPulse(blocks, new Set(frame.warmup.filter((s) => s.slot.role === 'puls' && s.exercise).map((s) => s.exercise!.slug)), ctx.perSideSlugs ?? new Set())
   applyLoads(blocks, ctx.loads, { powerSlugs: ctx.powerLoadSlugs })
   if (deload) {
     for (const b of blocks) {
       // Nicht regel-dosierte Zeilen (Sprint, Distanz-Übungen) dosiert der Code:
-      // Deload-Sätze direkt aus dem Woche-3-Wert. Rahmen bleibt.
+      // Woche-3-Wert halbiert. Rahmen bleibt.
       if (!FRAME_BLOCKS.has(b.block_type)) {
         for (const e of b.exercises) if (!(e as { resolved_dosing?: unknown }).resolved_dosing) e.target_sets = deloadSets(e.target_sets)
       }
@@ -208,12 +328,14 @@ function buildTrainingSession(args: {
   capLightOnlyIntensity(blocks, ctx.lightOnlySlugs)
 
   let hasFinisher = false
-  if (day.carries_conditioning_finisher) {
+  const fillFinisher = !day.carries_conditioning_finisher && fill?.finisher === true
+  if (day.carries_conditioning_finisher || fillFinisher) {
     const cooldownIdx = blocks.findIndex((b) => b.block_type === 'cooldown')
     const insertAt = cooldownIdx === -1 ? blocks.length : cooldownIdx
+    const pool = fillFinisher ? (ctx.finisherPoolForDay?.(dow) ?? ctx.finisherPool) : ctx.finisherPool
     // A und B rotieren verschieden (wie die Mobility-Fenster im Prebuilt).
     const finisher = buildConditioningFinisherBlock(
-      ctx.finisherPool, insertAt, ctx.finisherFormat, ctx.planCount * 2 + (weekBlock === 'B' ? 1 : 0))
+      pool, insertAt, ctx.finisherFormat, ctx.planCount * 2 + (weekBlock === 'B' ? 1 : 0))
     if (finisher) {
       hasFinisher = true
       const exercises: Row[] = finisher.exercises.map((e: Row, i: number) => ({
@@ -234,9 +356,10 @@ function buildTrainingSession(args: {
 
   return {
     name: trainingSessionTitle(workout.blocks, day),
-    description: trainingSessionDescription(workout.blocks, { conditioning: hasFinisher }),
+    description: day.days_to_game === 1 ? MATCH_PREP_DESCRIPTION : trainingSessionDescription(workout.blocks, { conditioning: hasFinisher }),
     mode_slug: day.dose === 'maintenance' ? 'reduced' : 'full',
-    estimated_duration_minutes: workout.estimated_minutes,
+    // Zeitschätzung aus den dosierten Zeilen (18.12.) statt der Block-Pauschale.
+    estimated_duration_minutes: sessionMinutes(blocks, { perSideSlugs: ctx.perSideSlugs ?? new Set(), footworkSlugs: ctx.footworkSlugs ?? new Set() }),
     day_of_week: dow,
     order_index: args.orderIndex,
     session_type: 'training',
@@ -245,6 +368,28 @@ function buildTrainingSession(args: {
     dropped_blocks: dropped.length > 0 ? dropped : undefined,
     week_index: weekIndex,
   }
+}
+
+/** Eine Trainingseinheit allein (Zeitschätzung beim Auffüllen): Woche 1 für A,
+ *  Woche 3 für B. Notes gehen verloren. */
+export function assembleTrainingDay(args: {
+  layout: WeekLayout
+  day: PlacedDay
+  weekBlock: WeekBlock
+  selections: Selection[]
+  frame: FrameSelections
+  ctx: AssembleContext
+  fill?: DayFill
+  /** Standard: Woche 1 für A, Woche 3 für B. */
+  weekIndex?: WeekIndex
+}): AssembledSession | null {
+  const found = args.layout.workouts.find((w) => w.day_of_week === args.day.day_of_week)
+  if (!found) return null
+  const workout = { ...found, blocks: blocksForWeekBlock(args.layout, args.day.day_of_week, args.weekBlock) }
+  return buildTrainingSession({
+    workout, day: args.day, weekBlock: args.weekBlock, weekIndex: args.weekIndex ?? (args.weekBlock === 'A' ? 1 : 3),
+    selections: args.selections, frame: args.frame, orderIndex: 0, ctx: args.ctx, notes: [], fill: args.fill,
+  })
 }
 
 /** Alle Sessions der 4 Wochen (Training + Prebuilt), je Woche nach Tag sortiert.
@@ -272,12 +417,19 @@ export function assemblePlan(input: AssembleInput): { sessions: AssembledSession
         workout, day, weekBlock, weekIndex, selections: input.selections,
         frame: input.frames.get(frameKey(weekBlock, day.day_of_week)) ?? { warmup: [], cooldown: [] },
         orderIndex, ctx, notes: weekNotes,
+        fill: input.fills?.get(frameKey(weekBlock, day.day_of_week)),
       }))
     })
     return out
   }
+  // Woche 4: Deload-Dauer neu schätzen (wie die Trainingseinheiten), sofern der Kontext sie kennt.
+  const meta = ctx.perSideSlugs ? { perSideSlugs: ctx.perSideSlugs, footworkSlugs: ctx.footworkSlugs ?? new Set<string>() } : null
+  const deloaded = (s: PlannedSessionLike) => {
+    const d = deloadPrebuilt(s)
+    return meta ? { ...d, estimated_duration_minutes: sessionMinutes(d.blocks, meta) } : d
+  }
   const prebuiltWeek = (sessions: PlannedSessionLike[], weekIndex: WeekIndex): AssembledSession[] =>
-    sessions.map((s) => ({ ...structuredClone(weekIndex === 4 ? deloadPrebuilt(s) : s), week_index: weekIndex }))
+    sessions.map((s) => ({ ...structuredClone(weekIndex === 4 ? deloaded(s) : s), week_index: weekIndex }))
 
   const week1 = trainingWeek('A', 1)
   const week2 = week1.map((s) => ({ ...structuredClone(s), week_index: 2 as const }))

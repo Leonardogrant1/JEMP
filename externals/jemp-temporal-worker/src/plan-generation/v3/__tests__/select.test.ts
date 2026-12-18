@@ -74,7 +74,7 @@ describe('selectPlan', () => {
     const goodMorning = kraft('good_morning', 'hinge')
     const gym = [deadlift, trapBar, goodMorning]
 
-    it('Home-Tag ohne heavy_ok-Hinge: Gym-Tag bekommt die Langhantel-Übung, Home-Tag die normale mit Note', () => {
+    it('Home-Tag ohne heavy_ok-Hinge: Gym-Tag bekommt die Langhantel-Übung, Home-Tag einen normalen Slot mit Note', () => {
       const home = [goodMorning]
       const { selections, notes } = selectPlan(input({ slots, poolForDay: (d) => (d === 1 ? gym : home) }))
       const sel = byKey(selections)
@@ -83,10 +83,10 @@ describe('selectPlan', () => {
         expect(sel.get(`${wb}:4:lower_strength:0`)!.exercise!.slug).toBe('good_morning')
       }
       expect(sel.get('A:1:lower_strength:0')!.exercise).toBe(sel.get('B:1:lower_strength:0')!.exercise)
-      expect(notes).toEqual([
-        'Tag 1, 4: schwerer Slot hinge je Umgebung getrennt gewählt',
-        'Tag 4: schwerer Slot hinge ohne heavy_ok → normale Übung',
-      ])
+      // Normale Dosierung statt 3–5 Wdh.: der Slot ist am Home-Tag normal.
+      expect(sel.get('A:1:lower_strength:0')!.slot.emphasis).toBe('heavy')
+      expect(sel.get('A:4:lower_strength:0')!.slot.emphasis).toBe('normal')
+      expect(notes).toEqual(['Tag 4: schwerer Slot hinge ohne heavy_ok → normaler Slot'])
     })
 
     it('Home-Tag ganz ohne Hinge: Gym-Tag gewählt, Home-Tag gestrichen', () => {
@@ -162,7 +162,7 @@ describe('selectPlan', () => {
     })
   })
 
-  it('schwerer Slot ohne heavy_ok-Kandidat: normale Übung desselben Musters, in A und B gleich', () => {
+  it('schwerer Slot ohne heavy_ok-Kandidat: normaler Slot desselben Musters, normal dosiert', () => {
     const pool = [
       kraft('goblet_squat', 'knee_dominant'),
       kraft('split_squat', 'knee_dominant', { light_only: true }),
@@ -170,9 +170,10 @@ describe('selectPlan', () => {
     ]
     const slots = both(5, 'lower_strength', 0, heavyKnee)
     const { selections, notes } = selectPlan(input({ slots, poolForDay: () => pool }))
-    expect(slugs(selections)).toEqual(['goblet_squat', 'goblet_squat'])
-    expect(selections.every((s) => s.slot.emphasis === 'heavy')).toBe(true)
-    expect(notes).toEqual(['Tag 5: schwerer Slot knee_dominant ohne heavy_ok → normale Übung'])
+    // Normaler Slot: auch die nur-leicht-Variante darf (Intensität gedeckelt); B rotiert.
+    expect(slugs(selections)).toEqual(['split_squat', 'goblet_squat'])
+    expect(selections.every((s) => s.slot.emphasis === 'normal')).toBe(true)
+    expect(notes).toEqual(['Tag 5: schwerer Slot knee_dominant ohne heavy_ok → normaler Slot'])
   })
 
   it('Muster ohne Kandidaten: Slot null, Note gestrichen', () => {
@@ -219,6 +220,41 @@ describe('selectPlan', () => {
     expect(slugs(single)).toEqual(['romanian_deadlift', 'romanian_deadlift'])
   })
 
+  it('Familienregel (18.12.): höchstens eine Übung je Familie und Tag, über Blöcke hinweg', () => {
+    const pool = [
+      kraft('dumbbell_rdl', 'hinge', { family: 'deadlift' }),
+      kraft('banded_romanian_deadlift', 'hinge', { family: 'deadlift' }),
+      kraft('sl_romanian_deadlift', 'hinge', { family: 'deadlift', laterality: 'unilateral' }),
+    ]
+    const a = slot('A', 2, 'lower_strength', 0, normalHinge)
+    const b = slot('A', 2, 'lower_strength', 1, normalHinge)
+    const { selections } = selectPlan(input({ slots: [a, b], poolForDay: () => pool }))
+    const chosen = slugs(selections)
+    // Der zweite Platz nimmt die einbeinige Variante (eigene Familie), nie die zweite beidbeinige.
+    expect(chosen).toContain('sl_romanian_deadlift')
+    expect(chosen.filter((s) => s === 'dumbbell_rdl' || s === 'banded_romanian_deadlift')).toHaveLength(1)
+  })
+
+  it('Familienregel: erst andere Power-Art, sonst Platz bewusst weglassen (Hinweis, kein Verstoß)', () => {
+    const plyo = (slug: string, power: 'plyometric' | 'ballistic', family = 'plyo_push_up') =>
+      ex({ slug, roles: ['plyo'], category_slug: 'upper_body_plyometrics', plyo_type: 'explosive', plyo_slot: 'explosive', plyo_direction: 'horizontal', power_type: power, family })
+    const s0 = slot('A', 3, 'plyo', 0, { role: 'plyo', dimension: 'power_type', plyoVariant: 'upper' })
+    const s1 = slot('A', 3, 'plyo', 1, { role: 'plyo', dimension: 'power_type', plyoVariant: 'upper' })
+    const base = {
+      slots: [s0, s1],
+      quotaBySlot: new Map([[s0.key, 'max_jump'], [s1.key, 'max_jump']]),
+      fallbackOrder: () => ['max_jump', 'swing'],
+    }
+    // Zweite Push-up-Variante gesperrt → Ausweichen auf eine andere Power-Art.
+    const withSwing = selectPlan(input({ ...base, poolForDay: () => [plyo('clap_push_up', 'plyometric'), plyo('incline_plyo_push_up', 'plyometric'), plyo('med_ball_slam', 'ballistic', 'slam')] }))
+    expect(slugs(withSwing.selections).sort()).toEqual(['clap_push_up', 'med_ball_slam'].sort())
+    // Gibt es nur dieselbe Familie: Platz weg, Note „weggelassen“ statt „ohne Kandidaten“.
+    const only = selectPlan(input({ ...base, poolForDay: () => [plyo('clap_push_up', 'plyometric'), plyo('incline_plyo_push_up', 'plyometric')] }))
+    expect(slugs(only.selections).filter(Boolean)).toHaveLength(1)
+    expect(only.notes.some((n) => /weggelassen — Familie schon am Tag/.test(n))).toBe(true)
+    expect(only.notes.some((n) => /ohne Kandidaten/.test(n))).toBe(false)
+  })
+
   it('Schlüssel ohne Kandidat fällt auf den nächsten Schlüssel', () => {
     const pool = [
       ex({ slug: 'pallof_press', roles: ['core'], movement_type: 'transverse' }),
@@ -251,18 +287,18 @@ describe('selectPlan', () => {
     const plyoSlot = (dow: number, index: number) => slot('A', dow, 'plyo', index, {
       role: 'plyo', dimension: 'power_type', softDimension: 'plyo_direction', plyoVariant: 'lower',
     })
-    const fallbackOrder = (dim: string) => (dim === 'power_type' ? ['plyometric', 'ballistic'] : [])
+    const fallbackOrder = (dim: string) => (dim === 'power_type' ? ['max_jump', 'swing'] : [])
 
-    it('ballistic ohne Kandidaten (kein Equipment) → Rückfall auf plyometric mit Note', () => {
+    it('swing ohne Kandidaten (kein Equipment) → Rückfall auf max_jump mit Note', () => {
       const pool = [plyo('box_jump', 'plyometric', 'vertical'), plyo('broad_jump', 'plyometric', 'horizontal')]
       const s = plyoSlot(2, 0)
       const { selections, notes } = selectPlan(input({
-        slots: [s], poolForDay: () => pool, fallbackOrder, quotaBySlot: new Map([[s.key, 'ballistic']]),
+        slots: [s], poolForDay: () => pool, fallbackOrder, quotaBySlot: new Map([[s.key, 'swing']]),
       }))
       expect(selections[0].exercise!.power_type).toBe('plyometric')
-      expect(selections[0].slot.quotaKey).toBe('plyometric')
-      expect(selections[0].reason).toContain('statt ballistic')
-      expect(notes).toEqual(['Tag 2: power_type ballistic ohne Kandidaten → plyometric'])
+      expect(selections[0].slot.quotaKey).toBe('max_jump')
+      expect(selections[0].reason).toContain('statt swing')
+      expect(notes).toEqual(['Tag 2: power_type swing ohne Kandidaten → max_jump'])
     })
 
     it('Richtung ist nur Bonus: Ziel aus softTargetBySlot gewinnt, fehlt sie, bleibt der Slot gefüllt', () => {
@@ -271,7 +307,7 @@ describe('selectPlan', () => {
       const b = plyoSlot(4, 0)
       const { selections, notes } = selectPlan(input({
         slots: [a, b], poolForDay: () => pool, fallbackOrder,
-        quotaBySlot: new Map([[a.key, 'plyometric'], [b.key, 'plyometric']]),
+        quotaBySlot: new Map([[a.key, 'max_jump'], [b.key, 'max_jump']]),
         softTargetBySlot: new Map([[a.key, 'lateral'], [b.key, 'rotational']]),
       }))
       const sel = byKey(selections)
@@ -283,19 +319,57 @@ describe('selectPlan', () => {
       expect(notes).toEqual([])
     })
 
-    it('im plyometric-Slot gewinnt keine Klasse-2-Übung nur wegen der Lastklasse', () => {
+    it('im Sprung-Slot gewinnt keine Klasse-2-Übung nur wegen der Lastklasse', () => {
       const pool = [
         plyo('dumbbell_jump_squat', 'plyometric', 'vertical', { load_class: 2 }),
         plyo('jump_squat', 'plyometric', 'vertical', { load_class: 1 }),
       ]
       const s = plyoSlot(2, 0)
       const winners = new Set([1, 2, 3, 4, 5, 6, 7, 8].map((planCount) => selectPlan(input({
-        slots: [s], poolForDay: () => pool, fallbackOrder, planCount, quotaBySlot: new Map([[s.key, 'plyometric']]),
+        slots: [s], poolForDay: () => pool, fallbackOrder, planCount, quotaBySlot: new Map([[s.key, 'max_jump']]),
       })).selections[0].exercise!.slug))
       expect(winners).toEqual(new Set(['dumbbell_jump_squat', 'jump_squat']))
     })
 
-    it('Rückfall auf ballistic: dort zählt die Lastklasse wieder', () => {
+    it('Sprung-Platz ohne Kandidaten weicht erst auf die andere Sprung-Art aus, nicht auf den Schwung', () => {
+      const pool = [
+        plyo('kettlebell_swing', 'ballistic', 'horizontal', { category_slug: 'strength', load_class: 2 }),
+        plyo('box_jump', 'plyometric', 'vertical'),
+      ]
+      const s = plyoSlot(2, 0)
+      const { selections, notes } = selectPlan(input({
+        slots: [s], poolForDay: () => pool, quotaBySlot: new Map([[s.key, 'quick_feet']]),
+        fallbackOrder: (dim) => (dim === 'power_type' ? ['swing', 'quick_feet', 'max_jump'] : []),
+      }))
+      expect(selections[0].exercise!.slug).toBe('box_jump')
+      expect(notes).toEqual(['Tag 2: power_type quick_feet ohne Kandidaten → max_jump'])
+    })
+
+    it('Fußarbeit nur mit footworkInPlyo, höchstens einmal je Wochen-Block, nie im einzigen quick_feet-Slot', () => {
+      const ladder = plyo('ickey', 'plyometric', 'lateral', { plyo_type: 'submaximal', plyo_slot: 'footwork', category_slug: 'cod' })
+      const pogos = plyo('pogos', 'plyometric', 'vertical', { plyo_type: 'submaximal', plyo_slot: 'reactive' })
+      const boxJump = plyo('box_jump', 'plyometric', 'vertical')
+      const slots = [plyoSlot(1, 0), plyoSlot(3, 0), plyoSlot(5, 0)]
+      const quota = new Map(slots.map((s) => [s.key, 'quick_feet']))
+      const fb = (dim: string) => (dim === 'power_type' ? ['quick_feet', 'max_jump'] : [])
+      let seen = 0
+      for (let planCount = 1; planCount <= 8; planCount++) {
+        const on = selectPlan(input({ slots, poolForDay: () => [ladder, pogos], quotaBySlot: quota, fallbackOrder: fb, planCount, footworkInPlyo: true }))
+        const n = on.selections.filter((s) => s.exercise?.slug === 'ickey').length
+        expect(n).toBeLessThanOrEqual(1)
+        seen += n
+        const off = selectPlan(input({ slots, poolForDay: () => [ladder, pogos], quotaBySlot: quota, fallbackOrder: fb, planCount }))
+        expect(off.selections.map((s) => s.exercise?.slug)).not.toContain('ickey')
+        // Nur ein quick_feet-Slot: der bleibt für den Hop.
+        const single = new Map([[slots[0].key, 'quick_feet'], [slots[1].key, 'max_jump'], [slots[2].key, 'max_jump']])
+        const one = selectPlan(input({ slots, poolForDay: () => [ladder, pogos, boxJump], quotaBySlot: single, fallbackOrder: fb, planCount, footworkInPlyo: true }))
+        expect(one.selections[0].exercise!.slug).toBe('pogos')
+      }
+      // Die Regel lässt Fußarbeit auch wirklich zu.
+      expect(seen).toBeGreaterThan(0)
+    })
+
+    it('Rückfall auf swing: dort zählt die Lastklasse wieder', () => {
       const pool = [
         plyo('kettlebell_swing', 'ballistic', 'horizontal', { category_slug: 'strength', load_class: 2 }),
         plyo('band_swing', 'ballistic', 'horizontal', { category_slug: 'strength', load_class: 1 }),
@@ -303,10 +377,10 @@ describe('selectPlan', () => {
       const s = plyoSlot(2, 0)
       for (const planCount of [1, 2, 3, 4, 5]) {
         const { selections, notes } = selectPlan(input({
-          slots: [s], poolForDay: () => pool, fallbackOrder, planCount, quotaBySlot: new Map([[s.key, 'plyometric']]),
+          slots: [s], poolForDay: () => pool, fallbackOrder, planCount, quotaBySlot: new Map([[s.key, 'max_jump']]),
         }))
         expect(selections[0].exercise!.slug).toBe('kettlebell_swing')
-        expect(notes).toEqual(['Tag 2: power_type plyometric ohne Kandidaten → ballistic'])
+        expect(notes).toEqual(['Tag 2: power_type max_jump ohne Kandidaten → swing'])
       }
     })
   })
@@ -449,5 +523,21 @@ describe('selectPlan', () => {
     // Ausgabe in der Reihenfolge der Eingabe-Slots, alle gefüllt.
     expect(a.selections.map((s) => s.slot.key)).toEqual(fullSlots.map((s) => s.key))
     expect(a.selections.every((s) => s.exercise !== null)).toBe(true)
+  })
+})
+
+describe('selectPlan — Auffüllen (18.12.)', () => {
+  const slot = (over: Partial<Slot>): Slot => ({ role: 'plyo', key: 'A:3:plyo:0', weekBlock: 'A', dayOfWeek: 3, blockType: 'plyo', index: 0, ...over })
+  const run = (slots: Slot[], pool: ReturnType<typeof ex>[]) => selectPlan({
+    slots, quotaBySlot: new Map(), fallbackOrder: () => [], poolForDay: () => pool,
+    planeTargetBySlot: new Map(), userId: 'u', planCount: 0, previous: null,
+  }).selections
+
+  it('Mini-Plyo: Medizinball zuerst, Kabel/Landmine nur ohne Medizinball', () => {
+    const mb = ex({ slug: 'rotational_med_ball_throw', roles: ['plyo'], category_slug: 'upper_body_plyometrics', plyo_direction: 'rotational', medicine_ball: true })
+    const cable = ex({ slug: 'explosive_rotational_cable_press', roles: ['plyo'], category_slug: 'upper_body_plyometrics', plyo_direction: 'rotational', preferred: true })
+    const mini = slot({ mini: 'rotation', plyoVariant: 'upper', extra: true })
+    expect(run([mini], [cable, mb])[0].exercise!.slug).toBe('rotational_med_ball_throw')
+    expect(run([mini], [cable])[0].exercise!.slug).toBe('explosive_rotational_cable_press')
   })
 })

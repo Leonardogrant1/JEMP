@@ -9,7 +9,8 @@ export type DosingGoal = 'strength' | 'hypertrophy'
 export type DosingMode = 'normal' | 'reduced' | 'deload'
 export type DosingUnit = 'reps' | 'seconds'
 /** Rolle eines Kraft-Slots in der Session — vergibt der Generator, nicht die Übung. */
-export type StrengthRole = 'heavy' | 'normal' | 'light'
+/** beginner (v3, 18.12.): Hauptübung eines Einsteigers (Kraft-Level < 30), statt heavy/normal. */
+export type StrengthRole = 'heavy' | 'normal' | 'light' | 'beginner'
 
 export type DosingRule = {
   block_type: string
@@ -31,7 +32,8 @@ export type DosingExercise = {
   laterality: string | null
   plyo_slot: string | null
   isometric_type: string | null
-  dosing_override: { max_sets?: number; max_reps?: number } | null
+  /** max_*: Obergrenze; min_reps (18.12.): die Wdh.-Spanne beginnt nie darunter. */
+  dosing_override: { max_sets?: number; max_reps?: number; min_reps?: number } | null
 }
 
 export type ResolvedDosing = {
@@ -64,9 +66,9 @@ export function stufeFor(completedCount: number, mode: DosingMode, reducedBase =
   return Math.max(1, mode === 'reduced' || reducedBase ? base - 1 : base) as 1 | 2 | 3
 }
 
-/** Deload (Generator v3, Woche 4): ab 4 Sätzen ×0,65 aufgerundet, bei 2–3 ein Satz weniger, 1 bleibt. */
+/** Deload (Generator v3, Woche 4, 18.12.): Sätze von Woche 3 halbiert, aufgerundet, mindestens 1. */
 export function deloadSets(sets: number): number {
-  return sets >= 4 ? Math.ceil(sets * 0.65) : sets >= 2 ? sets - 1 : sets
+  return Math.max(1, Math.ceil(sets / 2))
 }
 
 /** Slot der Übung im Block; null = die Übung trägt das nötige Merkmal nicht. */
@@ -102,7 +104,7 @@ export function resolveDosing(args: {
   role?: StrengthRole | null
   /** Generator v3, nur mit mode deload: die Woche davor lief reduced
    *  (Spielwoche/Kompakt). Deload setzt dann auf deren Dosierung auf —
-   *  Stufe −1 und Sätze wie reduced, danach deloadSets. */
+   *  Stufe −1 und Sätze wie reduced. */
   reducedBase?: boolean
 }): ResolvedDosing {
   const { exercise, blockType, goal, completedCount, mode, rules, role } = args
@@ -127,9 +129,11 @@ export function resolveDosing(args: {
 
   // reduced: Volumen runter, Intensität bleibt — ein Satz weniger, nie unter 2
   // (Ein-Satz-Regeln bleiben, wie sie sind).
-  // deload: Stufe bleibt, nur die Sätze sinken (deloadSets), vor dem Deckel.
-  const reducedSets = (n: number) => (n > 2 ? n - 1 : n)
-  let sets = mode === 'deload' ? deloadSets(reducedBase ? reducedSets(rule.sets) : rule.sets)
+  // deload: Stufe und Sätze wie Woche 3 — halbiert wird erst nach den
+  // Zusatzsätzen (applyDeloadSets / planSessionDosingUpdates, 18.12.).
+  // Einsteiger (Rolle beginner, 18.12.): immer die 3 Sätze der Regel — auch reduced.
+  const reducedSets = (n: number) => (role === 'beginner' ? n : n > 2 ? n - 1 : n)
+  let sets = mode === 'deload' ? (reducedBase ? reducedSets(rule.sets) : rule.sets)
     : mode === 'reduced' ? reducedSets(rule.sets) : rule.sets
   let repsMin = rule.reps_min
   let repsMax = rule.reps_max
@@ -139,6 +143,12 @@ export function resolveDosing(args: {
   if (cap?.max_reps != null) {
     if (repsMin != null) repsMin = Math.min(repsMin, cap.max_reps)
     if (repsMax != null) repsMax = Math.min(repsMax, cap.max_reps)
+  }
+  // Liegt die Spanne unter min_reps (z. B. schwer 3–5 bei einer einbeinigen Übung),
+  // beginnt sie bei min_reps und reicht 3 Wdh. weiter — wie die normale Spanne 5–8.
+  if (cap?.min_reps != null && repsMin != null && repsMin < cap.min_reps) {
+    repsMin = cap.min_reps
+    repsMax = Math.max(repsMax ?? 0, cap.min_reps + 3)
   }
 
   return {

@@ -19,6 +19,8 @@ import {
   weekPlanSchema,
 } from './schemas'
 import { PlanGenerationInput, SessionModeSlug, WeeklySchedule } from './types'
+import { selectAll } from './select-all'
+import { inSportGroups, warnMissingEnvironments } from './v2/exercise-filter'
 
 // ─── Output types ──────────────────────────────────────────────
 
@@ -230,6 +232,7 @@ export async function prepareGeneration(
     day_environments = [],
     equipment_environments = [],
     sport_group_name = '',
+    athletic_group = null,
     schedule_notes = null,
     sport_required_regions = [],
   } = input
@@ -266,18 +269,19 @@ export async function prepareGeneration(
 
   const tDb = Date.now()
   const [
-    { data: exerciseEnvRows },
+    { data: exerciseEnvRows, error: exerciseEnvError },
     { data: allEnvRows },
     { data: allEquipmentRows },
     { data: allExercises },
     { data: exerciseSportGroupRows },
     { data: allEquipmentDefs },
   ] = await Promise.all([
-    supabase.from('exercise_environments').select('exercise_id, environment_id'),
+    // Katalog-Tabellen seitenweise (selectAll): über 1000 Zeilen schnitte PostgREST still ab.
+    selectAll<any>((from, to) => supabase.from('exercise_environments').select('exercise_id, environment_id').order('exercise_id').order('environment_id').range(from, to)),
     supabase.from('environments').select('id, slug'),
-    supabase.from('exercise_equipments').select('exercise_id, equipment_id'),
-    supabase.from('exercises').select('*, intensity_score, exercise_type, measurement_type, is_sport_specific, categories(id, slug), exercise_blocks(block_types(slug))').eq('is_live', true),
-    (supabase as any).from('exercise_sport_groups').select('exercise_id, sport_group'),
+    selectAll<any>((from, to) => supabase.from('exercise_equipments').select('exercise_id, equipment_id').order('id').range(from, to)),
+    selectAll<any>((from, to) => supabase.from('exercises').select('*, intensity_score, exercise_type, measurement_type, is_sport_specific, categories(id, slug), exercise_blocks(block_types(slug))').eq('is_live', true).order('id').range(from, to)),
+    selectAll<any>((from, to) => (supabase as any).from('exercise_sport_groups').select('exercise_id, sport_group').order('exercise_id').order('sport_group').range(from, to)),
     supabase.from('equipments').select('id, slug'),
   ])
   console.log(`[t=${elapsed(t0)}] DB fetch done (${elapsed(tDb)})`)
@@ -298,6 +302,9 @@ export async function prepareGeneration(
     if (!exerciseEnvMap.has(row.exercise_id)) exerciseEnvMap.set(row.exercise_id, new Set())
     exerciseEnvMap.get(row.exercise_id!)!.add(row.environment_id)
   }
+  // Ohne Ort gilt eine Übung als nirgends erlaubt — ein Ladefehler sperrte sonst den ganzen Katalog.
+  if (exerciseEnvError) throw new Error(`Failed to load exercise environments: ${exerciseEnvError.message}`)
+  warnMissingEnvironments(allExercises ?? [], exerciseEnvMap, 'legacy')
 
   const exerciseEquipmentMap = new Map<string, Set<string>>()
   for (const row of allEquipmentRows ?? []) {
@@ -330,19 +337,19 @@ export async function prepareGeneration(
       if (!hasMatch) return false
     }
 
+    // Ohne Ort-Zuordnung nirgends erlaubt (18.12., wie makeExerciseFilter).
     const allowedEnvs = exerciseEnvMap.get(exercise.id)
-    if (allowedEnvs && allowedEnvs.size > 0) {
-      if (sessionEnvId) {
-        // Per-session environment: exact match required
-        if (!allowedEnvs.has(sessionEnvId)) return false
-      } else if (userEnvironmentIds.size > 0) {
-        // Fallback: any of the user's environments
-        let hasMatch = false
-        for (const envId of allowedEnvs) {
-          if (userEnvironmentIds.has(envId)) { hasMatch = true; break }
-        }
-        if (!hasMatch) return false
+    if (!allowedEnvs || allowedEnvs.size === 0) return false
+    if (sessionEnvId) {
+      // Per-session environment: exact match required
+      if (!allowedEnvs.has(sessionEnvId)) return false
+    } else if (userEnvironmentIds.size > 0) {
+      // Fallback: any of the user's environments
+      let hasMatch = false
+      for (const envId of allowedEnvs) {
+        if (userEnvironmentIds.has(envId)) { hasMatch = true; break }
       }
+      if (!hasMatch) return false
     }
 
     if (hasLevelData && exercise.category_id) {
@@ -398,8 +405,7 @@ export async function prepareGeneration(
       if (!blockSlugs.includes(blockType)) return false
       // Sport-specific exercises: only show for matching sport group
       if (exercise.is_sport_specific) {
-        const allowedGroups = exerciseSportGroupMap.get(exercise.id)
-        if (!allowedGroups || !allowedGroups.has(sport_group_name)) return false
+        if (!inSportGroups(exerciseSportGroupMap.get(exercise.id), sport_group_name, athletic_group)) return false
       }
       return passesEquipmentAndEnv(exercise, sessionEnvId)
     })

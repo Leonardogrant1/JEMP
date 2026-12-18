@@ -1,3 +1,4 @@
+import { MATCH_PREP_DESCRIPTION } from '../../v2/session-title'
 import { describe, it, expect } from 'vitest'
 import type { FinalWorkout, PlacedDay, PlannedWorkoutBlock, WeekLayout } from '../../week-layout'
 import type { PlannedSessionLike } from '../../v2/build-speed-session'
@@ -5,11 +6,12 @@ import { planSessionDosingUpdates, type DosingContext, type SessionDosingRow } f
 import { deloadSets } from '../../v2/dosing'
 import { DOSING_RULE_SEED } from '../../v2/dosing-rules-seed'
 import { deloadLoad, planSessionLoadUpdates, type LoadSnapshot, type SessionLoadRow } from '../../v2/load'
-import { assemblePlan, dosingModeForWeek, frameKey, type AssembleContext } from '../assemble'
+import { assemblePlan, dosingModeForWeek, frameKey, WARMUP_PULSE_SECONDS, type AssembleContext } from '../assemble'
 import { buildFrame } from '../frame'
 import { selectPlan } from '../select'
 import { buildSlots } from '../slots'
-import type { Selection, V3Exercise, WeekBlock } from '../types'
+import type { DayFill } from '../fill'
+import type { Selection, Slot, V3Exercise, WeekBlock } from '../types'
 import { ex } from './helpers'
 
 const day = (dow: number, over: Partial<PlacedDay> = {}): PlacedDay => ({
@@ -110,8 +112,8 @@ function ctxFor(pool: V3Exercise[]): AssembleContext {
   }
 }
 
-function run(layout: WeekLayout, pool: V3Exercise[], ctx = ctxFor(pool)) {
-  const slots = buildSlots(layout)
+function run(layout: WeekLayout, pool: V3Exercise[], ctx = ctxFor(pool), extras: Slot[] = [], fills?: Map<string, DayFill>) {
+  const slots = [...buildSlots(layout), ...extras]
   const { selections } = selectPlan({
     slots, quotaBySlot: new Map(), fallbackOrder: () => [], poolForDay: () => pool,
     planeTargetBySlot: new Map(), userId: 'u1', planCount: 3, previous: null,
@@ -121,12 +123,12 @@ function run(layout: WeekLayout, pool: V3Exercise[], ctx = ctxFor(pool)) {
     for (const w of layout.workouts) {
       const d = layout.placement.days.find((x) => x.day_of_week === w.day_of_week)!
       frames.set(frameKey(weekBlock, w.day_of_week), buildFrame({
-        workout: w, day: d, weekBlock, pool, usedInA: new Set(), seed: { userId: 'u1', planCount: 3 }, codNarrow: false,
+        workout: w, day: d, weekBlock, pool, usedInA: new Set(), seed: { userId: 'u1', planCount: 3 }, codNarrow: false, ladderDay: false,
       }))
     }
   }
   const prebuilt = { A: [speedSession(7)], B: [speedSession(7)] }
-  const input = { layout, selections, frames, prebuilt, ctx }
+  const input = { layout, selections, frames, prebuilt, ctx, fills }
   const snapshot = JSON.stringify({ selections, frames: [...frames], prebuilt })
   const result = assemblePlan(input)
   return { ...result, selections, unchanged: () => JSON.stringify({ selections, frames: [...frames], prebuilt }) === snapshot }
@@ -205,10 +207,10 @@ describe('assemblePlan', () => {
     })
     expect(ruleDosed).toBeGreaterThan(10)
     expect(kg).toBeGreaterThan(3)
-    // Ein schwerer Slot mit 4 Sätzen (Stufe 3) → 3 im Deload
+    // Ein schwerer Slot mit 4 Sätzen (Stufe 3) → halbiert 2 im Deload (18.12.)
     const heavy3 = w3.flatMap(rows).find((e) => e.pattern_emphasis === 'heavy')!
     expect(heavy3.target_sets).toBe(4)
-    expect(w4.flatMap(rows).find((e) => e.pattern_emphasis === 'heavy')!.target_sets).toBe(3)
+    expect(w4.flatMap(rows).find((e) => e.pattern_emphasis === 'heavy')!.target_sets).toBe(2)
     // Woche 1–3 regel-dosiert ohne deload
     for (const w of [1, 2, 3]) {
       expect(training(sessions, w).flatMap(rows).every((e) => !e.resolved_dosing || e.resolved_dosing.mode === 'normal')).toBe(true)
@@ -232,22 +234,56 @@ describe('assemblePlan', () => {
     }
   })
 
-  it('leichter Slot (ab 75 min): assigned_pattern und pattern_emphasis null (DB-Check), als light dosiert', () => {
+  it('Auffüllen: leichter Slot (DB-Check null), +1 Satz mit extra_sets, ergänzter Block; Deload ohne alles', () => {
     const layout = layoutOf()
-    layout.placement.days = layout.placement.days.map((d) => (d.day_of_week === 1 ? { ...d, minutes: 80 } : d))
-    const { sessions } = run(layout, pool)
-    const strengthRows = training(sessions, 1)[0].blocks
+    const extra = (weekBlock: WeekBlock, spec: Omit<Slot, 'key' | 'weekBlock' | 'dayOfWeek' | 'extra'>): Slot =>
+      ({ ...spec, key: `${weekBlock}:1:${spec.blockType}:${spec.index}`, weekBlock, dayOfWeek: 1, extra: true })
+    const extras = (['A', 'B'] as WeekBlock[]).flatMap((wb) => [
+      extra(wb, { role: 'kraft', blockType: 'lower_strength', pattern: 'knee_dominant', emphasis: 'light', index: 2 }),
+      extra(wb, { role: 'accessory', blockType: 'accessory', index: 0 }),
+    ])
+    const fills = new Map<string, DayFill>((['A', 'B'] as WeekBlock[]).map((wb) => [frameKey(wb, 1), {
+      extraSlots: extras.filter((x) => x.weekBlock === wb), setBonus: 1, extraCooldown: 0, finisher: false,
+      addedBlocks: [{ block_type: 'accessory', variant: null }],
+    }]))
+    const { sessions } = run(layout, pool, ctxFor(pool), extras, fills)
+    const strengthRows = (s: PlannedSessionLike) => s.blocks
       .filter((b) => b.block_type === 'lower_strength' || b.block_type === 'upper_strength')
       .flatMap((b) => b.exercises as any[])
-    // Kein Wert außerhalb des DB-Checks (heavy|normal|null).
-    for (const e of strengthRows) expect([null, 'heavy', 'normal']).toContain(e.pattern_emphasis)
-    const light = strengthRows.find((e) => e.assigned_pattern === null)!
-    expect(light).toBeDefined()
-    expect(light.pattern_emphasis).toBeNull()
+    const w1 = training(sessions, 1)[0]
+    for (const e of strengthRows(w1)) expect([null, 'heavy', 'normal']).toContain(e.pattern_emphasis)
+    const light = strengthRows(w1).find((e) => e.assigned_pattern === null)!
     expect(light.resolved_dosing.role).toBe('light')
-    // Kennzeichnung bleibt über slot_key und selection_reason erhalten.
-    expect(light.slot_key).toMatch(/^A:1:(lower|upper)_strength:\d+$/)
+    expect(light.slot_key).toBe('A:1:lower_strength:2')
     expect(light.selection_reason).toContain('leichte Ergänzung')
+    // +1 Satz auf die Hauptübungen, im Schnappschuss als extra_sets.
+    const heavy = strengthRows(w1).find((e) => e.pattern_emphasis === 'heavy')!
+    expect(heavy.resolved_dosing.extra_sets).toBe(1)
+    expect(heavy.target_sets).toBe(heavy.resolved_dosing.sets)
+    expect(light.resolved_dosing.extra_sets).toBeUndefined()
+    // Ergänzter Block vor dem Cool-down.
+    expect(w1.blocks.map((b) => b.block_type)).toEqual(['warmup', 'lower_strength', 'upper_strength', 'accessory', 'cooldown'])
+    // Deload (18.12.): Woche 3 vollständig — Ergänzungen, ergänzter Block und
+    // Zusatzsätze bleiben, alle Sätze halbiert (aufgerundet, min. 1).
+    const w3 = training(sessions, 3)[0]
+    const w4 = training(sessions, 4)[0]
+    expect(w4.blocks.map((b) => b.block_type)).toEqual(w3.blocks.map((b) => b.block_type))
+    const all = (x: PlannedSessionLike) => x.blocks.filter((b) => b.block_type !== 'warmup' && b.block_type !== 'cooldown').flatMap((b) => b.exercises as any[])
+    all(w4).forEach((e4, i) => {
+      const e3 = all(w3)[i]
+      expect(e4.exercise_slug).toBe(e3.exercise_slug)
+      expect(e4.target_sets).toBe(deloadSets(e3.target_sets))
+      if (e4.resolved_dosing) expect(e4.resolved_dosing.sets).toBe(e4.target_sets)
+    })
+    expect(strengthRows(w4).find((e) => e.pattern_emphasis === 'heavy')!.resolved_dosing.extra_sets).toBe(1)
+    expect(w4.estimated_duration_minutes).toBeLessThan(w3.estimated_duration_minutes)
+  })
+
+  it('Zeitschätzung aus den Zeilen statt der Block-Pauschale', () => {
+    const { sessions } = run(layoutOf(), pool)
+    const w1 = training(sessions, 1)
+    // Die Pauschale stand für jeden Tag auf 60 (workout.estimated_minutes).
+    expect(w1.map((s) => s.estimated_duration_minutes).every((m) => m > 0 && m !== 60)).toBe(true)
   })
 
   it('selection_reason, slot_key, assigned_pattern, pattern_emphasis an jeder Übung außerhalb des Prebuilt', () => {
@@ -294,6 +330,15 @@ describe('assemblePlan', () => {
     expect(training(sessions, 1)[0].name).toBe('Schwerpunkt Beine')
   })
 
+  it('MD-1: Beschreibung Spielvorbereitung statt der Bausteine', () => {
+    const layout = layoutOf()
+    layout.placement.days = layout.placement.days.map((d) => (d.day_of_week === 1 ? { ...d, days_to_game: 1 } : d))
+    const { sessions } = run(layout, pool)
+    const md1 = training(sessions, 1).find((x) => x.day_of_week === 1)!
+    expect(md1.description).toBe(MATCH_PREP_DESCRIPTION)
+    expect(training(sessions, 1).find((x) => x.day_of_week !== 1)!.description).not.toBe(MATCH_PREP_DESCRIPTION)
+  })
+
   it('Warm-up-Halten höchstens 30 s, Rahmen ohne Satzpausen', () => {
     // Warm-up nur aus Halte-Übungen, Regel mit 40 s → capWarmupHolds kappt auf 30.
     const holdPool = pool.map((e) => (e.roles.includes('warmup_mobility') ? { ...e, measurement_type: 'duration', mobility_type: 'dynamic' } : e))
@@ -310,6 +355,64 @@ describe('assemblePlan', () => {
       for (const e of warmup.exercises) expect(e.target_duration_seconds).toBeLessThanOrEqual(30)
       for (const b of s.blocks.filter((x) => x.block_type === 'warmup' || x.block_type === 'cooldown')) {
         for (const e of b.exercises) expect(e.target_rest_seconds).toBe(0)
+      }
+    }
+  })
+
+  it('Einsteiger: Hauptübungen auch im schweren Slot 3 × 8–10, 90 s, keine Zusatzsätze; leichte Ergänzung bleibt', () => {
+    const beginnerRules = (['lower_strength', 'upper_strength'] as const).flatMap((block_type) => ([1, 2, 3] as const).map((stufe) => ({
+      block_type, goal: null, slot: 'beginner', stufe, unit: 'reps' as const, sets: 3, reps_min: 8, reps_max: 10, seconds: null, rest_seconds: 90,
+    })))
+    const base = ctxFor(pool)
+    const ctx = { ...base, beginner: true, dosing: { ...base.dosing, rules: [...base.dosing.rules, ...beginnerRules] } }
+    const fills = new Map([['A:1', { extraSlots: [], setBonus: 1, extraCooldown: 0, finisher: false, addedBlocks: [] }]])
+    const { sessions } = run(layoutOf(), pool, ctx, [], fills)
+    const main = rows(training(sessions, 1)[0]).filter((e) => e.block_type.endsWith('_strength') && e.pattern_emphasis)
+    expect(main.length).toBeGreaterThan(0)
+    for (const e of main) {
+      expect([e.target_sets, e.target_reps_min, e.target_reps_max, e.target_rest_seconds]).toEqual([3, 8, 10, 90])
+      expect(e.resolved_dosing.role).toBe('beginner')
+    }
+  })
+
+  it('Einsteiger mit Zusatzsätzen: Hauptübungen bleiben bei 3, Accessory bekommt die Sätze (Deckel 4)', () => {
+    const beginnerRules = (['lower_strength', 'upper_strength'] as const).flatMap((block_type) => ([1, 2, 3] as const).map((stufe) => ({
+      block_type, goal: null, slot: 'beginner', stufe, unit: 'reps' as const, sets: 3, reps_min: 8, reps_max: 10, seconds: null, rest_seconds: 90,
+    })))
+    const base = ctxFor(pool)
+    const ctx = { ...base, beginner: true, dosing: { ...base.dosing, rules: [...base.dosing.rules, ...beginnerRules] } }
+    const acc: Slot = { role: 'accessory', blockType: 'accessory', index: 0, key: 'A:1:accessory:0', weekBlock: 'A', dayOfWeek: 1, extra: true }
+    const fillWith = (setBonus: number) => new Map([['A:1', { extraSlots: [acc], setBonus, extraCooldown: 0, finisher: false, addedBlocks: [{ block_type: 'accessory', variant: null }] }]])
+    const accRow = (bonus: number) => rows(training(run(layoutOf(), pool, ctx, [acc], fillWith(bonus)).sessions, 1)[0]).find((e) => e.block_type === 'accessory')!
+    const plain = accRow(0)
+    const { sessions } = run(layoutOf(), pool, ctx, [acc], fillWith(2))
+    const w1 = rows(training(sessions, 1)[0])
+    for (const e of w1.filter((r) => r.block_type.endsWith('_strength') && r.pattern_emphasis)) {
+      expect(e.target_sets).toBe(3)
+      expect(e.resolved_dosing.extra_sets).toBeUndefined()
+    }
+    const withSets = w1.find((e) => e.block_type === 'accessory')!
+    expect(withSets.target_sets).toBe(Math.min(4, plain.target_sets + 2))
+    // Der Schnappschuss trägt den tatsächlich gelegten Zuschlag (nach dem Deckel).
+    expect(withSets.resolved_dosing.extra_sets).toBe(withSets.target_sets - plain.target_sets)
+  })
+
+  it('Puls-Phase: abwechselnde Übung (High Knees) mit 75 s pro Seite', () => {
+    const pulsPool = [...pool, ex({ slug: 'high_knees', roles: ['puls'], category_slug: 'sprints', measurement_type: 'duration', laterality: 'alternating' })]
+    const { sessions } = run(layoutOf(), pulsPool, { ...ctxFor(pulsPool), perSideSlugs: new Set(['high_knees']) })
+    const first = training(sessions, 1)[0].blocks.find((b) => b.block_type === 'warmup')!.exercises[0]
+    expect([first.exercise_slug, first.target_duration_seconds]).toEqual(['high_knees', WARMUP_PULSE_SECONDS / 2])
+  })
+
+  it('Puls-Phase vorn im Warm-up: 1 × 150 s ohne Schnappschuss, auch in Woche 4', () => {
+    const pulsPool = [...pool, ...many(4, (i) => ex({ slug: `puls_${i}`, roles: ['puls'], category_slug: 'conditioning', measurement_type: 'duration' }))]
+    const { sessions } = run(layoutOf(), pulsPool, ctxFor(pulsPool))
+    for (const week of [1, 3, 4]) {
+      for (const s of training(sessions, week)) {
+        const first = s.blocks.find((b) => b.block_type === 'warmup')!.exercises[0] as Ex
+        expect(first.exercise_slug).toMatch(/^puls_/)
+        expect([first.target_sets, first.target_duration_seconds, first.target_rest_seconds]).toEqual([1, WARMUP_PULSE_SECONDS, 0])
+        expect(first.resolved_dosing).toBeUndefined()
       }
     }
   })

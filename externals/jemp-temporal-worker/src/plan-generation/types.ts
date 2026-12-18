@@ -16,6 +16,9 @@ export type WeeklySchedule = {
 export type PlanGenerationInput = {
   sport_slug: string
   sport_group_name?: string
+  /** Feine Sportgruppe (sports.athletic_group), z. B. combat_striking — für den
+   *  Sport-Filter neben der groben Gruppe (18.12.). */
+  athletic_group?: string | null
   preferred_workout_days: number[]
   min_session_duration: number
   max_session_duration: number

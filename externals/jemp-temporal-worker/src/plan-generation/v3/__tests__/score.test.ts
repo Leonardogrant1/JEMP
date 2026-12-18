@@ -45,6 +45,31 @@ describe('scoreCandidate', () => {
     expect(pickBest([bss, legPress], c, seed)!.exercise.slug).toBe(expected)
   })
 
+  it('schwerer Slot: Klimmzug zählt wie Klasse 3 (gleichauf mit dem Latzug), im normalen Slot nicht', () => {
+    const pullUp = ex({ slug: 'pull_up', strength_pattern: 'pull_vertical', load_class: 1, intensity_score: 7 })
+    const pulldown = ex({ slug: 'lat_pulldown', strength_pattern: 'pull_vertical', load_class: 3, intensity_score: 7 })
+    const heavy = ctx({ topLoadClass: 3, heavy: true })
+    expect(scoreCandidate(pullUp, heavy).score).toBe(scoreCandidate(pulldown, heavy).score)
+    expect(scoreCandidate(pullUp, heavy).parts).toContain('Klasse 3')
+    expect(scoreCandidate(pullUp, ctx({ topLoadClass: 3 })).score).toBe(-15)
+  })
+
+  it('Level-Nähe: nicht im schweren Slot bei Lastklasse 3, sonst schon', () => {
+    const frontSquat = ex({ slug: 'front_squat', strength_pattern: 'knee_dominant', load_class: 3, min_level: 30, user_level: 45, intensity_score: 8 })
+    expect(scoreCandidate(frontSquat, ctx({ topLoadClass: 3, heavy: true })).parts).not.toContain('Level-Nähe')
+    expect(scoreCandidate(frontSquat, ctx({ topLoadClass: 3 })).parts).toContain('Level-Nähe')
+    expect(scoreCandidate({ ...frontSquat, load_class: 2 }, ctx({ topLoadClass: 3, heavy: true })).parts).toContain('Level-Nähe')
+  })
+
+  it('zu leicht für Level: nicht im schweren Slot bei Lastklasse 3, sonst schon', () => {
+    const trapBar = ex({ slug: 'trap_bar_deadlift', strength_pattern: 'hinge', load_class: 3, min_level: 1, user_level: 45, intensity_score: 9 })
+    const bwHinge = ex({ slug: 'bodyweight_hinge', strength_pattern: 'hinge', load_class: 1, min_level: 1, user_level: 45, intensity_score: 9 })
+    const heavy = ctx({ topLoadClass: 3, heavy: true, hasLevelFitAlternative: true })
+    expect(scoreCandidate(trapBar, heavy).parts).not.toContain('zu leicht für Level')
+    expect(scoreCandidate(bwHinge, heavy).parts).toContain('zu leicht für Level')
+    expect(scoreCandidate(trapBar, ctx({ topLoadClass: 3, hasLevelFitAlternative: true })).parts).toContain('zu leicht für Level')
+  })
+
   it('nur Klasse 1 verfügbar → Band-Row +30', () => {
     expect(scoreCandidate(bandRow, ctx({ topLoadClass: 1 })).score).toBe(30)
   })
@@ -80,7 +105,7 @@ describe('scoreCandidate', () => {
     it('Richtung gibt nur Bonus: passende Richtung schlägt eine sonst gleiche ohne', () => {
       const boxJump = plyo('box_jump', { plyo_direction: 'vertical' })
       const broadJump = plyo('broad_jump', { plyo_direction: 'horizontal' })
-      const c = ctx({ powerType: 'plyometric', directionTarget: 'horizontal' })
+      const c = ctx({ powerType: 'max_jump', directionTarget: 'horizontal' })
       expect(scoreCandidate(broadJump, c).score - scoreCandidate(boxJump, c).score).toBe(SCORE.directionTarget)
       expect(scoreCandidate(broadJump, c).parts).toContain('Richtung horizontal')
       expect(scoreCandidate(boxJump, c).parts).not.toContain('Richtung horizontal')
@@ -89,28 +114,36 @@ describe('scoreCandidate', () => {
       }
     })
 
-    it('im plyometric-Slot gewinnt keine Klasse-2-Übung nur wegen der Lastklasse', () => {
+    it('im Sprung-Slot gewinnt keine Klasse-2-Übung nur wegen der Lastklasse', () => {
       const weighted = plyo('dumbbell_jump_squat', { load_class: 2 })
       const bodyweight = plyo('jump_squat', { load_class: 1 })
-      const c = ctx({ topLoadClass: 2, powerType: 'plyometric' })
+      const c = ctx({ topLoadClass: 2, powerType: 'max_jump' })
       expect(scoreCandidate(weighted, c).score).toBe(scoreCandidate(bodyweight, c).score)
       expect(scoreCandidate(weighted, c).parts).toContain('Klasse 2')
       // Gewinner nur über den Seed: über mehrere Pläne gewinnt auch die Klasse-1-Übung.
       const winners = new Set([1, 2, 3, 4, 5, 6, 7, 8].map((planCount) =>
         pickBest([weighted, bodyweight], c, { userId: 'u', planCount, slotKey: 'A:1:plyo:0' })!.exercise.slug))
       expect(winners).toEqual(new Set(['dumbbell_jump_squat', 'jump_squat']))
-      // Im ballistic-Slot wirkt die Lastklasse wie überall.
-      const b = ctx({ topLoadClass: 2, powerType: 'ballistic' })
+      // Im Schwung-Slot wirkt die Lastklasse wie überall.
+      const b = ctx({ topLoadClass: 2, powerType: 'swing' })
       expect(scoreCandidate(weighted, b).score - scoreCandidate(bodyweight, b).score).toBe(45)
     })
 
-    it('Begründung nennt den Power-Typ', () => {
+    it('submaximale Plyos bekommen keinen Level-Bonus, Max-Sprünge schon', () => {
+      const c = ctx({ powerType: 'quick_feet' })
+      const pogos = plyo('pogos', { plyo_type: 'submaximal', plyo_slot: 'reactive', min_level: 40, user_level: 45 })
+      const boxJump = plyo('box_jump', { plyo_type: 'maximal', min_level: 40, user_level: 45 })
+      expect(scoreCandidate(pogos, c).parts).not.toContain('Level-Nähe')
+      expect(scoreCandidate(boxJump, ctx({ powerType: 'max_jump' })).parts).toContain('Level-Nähe')
+    })
+
+    it('Begründung nennt die Power-Art', () => {
       const powerClean = plyo('power_clean', {
         category_slug: 'strength', roles: ['kraft', 'plyo'], strength_pattern: 'hinge', power_type: 'ballistic', load_class: 3,
       })
-      const best = pickBest([powerClean], ctx({ topLoadClass: 3, powerType: 'ballistic', directionTarget: 'vertical' }),
+      const best = pickBest([powerClean], ctx({ topLoadClass: 3, powerType: 'swing', directionTarget: 'vertical' }),
         { userId: 'u', planCount: 1, slotKey: 'A:1:plyo:0' })!
-      expect(best.reason).toBe('ballistic · Klasse 3 · Richtung vertical')
+      expect(best.reason).toBe('swing · Klasse 3 · Richtung vertical')
     })
   })
 

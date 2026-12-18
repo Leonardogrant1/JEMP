@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import type { WeekLayout } from '../../week-layout'
 import type { PlannedSessionLike } from '../../v2/build-speed-session'
-import { buildPrebuiltForBlock, conditioningWeightsFromPriorities, deloadPrebuilt, prebuiltKeysByDay, scoreOrder } from '../prebuilt'
+import { buildPrebuiltForBlock, codDoseV3, conditioningWeightsFromPriorities, deloadPrebuilt, prebuiltKeysByDay, scoreOrder } from '../prebuilt'
 import { ex } from './helpers'
 
 const day = (over: Partial<any> = {}): any => ({
@@ -121,11 +121,11 @@ describe('deloadPrebuilt', () => {
     ],
   }
 
-  it('Sätze 7 → 5, 3 → 2, 1 → 1, Warm-up und Cool-down unverändert, Eingabe unverändert', () => {
+  it('Sätze halbiert (7 → 4, 3 → 2, 1 → 1), Warm-up und Cool-down unverändert, Eingabe unverändert', () => {
     const before = JSON.stringify(session)
     const d = deloadPrebuilt(session)
     const sets = (bt: string) => d.blocks.find((b) => b.block_type === bt)!.exercises.map((e) => e.target_sets)
-    expect(sets('sprint')).toEqual([5])
+    expect(sets('sprint')).toEqual([4])
     expect(sets('cod')).toEqual([2, 1])
     expect(sets('warmup')).toEqual([3])
     expect(sets('cooldown')).toEqual([2])
@@ -133,7 +133,15 @@ describe('deloadPrebuilt', () => {
     expect(JSON.stringify(session)).toBe(before)
   })
 
-  it('Konditions-Runden 6 → 4, 3 → 2, 1 → 1; Sekunden/Pausen bleiben, Warm-up unverändert', () => {
+  it('COD-Durchgänge bleiben im Deload gerade: 6 → 3 → 2, 4 → 2', () => {
+    const cod: PlannedSessionLike = {
+      ...session,
+      blocks: [{ block_type: 'cod', order_index: 2, focused_category_slug: 'cod', exercises: [row('t_drill', 6), row('pro_agility_shuttle', 4)] }],
+    }
+    expect(deloadPrebuilt(cod).blocks[0].exercises.map((e) => e.target_sets)).toEqual([2, 2])
+  })
+
+  it('Konditions-Runden halbiert 6 → 3, 3 → 2, 1 → 1; Sekunden/Pausen bleiben, Warm-up unverändert', () => {
     const rounds = (slug: string, r: number) => ({ ...row(slug, 1), target_duration_seconds: 30, target_rest_seconds: 30, target_rounds: r })
     const cond: PlannedSessionLike = {
       ...session, session_type: 'conditioning',
@@ -144,10 +152,18 @@ describe('deloadPrebuilt', () => {
     }
     const d = deloadPrebuilt(cond)
     const main = d.blocks[1].exercises
-    expect(main.map((e) => e.target_rounds)).toEqual([4, 2, 1])
+    expect(main.map((e) => e.target_rounds)).toEqual([3, 2, 1])
     expect(main.map((e) => e.target_sets)).toEqual([1, 1, 1])
     expect(main.every((e) => e.target_duration_seconds === 30 && e.target_rest_seconds === 30)).toBe(true)
     expect(d.blocks[0].exercises[0].target_rounds).toBe(3)
     expect(cond.blocks[1].exercises[0].target_rounds).toBe(6)
+  })
+})
+
+describe('codDoseV3', () => {
+  it('4–6 Durchgänge je Drill (gerade, beide Startrichtungen gleich oft), 6 nur bei COD 3, Pause 90 s', () => {
+    expect(codDoseV3(3, false)).toEqual({ sets: 6, restSeconds: 90 })
+    expect(codDoseV3(2, false)).toEqual({ sets: 4, restSeconds: 90 })
+    expect(codDoseV3(3, true)).toEqual({ sets: 4, restSeconds: 90 })
   })
 })

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { applyDosingRules, dosableInBlock, planSessionDosingUpdates, type DosingContext, type DosingSnapshot, type SessionDosingRow } from '../apply-dosing'
+import { applyDosingRules, dosableInBlock, planSessionDosingUpdates, type DosingContext, type DosingSnapshot, type SessionDosingRow, withExtraSets } from '../apply-dosing'
 import type { DosingExercise } from '../dosing'
 import { DOSING_RULE_SEED } from '../dosing-rules-seed'
 
@@ -44,6 +44,29 @@ describe('applyDosingRules', () => {
     applyDosingRules(blocks, ctx({ completedBySlug: { squat: 4 } }), 'normal')
     expect(blocks[0].exercises[0]).toMatchObject({ target_sets: 4, target_reps_min: 3, target_reps_max: 5, target_rest_seconds: 180 })
     expect(blocks[0].exercises[1]).toMatchObject({ target_sets: 2, target_reps_min: 8, target_reps_max: 10, target_rest_seconds: 75 })
+  })
+  it('Einsteiger (v3): schwer und normal → Rolle beginner 3 × 8–10, 90 s; leicht bleibt; Neu-Auflösung stabil', () => {
+    const beginnerRules = (['lower_strength', 'upper_strength'] as const).flatMap((block_type) => ([1, 2, 3] as const).map((stufe) => ({
+      block_type, goal: null, slot: 'beginner', stufe, unit: 'reps' as const, sets: 3, reps_min: 8, reps_max: 10, seconds: null, rest_seconds: 90,
+    })))
+    const c = ctx({ rules: [...DOSING_RULE_SEED, ...beginnerRules] })
+    const blocks = [{ block_type: 'lower_strength', exercises: [
+      llm('squat', { pattern_emphasis: 'heavy', assigned_pattern: 'knee_dominant' }),
+      llm('curl', { pattern_emphasis: 'normal', assigned_pattern: 'hinge' }),
+      llm('box_jump'),
+    ] }]
+    c.exercises.box_jump = meta('box_jump')
+    applyDosingRules(blocks, c, 'normal', { beginner: true })
+    expect(blocks[0].exercises[0]).toMatchObject({ target_sets: 3, target_reps_min: 8, target_reps_max: 10, target_rest_seconds: 90 })
+    expect((blocks[0].exercises[0] as any).resolved_dosing.role).toBe('beginner')
+    expect(blocks[0].exercises[1]).toMatchObject({ target_sets: 3, target_reps_min: 8, target_reps_max: 10, target_rest_seconds: 90 })
+    expect((blocks[0].exercises[2] as any).resolved_dosing.role).toBe('light')
+    const row = blocks[0].exercises[0] as any
+    const updates = planSessionDosingUpdates([{ id: 'r1', exercise_id: 'squat', block_type: 'lower_strength', exercise: c.exercises.squat,
+      target_sets: row.target_sets, target_reps_min: row.target_reps_min, target_reps_max: row.target_reps_max,
+      target_duration_seconds: row.target_duration_seconds, target_distance_meters: null, target_rest_seconds: row.target_rest_seconds,
+      resolved_dosing: row.resolved_dosing }], { goal: 'strength', rules: c.rules, completedByExerciseId: {} })
+    expect(updates).toEqual([])
   })
   it('nur die ERSTE Übung eines Musters trägt dessen Rolle — die zweite ist die Ergänzung', () => {
     const blocks = [{ block_type: 'lower_strength', exercises: [
@@ -148,15 +171,55 @@ describe('planSessionDosingUpdates', () => {
     })
     expect(planSessionDosingUpdates([heavy], args({ e1: 2 }))[0].patch).toMatchObject({ target_sets: 4, target_reps_min: 3 })
   })
-  it('bleibt im Modus deload und senkt die Sätze', () => {
+  it('Zusatzsätze (extra_sets) bleiben bei der Neu-Auflösung erhalten, gedeckelt', () => {
+    const heavy = row({
+      block_type: 'lower_strength', exercise: meta('squat'), target_sets: 4, target_reps_min: 3, target_reps_max: 5, target_rest_seconds: 180,
+      resolved_dosing: { sets: 4, reps_min: 3, reps_max: 5, seconds: null, rest_seconds: 180, stufe: 1, mode: 'normal', role: 'heavy', extra_sets: 1 },
+    })
+    // Gleiche Logs: Regel 3 + 1 = 4 → nichts zu tun.
+    expect(planSessionDosingUpdates([heavy], args())).toEqual([])
+    // Stufe 2: Regel 4 + 1 = 5 (Deckel schwer 5), extra_sets bleibt im Schnappschuss.
+    const [u] = planSessionDosingUpdates([heavy], args({ e1: 2 }))
+    expect(u.patch).toMatchObject({ target_sets: 5, resolved_dosing: { sets: 5, extra_sets: 1, stufe: 2 } })
+  })
+  it('Zusatzsätze auf Core/Accessory (Rolle null, Deckel 4) bleiben bei der Neu-Auflösung erhalten', () => {
+    const blocks = [{ block_type: 'core', exercises: [llm('plank')] }]
+    applyDosingRules(blocks, ctx(), 'normal')
+    const snap = (blocks[0].exercises[0] as any).resolved_dosing as DosingSnapshot
+    expect(snap.role).toBeNull()
+    const sets = withExtraSets(snap.sets, null, 2)
+    expect(sets).toBe(Math.min(4, snap.sets + 2))
+    const core = row({
+      block_type: 'core', exercise: meta('plank', { isometric_type: 'yielding', measurement_type: 'duration' }),
+      target_sets: sets, target_reps_min: 0, target_reps_max: 0, target_duration_seconds: snap.seconds, target_rest_seconds: snap.rest_seconds,
+      resolved_dosing: { ...snap, sets, extra_sets: 2 },
+    })
+    expect(planSessionDosingUpdates([core], args())).toEqual([])
+    for (const u of planSessionDosingUpdates([core], args({ e1: 4 }))) {
+      expect((u.patch as any).resolved_dosing.extra_sets).toBe(2)
+      expect((u.patch as any).target_sets).toBeLessThanOrEqual(4)
+    }
+  })
+  it('withExtraSets: schwer max. 5, sonst max. 4, nie unter der Regel', () => {
+    expect(withExtraSets(4, 'heavy', 1)).toBe(5)
+    expect(withExtraSets(5, 'heavy', 1)).toBe(5)
+    expect(withExtraSets(3, 'normal', 1)).toBe(4)
+    expect(withExtraSets(4, 'normal', 1)).toBe(4)
+    expect(withExtraSets(5, 'normal', 1)).toBe(5)
+    expect(withExtraSets(3, 'heavy', 0)).toBe(3)
+  })
+  it('bleibt im Modus deload: Sätze der Regel (+ Zusatzsätze) halbiert', () => {
     const heavy = row({
       block_type: 'lower_strength', exercise: meta('squat'), target_sets: 2, target_reps_min: 3, target_reps_max: 5, target_rest_seconds: 180,
       resolved_dosing: { sets: 2, reps_min: 3, reps_max: 5, seconds: null, rest_seconds: 180, stufe: 1, mode: 'deload', role: 'heavy' },
     })
     expect(planSessionDosingUpdates([heavy], args())).toEqual([])
-    // 2 Abschlüsse: Stufe 2 (4x3-5) → deload 3 Sätze
-    const [u] = planSessionDosingUpdates([heavy], args({ e1: 2 }))
-    expect(u.patch).toMatchObject({ target_sets: 3, resolved_dosing: { mode: 'deload', sets: 3, stufe: 2 } })
+    // 2 Abschlüsse: Stufe 2 (4x3-5) → halbiert 2 Sätze, wie zuvor → kein Update.
+    expect(planSessionDosingUpdates([heavy], args({ e1: 2 }))).toEqual([])
+    // Mit Zusatzsatz aus Woche 3: Stufe 2 (4 + 1) halbiert = 3.
+    const extra = row({ ...heavy, resolved_dosing: { ...heavy.resolved_dosing!, extra_sets: 1 } })
+    const [x] = planSessionDosingUpdates([extra], args({ e1: 2 }))
+    expect(x.patch).toMatchObject({ target_sets: 3, resolved_dosing: { mode: 'deload', sets: 3, extra_sets: 1, stufe: 2 } })
   })
   it('überspringt eine Zeile ohne Regel und meldet sie, statt zu werfen', () => {
     const missing: string[] = []

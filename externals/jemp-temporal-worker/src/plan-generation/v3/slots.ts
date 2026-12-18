@@ -1,21 +1,26 @@
 // Generator v3: Übungs-Slots aus dem v2-Wochenaufbau (Spec §3, §5). Pure, kein IO.
 // Warm-up/Cool-down und Frame-Blöcke (Conditioning, Mobility, CoD) erzeugen hier
 // keine Slots — die kommen über Prebuilt/Frame.
+import { MD2_LOWER_MAX } from '../v2/match-day'
 import type { WeekLayout } from '../week-layout'
-import { LIGHT_ADDITION_MIN_MINUTES } from '../week-layout-constants'
 import { ROLE_BLOCK } from './types'
 import type { Slot, SlotSpec, WeekBlock } from './types'
 
 /** Startwerte (Brief Task 9), werden auf der Vergleichsseite justiert. */
 export const BLOCK_SLOTS = { plyo: 2, core: 1, accessory: 1, optional: 1 }
 
-/** Ab diesen Minuten bekommen Core und Accessory einen Slot mehr. */
-export const EXTRA_SLOT_MIN_MINUTES = 75
+/** Höchstzahl Plyo-Übungen je Einheit nach Level (18.12.): Einsteiger 2, Mittel 3, Fortgeschritten 4. */
+export function plyoCapForLevel(level: number | null): number {
+  if (level === null) return 3
+  return level < 30 ? 2 : level < 60 ? 3 : 4
+}
 
+/** Zusätzliche Plätze über die Basis hinaus vergibt das Auffüllen (fill.ts) nach
+ *  Prioritäten und Zielzeit — hier nur die Basis je Block. */
 function specsForDay(
   blocks: NonNullable<WeekLayout['workouts'][number]>['blocks'],
-  minutes: number,
   carriesSprint: boolean,
+  plyoCap: (variant: 'lower' | 'upper' | null) => number,
 ): Array<SlotSpec & { blockType: string }> {
   const out: Array<SlotSpec & { blockType: string }> = []
   const many = (n: number, blockType: string, spec: SlotSpec) => {
@@ -32,20 +37,17 @@ function specsForDay(
           ...(p.emphasis === 'normal' ? { dimension: 'strength_plane' as const } : {}),
         })
       }
-      const heavy = patterns.find((p) => p.emphasis === 'heavy')
-      if (heavy && minutes >= LIGHT_ADDITION_MIN_MINUTES) {
-        out.push({ role: ROLE_BLOCK[bt], blockType: bt, pattern: heavy.pattern, emphasis: 'light' })
-      }
     } else if (bt === 'plyo') {
       const variant = b.variant === 'lower' || b.variant === 'upper' ? b.variant : null
       // Power-Typ fest (filtert), Richtung weich (nur Bonus) — Spec 5.6.
-      many(BLOCK_SLOTS.plyo + (b.emphasis === 'heavy' ? 1 : 0), bt, {
+      many(Math.min(BLOCK_SLOTS.plyo + (b.emphasis === 'heavy' ? 1 : 0), plyoCap(variant)), bt, {
         role: 'plyo', dimension: 'power_type', softDimension: 'plyo_direction', plyoVariant: variant,
+        ...(b.exclude_power_kinds ? { excludePowerKinds: b.exclude_power_kinds } : {}),
       })
     } else if (bt === 'core') {
-      many(BLOCK_SLOTS.core + (minutes >= EXTRA_SLOT_MIN_MINUTES ? 1 : 0), bt, { role: 'core', dimension: 'core_plane' })
+      many(BLOCK_SLOTS.core, bt, { role: 'core', dimension: 'core_plane' })
     } else if (bt === 'accessory') {
-      many(BLOCK_SLOTS.accessory + (minutes >= EXTRA_SLOT_MIN_MINUTES ? 1 : 0), bt, { role: 'accessory', dimension: 'accessory_focus' })
+      many(BLOCK_SLOTS.accessory, bt, { role: 'accessory', dimension: 'accessory_focus' })
     } else if (bt === 'optional') {
       many(BLOCK_SLOTS.optional, bt, { role: ROLE_BLOCK.optional })
     }
@@ -91,15 +93,20 @@ function mirroredLowerBlocks(layout: WeekLayout): Set<LayoutBlock> {
   const surplus = hinge > knee ? 'hinge' : 'knee_dominant'
   const missingOne = Math.min(hinge, knee) === 0
   const singles = lower.filter((b) => b.patterns?.length === 1 && b.patterns[0].pattern === surplus)
+  // Das häufigere Muster behält einen normalen Platz (einbeinig ab 60 min, v3/balance.ts).
+  const normalSurplus = lower.flatMap((b) => b.patterns ?? []).filter((x) => x.pattern === surplus && x.emphasis !== 'heavy').length
   const candidates = [
-    ...singles.filter((b) => b.patterns![0].emphasis !== 'heavy'),
+    ...singles.filter((b) => b.patterns![0].emphasis !== 'heavy').slice(0, Math.max(0, normalSurplus - 1)),
     ...(missingOne ? singles.filter((b) => b.patterns![0].emphasis === 'heavy') : []),
   ]
   return new Set(candidates.slice(0, Math.ceil(Math.abs(hinge - knee) / 2)))
 }
 
 /** Slots für Wochen-Block A und B (gleiche Struktur, B mit getauschtem Unterkörper-Muster, s. blocksForWeekBlock). */
-export function buildSlots(layout: WeekLayout): Slot[] {
+export function buildSlots(
+  layout: WeekLayout,
+  plyoCap: (variant: 'lower' | 'upper' | null) => number = () => Infinity,
+): Slot[] {
   // Nur Trainingstage (wie v2: carries_sprint_block zählt nur in der Trainings-Session).
   const days = layout.placement.days.filter((d) => d.session_type === 'training').sort((a, b) => a.day_of_week - b.day_of_week)
   const slots: Slot[] = []
@@ -107,17 +114,29 @@ export function buildSlots(layout: WeekLayout): Slot[] {
     for (const day of days) {
       const blocks = blocksForWeekBlock(layout, day.day_of_week, weekBlock)
       const counters = new Map<string, number>()
-      for (const spec of specsForDay(blocks, day.minutes, day.carries_sprint_block)) {
+      const daySlots: Slot[] = []
+      // MD-2 (18.12.): höchstens MD2_LOWER_MAX Unterkörper-Übungen — Unterkörper-Kraft
+      // zuerst, danach Accessory/Kür ohne Unterkörper.
+      const specs = specsForDay(blocks, day.carries_sprint_block, plyoCap)
+      let lowerLeft = MD2_LOWER_MAX - specs.filter((s) => s.blockType === 'lower_strength').length
+      for (const spec of specs) {
         const index = counters.get(spec.blockType) ?? 0
         counters.set(spec.blockType, index + 1)
-        slots.push({
+        let notLowerBody = false
+        if (day.days_to_game === 2 && (spec.blockType === 'accessory' || spec.blockType === 'optional')) {
+          if (lowerLeft > 0) lowerLeft -= 1
+          else notLowerBody = true
+        }
+        daySlots.push({
           ...spec,
+          ...(notLowerBody ? { notLowerBody } : {}),
           key: `${weekBlock}:${day.day_of_week}:${spec.blockType}:${index}`,
           weekBlock,
           dayOfWeek: day.day_of_week,
           index,
         })
       }
+      slots.push(...daySlots)
     }
   }
   return slots

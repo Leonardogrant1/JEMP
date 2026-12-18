@@ -5,8 +5,9 @@ import type { Request, Response } from 'express'
 import { createClient } from '@supabase/supabase-js'
 import { buildSwapPool } from './swap-pool'
 import { derivePrescription, type CurrentPrescription } from './prescription'
-import { makeSportGate, usableEquipmentIds, type ExerciseFilterMaps } from '../../../jemp-temporal-worker/src/plan-generation/v2/exercise-filter'
-import { swapSlotSpec } from '../../../jemp-temporal-worker/src/plan-generation/v3/candidates'
+import { inSportGroups, makeSportGate, usableEquipmentIds, warnMissingEnvironments, type ExerciseFilterMaps } from '../../../jemp-temporal-worker/src/plan-generation/v2/exercise-filter'
+import { selectAll } from '../../../jemp-temporal-worker/src/plan-generation/select-all'
+import { sportStyleOk, swapSlotSpec } from '../../../jemp-temporal-worker/src/plan-generation/v3/candidates'
 import { loadClassOf } from '../../../jemp-temporal-worker/src/plan-generation/v3/load-class'
 import type { AccessoryFocus, ExerciseRole, PowerType, V3Exercise } from '../../../jemp-temporal-worker/src/plan-generation/v3/types'
 import type { V2Exercise } from '../../../jemp-temporal-worker/src/plan-generation/v2/pool'
@@ -108,17 +109,17 @@ export async function swapAlternativesHandler(req: Request, res: Response): Prom
     exerciseContraindicationRes,
     injuryConstraintRes,
   ] = await Promise.all([
-    supabase.from('user_profiles').select('sport_id, user_category_levels(category_id, level_score), sports(group_name)').eq('id', user.id).single(),
+    supabase.from('user_profiles').select('sport_id, user_category_levels(category_id, level_score), sports(group_name, athletic_group)').eq('id', user.id).single(),
     supabase.from('user_equipments').select('equipment_id').eq('user_id', user.id),
     supabase.from('user_environments').select('environment_id').eq('user_id', user.id),
     supabase.from('user_equipment_environments').select('equipment_id, environment_id').eq('user_id', user.id),
     // v3-Felder nur für v3-Pläne: der v2-Pfad bleibt unverändert.
-    supabase.from('exercises').select(`id, slug, name, body_region, dominant_region, strength_pattern, plyo_type, plyo_slot, core_type, sprint_type, covered_patterns, laterality, min_level, max_level, intensity_score, measurement_type, exercise_type, mobility_type, movement_type, is_explosive, is_sport_specific, is_live, thumbnail_storage_path, categories(id, slug)${isV3 ? ', plyo_direction, isometric_type, family, roles, heavy_ok, focus, role_max_level, power_type' : ''}`),
-    supabase.from('exercise_environments').select('exercise_id, environment_id'),
-    supabase.from('exercise_equipments').select('exercise_id, equipment_id'),
-    supabase.from('exercise_blocks').select('exercise_id, block_types(slug)'),
-    supabase.from('exercise_regions').select('exercise_id, region, role'),
-    supabase.from('exercise_sport_groups').select('exercise_id, sport_group'),
+    selectAll((from, to) => supabase.from('exercises').select(`id, slug, name, body_region, dominant_region, strength_pattern, plyo_type, plyo_slot, core_type, sprint_type, covered_patterns, laterality, min_level, max_level, intensity_score, measurement_type, exercise_type, mobility_type, movement_type, is_explosive, is_sport_specific, is_live, thumbnail_storage_path, categories(id, slug)${isV3 ? ', plyo_direction, isometric_type, family, roles, heavy_ok, focus, role_max_level, power_type, crosses_feet, fight_stance, rotation_lower_body_driven, is_combo' : ''}`).order('id').range(from, to)),
+    selectAll((from, to) => supabase.from('exercise_environments').select('exercise_id, environment_id').order('exercise_id').order('environment_id').range(from, to)),
+    selectAll((from, to) => supabase.from('exercise_equipments').select('exercise_id, equipment_id').order('id').range(from, to)),
+    selectAll((from, to) => supabase.from('exercise_blocks').select('exercise_id, block_types(slug)').order('id').range(from, to)),
+    selectAll((from, to) => supabase.from('exercise_regions').select('exercise_id, region, role').order('exercise_id').order('region').range(from, to)),
+    selectAll((from, to) => supabase.from('exercise_sport_groups').select('exercise_id, sport_group').order('exercise_id').order('sport_group').range(from, to)),
     supabase.from('equipments').select('id, slug, name_i18n'),
     // Session-Dedupe (QA 19.10.): bereits in dieser Session verplante Übungen
     // sind keine Alternativen. Zweistufig statt Embedded-Join: PostgREST packt
@@ -142,7 +143,7 @@ export async function swapAlternativesHandler(req: Request, res: Response): Prom
     // Verletzungs-Constraints (Task 7, analog prepare-v2.ts/prepare-plan-
     // generation.ts): Tags je Übung + aktive User-Constraints — Fehler hier
     // dürfen nie wie "keine Constraints" aussehen (Fail-closed, `must` wirft).
-    supabase.from('exercise_contraindications').select('exercise_id, contraindication_tags(slug)'),
+    selectAll((from, to) => supabase.from('exercise_contraindications').select('exercise_id, contraindication_tags(slug)').order('exercise_id').order('contraindication_tag_id').range(from, to)),
     supabase.from('user_injury_constraints').select('mode, acute, revoked_at, confirmed_at, contraindication_tags(slug)').eq('user_id', user.id),
   ])
   const userProfile = must(userProfileRes, 'user_profiles')
@@ -195,6 +196,7 @@ export async function swapAlternativesHandler(req: Request, res: Response): Prom
     if (!envByExercise.has(r.exercise_id)) envByExercise.set(r.exercise_id, new Set())
     envByExercise.get(r.exercise_id)!.add(r.environment_id)
   }
+  warnMissingEnvironments((exerciseRows ?? []) as any[], envByExercise, 'swap')
   const equipByExercise = new Map<string, Set<string>>()
   for (const r of exerciseEquipRows ?? []) {
     if (!r.equipment_id) continue
@@ -218,7 +220,10 @@ export async function swapAlternativesHandler(req: Request, res: Response): Prom
     if (!sportGroupsByExercise.has(r.exercise_id)) sportGroupsByExercise.set(r.exercise_id, new Set())
     sportGroupsByExercise.get(r.exercise_id)!.add(r.sport_group)
   }
-  const sportGate = makeSportGate(sportGroupsByExercise, sportGroupName)
+  const athleticGroup = ((userProfile as any)?.sports as { athletic_group?: string } | null)?.athletic_group ?? null
+  const baseSportGate = makeSportGate(sportGroupsByExercise, sportGroupName, athleticGroup)
+  // Leiter-Drills nach Sportstil (Überkreuzen/Kampfstand, 18.12.) wie im v3-Generator.
+  const sportGate = (r: any) => baseSportGate(r) && sportStyleOk(r, athleticGroup)
 
   const lang = (req.query.lang as string) || 'de'
   const equipmentNameById = new Map<string, string>()
@@ -255,7 +260,7 @@ export async function swapAlternativesHandler(req: Request, res: Response): Prom
     thumbnail_storage_path: r.thumbnail_storage_path ?? null,
     // Paritäts-Fix (Review-Fund 2): wie toV2 im Worker (prepare-v2.ts) — buildSwapPool
     // liest preferred heute nicht, künftige Sortierung könnte aber darauf aufbauen.
-    preferred: !!sportGroupName && (sportGroupsByExercise.get(r.id)?.has(sportGroupName) ?? false),
+    preferred: inSportGroups(sportGroupsByExercise.get(r.id), sportGroupName, athleticGroup),
   })
 
   // Roh-Katalog, NICHT vorgefiltert (anders als prepareGenerationV2): buildSwapPool
@@ -293,6 +298,8 @@ export async function swapAlternativesHandler(req: Request, res: Response): Prom
         focus: (r.focus ?? null) as AccessoryFocus | null,
         role_max_level: r.role_max_level ?? null,
         power_type: (r.power_type ?? null) as PowerType | null,
+        rotation_lower_body_driven: !!r.rotation_lower_body_driven,
+        is_combo: !!r.is_combo,
         load_class: loadClassOf(usableSlugs),
         user_level: filterMaps.hasLevelData && categoryId ? (filterMaps.levelByCategoryId.get(categoryId) ?? null) : null,
       })

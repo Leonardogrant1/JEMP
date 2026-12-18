@@ -6,6 +6,7 @@ import type { DosingExercise, DosingGoal, DosingRule } from '../v2/dosing'
 import { strengthHalf } from '../v2/pool'
 import type { ExerciseRole, PriorityRow, V3Exercise } from './types'
 import { ROLE_BLOCK } from './types'
+import { isFootwork, powerKind } from './candidates'
 
 /** is_live fehlt im V3Exercise (der Generator lädt nur aktive Übungen). Der
  *  Check bekommt den ganzen Katalog und überspringt is_live=false. */
@@ -14,6 +15,7 @@ export type CheckedExercise = V3Exercise & { is_live?: boolean }
 /** Rahmen-Rollen leben in Warm-up/Cool-down/Mobility, nicht in ROLE_BLOCK. */
 const FRAME_ROLE_BLOCK: Partial<Record<ExerciseRole, string>> = {
   aktivierung: 'warmup',
+  puls: 'warmup',
   warmup_mobility: 'warmup',
   mini_dosis: 'warmup',
   cooldown: 'cooldown',
@@ -84,7 +86,11 @@ function servesKey(ex: V3Exercise, dimension: PriorityRow['dimension'], key: str
     // Das Format hängt nicht an der Übung: jede Konditions-Übung trägt jedes Format.
     case 'conditioning_format': return has('kondition')
     case 'sprint_type': return has('sprint') && ex.sprint_type === key
-    case 'power_type': return has('plyo') && ex.power_type === key
+    case 'power_type': return has('plyo') && powerKind(ex) === key
+    case 'footwork': return isFootwork(ex)
+    // Kein Übungs-Schlüssel: Verhältnis der Woche.
+    case 'strength_balance': return true
+    case 'mini_plyo': return has('plyo')
   }
 }
 
@@ -99,6 +105,20 @@ export function thinPriorityKeys(exercises: CheckedExercise[], priorities: Prior
     if (p.weight <= 0 || seen.has(id)) continue
     seen.add(id)
     if (live.filter((ex) => servesKey(ex, p.dimension, p.key)).length < min) out.push(id)
+  }
+  return out
+}
+
+/** Einsteiger (18.12.): ohne Regel für die Rolle beginner bricht jeder
+ *  Einsteiger-Plan mit Kraftblock ab — dosableInBlock prüft nur Rolle normal. */
+export function missingBeginnerRules(rules: DosingRule[]): string[] {
+  const out: string[] = []
+  for (const block of ['lower_strength', 'upper_strength']) {
+    for (const stufe of [1, 2, 3]) {
+      if (!rules.some((r) => r.block_type === block && r.slot === 'beginner' && r.stufe === stufe && r.unit === 'reps')) {
+        out.push(`${block} Stufe ${stufe}: keine Regel für Rolle beginner`)
+      }
+    }
   }
   return out
 }

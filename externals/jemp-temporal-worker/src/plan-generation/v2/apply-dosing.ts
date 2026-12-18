@@ -3,7 +3,7 @@
 // (jemp-api, dosing-route) — beide über dasselbe resolveDosing. Pure.
 
 import {
-  DosingRuleMissingError, resolveDosing,
+  DosingRuleMissingError, deloadSets, resolveDosing,
   type DosingExercise, type DosingGoal, type DosingMode, type DosingRule, type ResolvedDosing, type StrengthRole,
 } from './dosing'
 import { STRENGTH_BLOCK_TYPES } from './pool'
@@ -37,6 +37,19 @@ export type DosingSnapshot = {
   /** Nur v3-Deload (mode deload) einer Spielwochen-Woche: Dosierung auf der
    *  reduced-Basis (resolveDosing reducedBase). Fehlt = false. */
   reduced_base?: true
+  /** Generator v3 (Auffüllen, 18.12.): Sätze über der Regel. sets enthält sie
+   *  schon; die Neu-Auflösung legt sie wieder auf (withExtraSets). Fehlt = 0. */
+  extra_sets?: number
+}
+
+/** Höchstsätze einer Hauptübung mit Zusatzsätzen (18.12.): schwer 5, sonst 4. */
+const EXTRA_SETS_CAP = { heavy: 5, other: 4 }
+
+/** Sätze nach der Regel plus Zusatzsätze, gedeckelt — nie unter der Regel. */
+export function withExtraSets(sets: number, role: StrengthRole | null, extra: number): number {
+  if (extra <= 0) return sets
+  const cap = role === 'heavy' ? EXTRA_SETS_CAP.heavy : EXTRA_SETS_CAP.other
+  return Math.max(sets, Math.min(sets + extra, cap))
 }
 
 type DosedExercise = {
@@ -75,8 +88,9 @@ export function applyDosingRules(
   blocks: Array<{ block_type: string; exercises: DosedExercise[] }>,
   ctx: DosingContext,
   mode: DosingMode,
-  /** Generator v3: Deload auf reduced-Basis (Spielwochen-Tag), nur mit mode deload. */
-  opts: { reducedBase?: boolean } = {},
+  /** Generator v3: Deload auf reduced-Basis (Spielwochen-Tag), nur mit mode deload.
+   *  beginner (18.12.): Hauptübungen (heavy/normal) eines Einsteigers → Rolle beginner. */
+  opts: { reducedBase?: boolean; beginner?: boolean } = {},
 ): void {
   const reducedBase = mode === 'deload' && opts.reducedBase === true
   for (const b of blocks) {
@@ -91,7 +105,8 @@ export function applyDosingRules(
       if (isDistance(exercise.measurement_type, e.target_distance_meters)) continue
       const repeat = !!e.assigned_pattern && patternsServed.has(e.assigned_pattern)
       if (e.assigned_pattern) patternsServed.add(e.assigned_pattern)
-      const role = strengthRole(b.block_type, repeat ? null : e.pattern_emphasis)
+      const base = strengthRole(b.block_type, repeat ? null : e.pattern_emphasis)
+      const role = opts.beginner && (base === 'heavy' || base === 'normal') ? 'beginner' : base
       const r = resolveDosing({
         exercise, blockType: b.block_type, goal: ctx.goal, mode, role, rules: ctx.rules,
         completedCount: ctx.completedBySlug[e.exercise_slug] ?? 0, reducedBase,
@@ -102,6 +117,21 @@ export function applyDosingRules(
       e.target_duration_seconds = r.seconds ?? 0
       e.target_rest_seconds = r.restSeconds
       ;(e as any).resolved_dosing = snapshotOf(r, mode, role, reducedBase)
+    }
+  }
+}
+
+/** Deload (v3, 18.12.): nach applyDosingRules und den Zusatzsätzen die Sätze aller
+ *  Zeilen im Modus deload halbieren (deloadSets) — dieselbe Reihenfolge wie die
+ *  Neu-Auflösung in planSessionDosingUpdates. */
+export function applyDeloadSets(blocks: Array<{ block_type: string; exercises: DosedExercise[] }>): void {
+  for (const b of blocks) {
+    for (const e of b.exercises ?? []) {
+      const snap = (e as { resolved_dosing?: DosingSnapshot }).resolved_dosing
+      if (snap?.mode !== 'deload') continue
+      const sets = deloadSets(snap.sets)
+      e.target_sets = sets
+      ;(e as { resolved_dosing?: DosingSnapshot }).resolved_dosing = { ...snap, sets }
     }
   }
 }
@@ -192,6 +222,11 @@ export function planSessionDosingUpdates(
       continue
     }
     const next = snapshotOf(r, snap.mode, snap.role, snap.reduced_base === true)
+    if (snap.extra_sets) {
+      next.sets = withExtraSets(r.sets, snap.role, snap.extra_sets)
+      next.extra_sets = snap.extra_sets
+    }
+    if (snap.mode === 'deload') next.sets = deloadSets(next.sets)
     if (untouched(row, next)) continue
     updates.push({
       id: row.id,

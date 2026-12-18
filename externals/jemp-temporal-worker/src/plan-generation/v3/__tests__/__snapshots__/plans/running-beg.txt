@@ -1,0 +1,307 @@
+W1 Mo mobility · 28 min · Mobility-Einheit
+  mobility
+    box_breathing 1×90s p15
+    hip_cars 1×45s p15
+    dynamic_arm_swings 1×8-10 p15
+    leg_swing_front_to_back 1×45s p15
+    deep_squat_hold 3×45s p45
+    lunge_with_twist 3×6-8 p45
+    scap_push_up 3×6-8 p45
+    bodyweight_good_morning 3×6-8 p45
+    kettlebell_halo 3×6-8 p45 rpe 4
+    seated_piriformis_stretch 1×60s p0
+    doorway_chest_stretch 1×60s p0
+    standing_knee_hug 1×60s p0
+
+W1 Di training · 42 min · Schwerpunkt Beine
+  warmup
+    high_knees 1×75s p0
+    shoulder_cars 1×25s p0
+    standing_hip_extension 1×8-10 p0
+    banded_hip_flexor_march 1×8-10 p0
+  plyo
+    pogos 2×6 p75
+    kettlebell_swing 2×4 p105 rpe 6
+  lower_strength
+    dumbbell_rdl 3×8-10 p90 rpe 7
+    kettlebell_spanish_squat 3×30s p60 rpe 7
+  upper_strength
+    dumbbell_shoulder_press 3×8-10 p90 rpe 7
+    dumbbell_row 3×8-10 p90 rpe 7
+  core
+    bicycle_crunch 4×8-12 p50
+  cooldown
+    wall_supported_butterfly_stretch 1×45s p0
+    seated_forward_fold 1×45s p0
+
+W1 Do training · 42 min · Schwerpunkt Oberkörper
+  warmup
+    jump_rope_standard 1×150s p0
+    banded_ankle_distraction 1×8-10 p0
+    glute_bridge 1×8-10 p0
+    wall_drill_march 1×8-10 p0
+  upper_strength
+    dumbbell_floor_press 3×8-10 p90 rpe 7
+    negative_pull_up 3×8-10 p90
+    banded_lat_pulldown 2×8-10 p60 rpe 7
+  lower_strength
+    kettlebell_reverse_lunge 3×8-10 p90 rpe 7
+  core
+    bird_dog 4×8-12 p50
+  accessory
+    banded_side_lying_hip_abduction 4×8-12 p60 rpe 6
+  cooldown
+    thoracic_extension_chair 1×8-10 p0
+    box_breathing 1×45s p0
+
+W1 Sa training · 42 min · Schwerpunkt Beine
+  warmup
+    jumping_jacks 1×150s p0
+    scap_push_up 1×8-10 p0
+    banded_clamshell 1×8-10 p0
+    side_to_side_hops 1×8-10 p0
+  plyo
+    skater_jump_to_stick 2×3 p75
+    vertical_jump 2×4 p105
+  lower_strength
+    dumbbell_bulgarian_split_squat 3×8-10 p90 rpe 7
+    banded_romanian_deadlift 3×8-10 p90 rpe 7
+  upper_strength
+    banded_overhead_press 3×8-10 p90 rpe 7
+    towel_door_row 3×8-10 p90
+  core
+    single_leg_kettlebell_lateral_sweep 3×8-12 p50 rpe 6
+  cooldown
+    neck_circles 1×8-10 p0
+    seated_piriformis_stretch 1×45s p0
+
+W2 Mo mobility · 28 min · Mobility-Einheit
+  mobility
+    box_breathing 1×90s p15
+    hip_cars 1×45s p15
+    dynamic_arm_swings 1×8-10 p15
+    leg_swing_front_to_back 1×45s p15
+    deep_squat_hold 3×45s p45
+    lunge_with_twist 3×6-8 p45
+    scap_push_up 3×6-8 p45
+    bodyweight_good_morning 3×6-8 p45
+    kettlebell_halo 3×6-8 p45 rpe 4
+    seated_piriformis_stretch 1×60s p0
+    doorway_chest_stretch 1×60s p0
+    standing_knee_hug 1×60s p0
+
+W2 Di training · 42 min · Schwerpunkt Beine
+  warmup
+    high_knees 1×75s p0
+    shoulder_cars 1×25s p0
+    standing_hip_extension 1×8-10 p0
+    banded_hip_flexor_march 1×8-10 p0
+  plyo
+    pogos 2×6 p75
+    kettlebell_swing 2×4 p105 rpe 6
+  lower_strength
+    dumbbell_rdl 3×8-10 p90 rpe 7
+    kettlebell_spanish_squat 3×30s p60 rpe 7
+  upper_strength
+    dumbbell_shoulder_press 3×8-10 p90 rpe 7
+    dumbbell_row 3×8-10 p90 rpe 7
+  core
+    bicycle_crunch 4×8-12 p50
+  cooldown
+    wall_supported_butterfly_stretch 1×45s p0
+    seated_forward_fold 1×45s p0
+
+W2 Do training · 42 min · Schwerpunkt Oberkörper
+  warmup
+    jump_rope_standard 1×150s p0
+    banded_ankle_distraction 1×8-10 p0
+    glute_bridge 1×8-10 p0
+    wall_drill_march 1×8-10 p0
+  upper_strength
+    dumbbell_floor_press 3×8-10 p90 rpe 7
+    negative_pull_up 3×8-10 p90
+    banded_lat_pulldown 2×8-10 p60 rpe 7
+  lower_strength
+    kettlebell_reverse_lunge 3×8-10 p90 rpe 7
+  core
+    bird_dog 4×8-12 p50
+  accessory
+    banded_side_lying_hip_abduction 4×8-12 p60 rpe 6
+  cooldown
+    thoracic_extension_chair 1×8-10 p0
+    box_breathing 1×45s p0
+
+W2 Sa training · 42 min · Schwerpunkt Beine
+  warmup
+    jumping_jacks 1×150s p0
+    scap_push_up 1×8-10 p0
+    banded_clamshell 1×8-10 p0
+    side_to_side_hops 1×8-10 p0
+  plyo
+    skater_jump_to_stick 2×3 p75
+    vertical_jump 2×4 p105
+  lower_strength
+    dumbbell_bulgarian_split_squat 3×8-10 p90 rpe 7
+    banded_romanian_deadlift 3×8-10 p90 rpe 7
+  upper_strength
+    banded_overhead_press 3×8-10 p90 rpe 7
+    towel_door_row 3×8-10 p90
+  core
+    single_leg_kettlebell_lateral_sweep 3×8-12 p50 rpe 6
+  cooldown
+    neck_circles 1×8-10 p0
+    seated_piriformis_stretch 1×45s p0
+
+W3 Mo mobility · 28 min · Mobility-Einheit
+  mobility
+    diaphragmatic_breathing 1×90s p15
+    leg_swing_front_to_back 1×45s p15
+    arm_circle 1×45s p15
+    hip_cars 1×45s p15
+    deep_squat_hold 3×45s p45
+    lunge_with_twist 3×6-8 p45
+    prone_shoulder_lift_off 3×6-8 p45
+    bodyweight_good_morning 3×6-8 p45
+    kettlebell_halo 3×6-8 p45 rpe 4
+    kneeling_adductor_stretch 1×60s p0
+    cross_body_shoulder_stretch 1×60s p0
+    seated_piriformis_stretch 1×60s p0
+
+W3 Di training · 41 min · Schwerpunkt Beine
+  warmup
+    jumping_jacks 1×150s p0
+    dynamic_arm_swings 1×8-10 p0
+    lateral_band_walk 1×25s p0
+    pogos 1×8-10 p0
+  plyo
+    broad_jump 2×4 p105
+    kettlebell_swing 2×4 p105 rpe 6
+  lower_strength
+    dumbbell_rdl 3×8-10 p90 rpe 7
+    kettlebell_sumo_squat 3×8-10 p90 rpe 7
+  upper_strength
+    dumbbell_shoulder_press 3×8-10 p90 rpe 7
+    dumbbell_row 3×8-10 p90 rpe 7
+  core
+    dead_bug 3×8-12 p50
+  cooldown
+    cross_body_shoulder_stretch 1×45s p0
+    dead_hang 1×45s p0
+
+W3 Do training · 41 min · Schwerpunkt Oberkörper
+  warmup
+    star_jump 1×150s p0
+    ankle_cars 1×25s p0
+    banded_side_lying_hip_abduction 1×8-10 p0
+    side_to_side_hops 1×8-10 p0
+  upper_strength
+    dumbbell_floor_press 3×8-10 p90 rpe 7
+    banded_lat_pulldown 3×8-10 p90 rpe 7
+    negative_pull_up 2×8-10 p60
+  lower_strength
+    bodyweight_single_leg_rdl 3×8-10 p90
+  core
+    suitcase_carry 4×20s p50 rpe 6
+  accessory
+    seated_calf_raise 4×8-12 p60 rpe 6
+  cooldown
+    shoulder_cars 1×45s p0
+    standing_calf_stretch 1×45s p0
+
+W3 Sa training · 41 min · Schwerpunkt Beine
+  warmup
+    jump_rope_standard 1×150s p0
+    dowel_overhead_squat 1×8-10 p0
+    fire_hydrant 1×8-10 p0
+    wall_drill_march 1×8-10 p0
+  plyo
+    squat_jump_to_stick 2×3 p75
+    side_to_side_hops 2×6 p75
+  lower_strength
+    dumbbell_bulgarian_split_squat 3×8-10 p90 rpe 7
+    banded_romanian_deadlift 3×8-10 p90 rpe 7
+  upper_strength
+    chair_dip 3×8-10 p90
+    banded_bent_over_row 3×8-10 p90 rpe 7
+  core
+    plank_kettlebell_pull_through 2×8-12 p50 rpe 6
+  cooldown
+    deep_squat_hold 1×45s p0
+    standing_knee_hug 1×45s p0
+
+W4 Mo mobility · 22 min · Mobility-Einheit
+  mobility
+    diaphragmatic_breathing 1×90s p15
+    leg_swing_front_to_back 1×45s p15
+    arm_circle 1×45s p15
+    hip_cars 1×45s p15
+    deep_squat_hold 2×45s p45
+    lunge_with_twist 2×6-8 p45
+    prone_shoulder_lift_off 2×6-8 p45
+    bodyweight_good_morning 2×6-8 p45
+    kettlebell_halo 2×6-8 p45 rpe 4
+    kneeling_adductor_stretch 1×60s p0
+    cross_body_shoulder_stretch 1×60s p0
+    seated_piriformis_stretch 1×60s p0
+
+W4 Di training · 28 min · Schwerpunkt Beine
+  warmup
+    jumping_jacks 1×150s p0
+    dynamic_arm_swings 1×8-10 p0
+    lateral_band_walk 1×25s p0
+    pogos 1×8-10 p0
+  plyo
+    broad_jump 1×4 p105
+    kettlebell_swing 1×4 p105 rpe 6
+  lower_strength
+    dumbbell_rdl 2×8-10 p90 rpe 7
+    kettlebell_sumo_squat 2×8-10 p90 rpe 7
+  upper_strength
+    dumbbell_shoulder_press 2×8-10 p90 rpe 7
+    dumbbell_row 2×8-10 p90 rpe 7
+  core
+    dead_bug 2×8-12 p50
+  cooldown
+    cross_body_shoulder_stretch 1×45s p0
+    dead_hang 1×45s p0
+
+W4 Do training · 27 min · Schwerpunkt Oberkörper
+  warmup
+    star_jump 1×150s p0
+    ankle_cars 1×25s p0
+    banded_side_lying_hip_abduction 1×8-10 p0
+    side_to_side_hops 1×8-10 p0
+  upper_strength
+    dumbbell_floor_press 2×8-10 p90 rpe 7
+    banded_lat_pulldown 2×8-10 p90 rpe 7
+    negative_pull_up 1×8-10 p60
+  lower_strength
+    bodyweight_single_leg_rdl 2×8-10 p90
+  core
+    suitcase_carry 2×20s p50 rpe 6
+  accessory
+    seated_calf_raise 2×8-12 p60 rpe 6
+  cooldown
+    shoulder_cars 1×45s p0
+    standing_calf_stretch 1×45s p0
+
+W4 Sa training · 27 min · Schwerpunkt Beine
+  warmup
+    jump_rope_standard 1×150s p0
+    dowel_overhead_squat 1×8-10 p0
+    fire_hydrant 1×8-10 p0
+    wall_drill_march 1×8-10 p0
+  plyo
+    squat_jump_to_stick 1×3 p75
+    side_to_side_hops 1×6 p75
+  lower_strength
+    dumbbell_bulgarian_split_squat 2×8-10 p90 rpe 7
+    banded_romanian_deadlift 2×8-10 p90 rpe 7
+  upper_strength
+    chair_dip 2×8-10 p90
+    banded_bent_over_row 2×8-10 p90 rpe 7
+  core
+    plank_kettlebell_pull_through 1×8-12 p50 rpe 6
+  cooldown
+    deep_squat_hold 1×45s p0
+    standing_knee_hug 1×45s p0

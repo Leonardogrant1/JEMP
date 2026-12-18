@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { fillsSlot, withinRoleLevel, swapSlotSpec } from '../candidates'
+import { fillsSlot, powerKind, sportStyleOk, withinRoleLevel, swapSlotSpec } from '../candidates'
 import { ex } from './helpers'
 
 const backSquat = ex({ slug: 'back_squat', roles: ['kraft'], strength_pattern: 'knee_dominant', load_class: 3, intensity_score: 9 })
@@ -29,6 +29,14 @@ describe('fillsSlot', () => {
     expect(fillsSlot({ ...backSquat, heavy_ok: true }, { role: 'kraft', pattern: 'knee_dominant', emphasis: 'heavy' })).toBe(true)
   })
 
+  it('Kombi-Übung (is_combo) nur als leichte Ergänzung, nie im Hauptplatz', () => {
+    const stepUpPress = ex({ slug: 'dumbbell_step_up_to_press', roles: ['kraft'], strength_pattern: 'knee_dominant', is_combo: true })
+    expect(fillsSlot(stepUpPress, { role: 'kraft', pattern: 'knee_dominant', emphasis: 'normal' })).toBe(false)
+    expect(fillsSlot({ ...stepUpPress, heavy_ok: true }, { role: 'kraft', pattern: 'knee_dominant', emphasis: 'heavy' })).toBe(false)
+    expect(fillsSlot(stepUpPress, { role: 'kraft', pattern: 'knee_dominant', emphasis: 'light' })).toBe(true)
+    expect(swapSlotSpec('lower_strength', stepUpPress, 'knee_dominant', 'normal')).toEqual({ role: 'kraft', pattern: 'knee_dominant', emphasis: 'light' })
+  })
+
   it('light_only nie im schweren Slot', () => {
     const sq = { ...backSquat, heavy_ok: true, light_only: true }
     expect(fillsSlot(sq, { role: 'kraft', pattern: 'knee_dominant', emphasis: 'heavy' })).toBe(false)
@@ -48,20 +56,48 @@ describe('fillsSlot', () => {
     })).toBe(true)
   })
 
-  it('Plyo-Slot filtert nach power_type, die Richtung filtert nicht', () => {
+  it('sportStyleOk: Überkreuzen nie für Kampfsport, Kampfstand nur für Kampfsport', () => {
+    expect(sportStyleOk({ crosses_feet: true }, 'combat_striking')).toBe(false)
+    expect(sportStyleOk({ crosses_feet: true }, 'sprint_field')).toBe(true)
+    expect(sportStyleOk({ fight_stance: true }, 'combat_grappling')).toBe(true)
+    expect(sportStyleOk({ fight_stance: true }, 'sprint_field')).toBe(false)
+    expect(sportStyleOk({ fight_stance: true }, null)).toBe(false)
+    expect(sportStyleOk({}, 'combat_hybrid')).toBe(true)
+  })
+
+  it('Fußarbeit (Kategorie cod) füllt einen Unterkörper-Slot quick_feet, keinen Oberkörper-Slot', () => {
+    const ladder = { ...boxJump, slug: 'ickey', category_slug: 'cod', plyo_type: 'submaximal', plyo_slot: 'footwork' as const }
+    expect(fillsSlot(ladder, { role: 'plyo', dimension: 'power_type', quotaKey: 'quick_feet', plyoVariant: 'lower' })).toBe(true)
+    expect(fillsSlot(ladder, { role: 'plyo', dimension: 'power_type', quotaKey: 'quick_feet', plyoVariant: 'upper' })).toBe(false)
+  })
+
+  it('powerKind: ballistic = swing, plyometric submaximal = quick_feet, sonst max_jump', () => {
+    expect(powerKind({ power_type: 'ballistic', plyo_type: null })).toBe('swing')
+    expect(powerKind({ power_type: 'plyometric', plyo_type: 'submaximal' })).toBe('quick_feet')
+    expect(powerKind({ power_type: 'plyometric', plyo_type: 'maximal' })).toBe('max_jump')
+    // Landung/Stick ohne plyo_type zählt als Max-Sprung.
+    expect(powerKind({ power_type: 'plyometric', plyo_type: null })).toBe('max_jump')
+    expect(powerKind({ power_type: null, plyo_type: 'submaximal' })).toBeNull()
+  })
+
+  it('Plyo-Slot filtert nach Power-Art, die Richtung filtert nicht', () => {
     const spec = (quotaKey: string, softKey: string) =>
       ({ role: 'plyo' as const, dimension: 'power_type' as const, quotaKey, softDimension: 'plyo_direction' as const, softKey, plyoVariant: 'lower' as const })
-    expect(fillsSlot(boxJump, spec('ballistic', 'vertical'))).toBe(false)
-    expect(fillsSlot(boxJump, spec('plyometric', 'vertical'))).toBe(true)
+    expect(fillsSlot(boxJump, spec('swing', 'vertical'))).toBe(false)
+    expect(fillsSlot(boxJump, spec('max_jump', 'vertical'))).toBe(true)
+    expect(fillsSlot(boxJump, spec('quick_feet', 'vertical'))).toBe(false)
     // Falsche Richtung: nur kein Bonus, weiterhin Kandidatin.
-    expect(fillsSlot(boxJump, spec('plyometric', 'lateral'))).toBe(true)
-    expect(fillsSlot(powerClean, spec('ballistic', 'horizontal'))).toBe(true)
-    expect(fillsSlot(powerClean, spec('plyometric', 'vertical'))).toBe(false)
+    expect(fillsSlot(boxJump, spec('max_jump', 'lateral'))).toBe(true)
+    expect(fillsSlot(powerClean, spec('swing', 'horizontal'))).toBe(true)
+    expect(fillsSlot(powerClean, spec('max_jump', 'vertical'))).toBe(false)
+    const pogos = { ...boxJump, slug: 'pogos', plyo_type: 'submaximal', plyo_slot: 'reactive' as const }
+    expect(fillsSlot(pogos, spec('quick_feet', 'vertical'))).toBe(true)
+    expect(fillsSlot(pogos, spec('max_jump', 'vertical'))).toBe(false)
   })
 
   it('Power Clean (Kategorie strength) füllt einen Unterkörper-Plyo-Slot, keinen Oberkörper-Plyo-Slot', () => {
-    expect(fillsSlot(powerClean, { role: 'plyo', dimension: 'power_type', quotaKey: 'ballistic', plyoVariant: 'lower' })).toBe(true)
-    expect(fillsSlot(powerClean, { role: 'plyo', dimension: 'power_type', quotaKey: 'ballistic', plyoVariant: 'upper' })).toBe(false)
+    expect(fillsSlot(powerClean, { role: 'plyo', dimension: 'power_type', quotaKey: 'swing', plyoVariant: 'lower' })).toBe(true)
+    expect(fillsSlot(powerClean, { role: 'plyo', dimension: 'power_type', quotaKey: 'swing', plyoVariant: 'upper' })).toBe(false)
     expect(fillsSlot(powerClean, { role: 'plyo', plyoVariant: null })).toBe(true)
     // Ohne Rolle plyo bleibt eine Kraft-Übung draußen.
     expect(fillsSlot({ ...powerClean, roles: ['kraft'] }, { role: 'plyo', plyoVariant: 'lower' })).toBe(false)
@@ -130,11 +166,11 @@ describe('swapSlotSpec', () => {
 
   it('Plyo: Power-Typ fest, Richtung weich, Variante aus der aktuellen Übung', () => {
     expect(swapSlotSpec('plyo', boxJump, null, null)).toEqual({
-      role: 'plyo', dimension: 'power_type', quotaKey: 'plyometric',
+      role: 'plyo', dimension: 'power_type', quotaKey: 'max_jump',
       softDimension: 'plyo_direction', softKey: 'vertical', plyoVariant: 'lower',
     })
     // Kategorie strength zählt als Säule unten.
-    expect(swapSlotSpec('plyo', powerClean, null, null)).toMatchObject({ quotaKey: 'ballistic', plyoVariant: 'lower' })
+    expect(swapSlotSpec('plyo', powerClean, null, null)).toMatchObject({ quotaKey: 'swing', plyoVariant: 'lower' })
   })
 
   it('Accessory: Fokus, Core: Ebene', () => {

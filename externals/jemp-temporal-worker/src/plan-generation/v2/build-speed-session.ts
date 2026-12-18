@@ -98,8 +98,12 @@ export function buildSpeedSession(input: {
   order?: (pool: V2Exercise[]) => V2Exercise[]
   /** Generator v3: Sprint-Typ des Hauptsprints; ohne Kandidat gilt der volle Pool. */
   mainSprintType?: MainSprintType
+  /** Generator v3: welche Übungen der Kategorie cod in den COD-Block dürfen (Rolle cod, 18.12.). */
+  codFilter?: (e: V2Exercise) => boolean
+  /** Generator v3: Durchgänge und Pause je COD-Drill (sonst die v2-Werte). */
+  codDose?: (ctx: { maintenance: boolean; codCount: number }) => { sets: number; restSeconds: number }
 }): { session: PlannedSessionLike; notes: string[] } | null {
-  const { day, exercises, levels, allowMaxVelocity, orderIndex, environmentId, sportGroup, order, mainSprintType } = input
+  const { day, exercises, levels, allowMaxVelocity, orderIndex, environmentId, sportGroup, order, mainSprintType, codFilter, codDose } = input
   const notes: string[] = []
 
   const sprintCandidates = exercises
@@ -110,7 +114,7 @@ export function buildSpeedSession(input: {
   // aber tot (verglich mit nicht existentem measurement_type 'time') — und
   // wäre falsch dosiert worden, weil der COD-Block alles als 20-m-Drill
   // verschreibt. Die cod-Kategorie deckt alle Level ab.
-  const codCandidates = exercises.filter((e) => e.category_slug === 'cod')
+  const codCandidates = exercises.filter((e) => e.category_slug === 'cod' && (!codFilter || codFilter(e)))
   const codPool = order ? order(codCandidates) : [...codCandidates].sort(byIntensityThenSlug)
   const mobilityPool = exercises.filter((e) => e.category_slug === 'mobility').sort(byIntensityThenSlug)
   const cooldownMobility = mobilityPool.filter((e) => legacyBlockAllows(e, 'cooldown'))
@@ -161,13 +165,14 @@ export function buildSpeedSession(input: {
 
   // COD optional: max 2 Drills, 4–6 Wiederholungen gesamt, volle Pausen.
   const codCount = levels.cod > 0 ? Math.min(2, codPool.length) : 0
+  const dose = codDose?.({ maintenance, codCount })
   const codExercises = codPool.slice(0, codCount).map((e, i) => ({
     ...baseExercise(e, i),
-    target_sets: maintenance ? 2 : (codCount === 1 ? 5 : 3),
+    target_sets: dose?.sets ?? (maintenance ? 2 : (codCount === 1 ? 5 : 3)),
     // Dosierungs-Härtung (11.10.): ohne Distanz stand "5 Sätze nichts" in der
     // App — 20 m deckt Shuttle/Shuffle-Drills (z. B. 2×10 m) sinnvoll ab.
     target_distance_meters: 20,
-    target_rest_seconds: 120,
+    target_rest_seconds: dose?.restSeconds ?? 120,
   }))
 
   // Warmup-Rampe: Traben → dynamische Mobility → Lauf-ABC → Steigerungsläufe.

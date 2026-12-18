@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { checkExerciseData, thinPriorityKeys, type CheckedExercise } from '../data-check'
+import { checkExerciseData, thinPriorityKeys, type CheckedExercise, missingBeginnerRules } from '../data-check'
 import type { DosingRule } from '../../v2/dosing'
 import type { PriorityRow } from '../types'
 
@@ -127,10 +127,10 @@ describe('thinPriorityKeys', () => {
     ])).toEqual([])
   })
 
-  it('power_type zählt Plyo-Übungen je Power-Typ', () => {
+  it('power_type zählt Plyo-Übungen je Power-Art', () => {
     const exercises = [plyo('a', 'vertical'), plyo('b', 'lateral'), plyo('c', 'horizontal'), plyo('d', 'vertical', 'ballistic')]
-    expect(thinPriorityKeys(exercises, [prio('power_type', 'plyometric', 2), prio('power_type', 'ballistic', 1)]))
-      .toEqual(['power_type:ballistic'])
+    expect(thinPriorityKeys(exercises, [prio('power_type', 'max_jump', 2), prio('power_type', 'swing', 1)]))
+      .toEqual(['power_type:swing'])
   })
 
   it('strength_plane zählt Muster-Familie und Ebene, inaktive nicht', () => {
@@ -148,5 +148,15 @@ describe('thinPriorityKeys', () => {
       prio('strength_plane', 'push:sagittal', 1),
       prio('strength_plane', 'knee_dominant:frontal', 2),
     ])).toEqual(['strength_plane:knee_dominant:frontal'])
+  })
+})
+
+describe('missingBeginnerRules (18.12.)', () => {
+  it('meldet fehlende Einsteiger-Regeln je Kraftblock und Stufe; vollständig → leer', () => {
+    expect(missingBeginnerRules(RULES)).toContain('lower_strength Stufe 1: keine Regel für Rolle beginner')
+    const beginner = (['lower_strength', 'upper_strength'] as const).flatMap((block_type) => ([1, 2, 3] as const).map((stufe) => ({
+      block_type, goal: null, slot: 'beginner', stufe, unit: 'reps' as const, sets: 3, reps_min: 8, reps_max: 10, seconds: null, rest_seconds: 90,
+    })))
+    expect(missingBeginnerRules([...RULES, ...beginner])).toEqual([])
   })
 })
