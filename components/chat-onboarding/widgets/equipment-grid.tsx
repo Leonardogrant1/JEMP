@@ -1,5 +1,5 @@
 import { GradientButton } from '@/components/chat-onboarding/widgets/gradient-button';
-import { SelectableChip } from '@/components/ui/selectable-chip';
+import { EquipmentTierChips } from '@/components/equipment/EquipmentTierChips';
 import type { EquipmentItem } from '@/hooks/use-equipment-selection';
 import { useTranslation } from 'react-i18next';
 import { ScrollView, StyleSheet, View } from 'react-native';
@@ -18,20 +18,15 @@ type Props = {
 // Knoten hält die Auswahl und schreibt sie beim Bestätigen.
 export function EquipmentGrid({ items, selected, onToggle, getLabel, onConfirm }: Props) {
     const { t } = useTranslation();
-    const activeCount = items.filter((e) => selected.has(e.id)).length;
+    // Alle gewählten Geräte des Orts — im Extras-Schritt sind die Standard-Geräte nicht sichtbar, zählen aber mit.
+    const activeCount = selected.size;
 
     return (
         <View style={styles.root}>
             <ScrollView style={styles.scroll} showsVerticalScrollIndicator={false} nestedScrollEnabled>
-                <Animated.View entering={FadeInDown.duration(300)} style={styles.chipGrid}>
-                    {items.map((eq) => (
-                        <SelectableChip
-                            key={eq.id}
-                            label={getLabel(eq)}
-                            selected={selected.has(eq.id)}
-                            onPress={() => onToggle(eq.id)}
-                        />
-                    ))}
+                <Animated.View entering={FadeInDown.duration(300)}>
+                    {/* Gruppen nach Stufe (18.12.): Standard, „Für Athletiktraining wichtig“, „Weitere Geräte“ */}
+                    <EquipmentTierChips items={items} isSelected={(id) => selected.has(id)} onToggle={onToggle} getLabel={getLabel} />
                 </Animated.View>
             </ScrollView>
             <GradientButton label={t('chat_onboarding.equipment_confirm', { n: activeCount })} onPress={onConfirm} />
@@ -43,5 +38,4 @@ const styles = StyleSheet.create({
     root: { gap: 16 },
     // Dock bleibt kompakt — der Chat-Verlauf darüber soll sichtbar bleiben
     scroll: { maxHeight: 280 },
-    chipGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
 });

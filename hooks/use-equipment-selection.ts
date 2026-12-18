@@ -1,9 +1,10 @@
+import { isPreselected, mergeTierRows, type EquipmentTier } from '@/lib/equipment-tiers';
 import { supabase } from '@/services/supabase/client';
 import { useOnboardingStore } from '@/stores/onboarding-store';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-export type EquipmentItem = { id: string; slug: string; name_i18n: Record<string, string> | null };
+export type EquipmentItem = { id: string; slug: string; name_i18n: Record<string, string> | null; tier?: EquipmentTier };
 
 const EQUIPMENT_LABELS: Record<string, string> = {
     barbell: 'Langhantel',
@@ -33,17 +34,20 @@ export function equipmentLabel(eq: EquipmentItem, locale: string): string {
 
 /**
  * Lade- und Abwahl-Logik des klassischen `EquipmentStep`. Lädt einmal beim Mount die Geräte
- * der Environments, schreibt `equipmentIds` (Items − Abwahlen) in den Store
- * und hält die Abwahl-Liste (`deselectedEquipmentIds`) als Quelle der Wahrheit.
+ * der Environments. Vorauswahl nach Stufe (18.12.): Standard-Geräte ohne Abwahl,
+ * Extras (ask/optional) nur, wenn schon gewählt (`equipmentIds`). Die Abwahl-Liste
+ * (`deselectedEquipmentIds`) bleibt Quelle der Wahrheit für Standard-Geräte.
  */
 export function useEquipmentSelection(environmentIds: string[]) {
     const setStore = useOnboardingStore((s) => s.set);
     const storedDeselectedIds = useOnboardingStore((s) => s.deselectedEquipmentIds);
+    const storedEquipmentIds = useOnboardingStore((s) => s.equipmentIds);
     const { i18n } = useTranslation();
     const locale = i18n.language;
 
     const [equipments, setEquipments] = useState<EquipmentItem[]>([]);
     const [deselected, setDeselected] = useState<Set<string>>(new Set());
+    const [chosen, setChosen] = useState<Set<string>>(new Set());
     // Ohne Environments gibt es nichts zu laden — direkt fertig starten
     const [loading, setLoading] = useState(environmentIds.length > 0);
 
@@ -51,22 +55,11 @@ export function useEquipmentSelection(environmentIds: string[]) {
         async function load() {
             const { data } = await supabase
                 .from('environment_equipments')
-                .select('equipment:equipments(id, slug, name_i18n)')
+                .select('tier, equipment:equipments(id, slug, name_i18n)')
                 .in('environment_id', environmentIds);
 
             if (data) {
-                const map = new Map<string, EquipmentItem>();
-                data.forEach((row: any) => {
-                    const eq = row.equipment;
-                    if (eq && !map.has(eq.id)) {
-                        map.set(eq.id, {
-                            id: eq.id,
-                            slug: eq.slug,
-                            name_i18n: eq.name_i18n as Record<string, string> | null,
-                        });
-                    }
-                });
-                const items = Array.from(map.values());
+                const items: EquipmentItem[] = mergeTierRows(data as any);
                 setEquipments(items);
                 // Auswahl IMMER aus (Items der aktuellen Environments − explizite
                 // Abwahlen) ableiten. Die Abwahl-Liste ist die Quelle der Wahrheit:
@@ -75,8 +68,10 @@ export function useEquipmentSelection(environmentIds: string[]) {
                 // Environment-Wechsel waren damit ALLE Geräte des neuen Environments
                 // deselektiert: Gym-User ohne Hanteln.)
                 const initialDeselected = new Set(storedDeselectedIds);
+                const initialChosen = new Set(storedEquipmentIds);
                 setDeselected(initialDeselected);
-                setStore({ equipmentIds: items.filter((e) => !initialDeselected.has(e.id)).map((e) => e.id) });
+                setChosen(initialChosen);
+                setStore({ equipmentIds: items.filter((e) => isPreselected(e, initialDeselected, initialChosen)).map((e) => e.id) });
             }
             setLoading(false);
         }
@@ -86,13 +81,20 @@ export function useEquipmentSelection(environmentIds: string[]) {
 
     // Side-Effects außerhalb des Updaters — React verbietet setState-Aufrufe
     // fremder Komponenten innerhalb der Updater-Funktion
+    const isSelected = (id: string) => {
+        const eq = equipments.find((e) => e.id === id);
+        return !!eq && isPreselected(eq, deselected, chosen);
+    };
+
     function toggle(id: string) {
-        const next = new Set(deselected);
-        if (next.has(id)) next.delete(id);
-        else next.add(id);
-        setDeselected(next);
-        const active = equipments.filter((e) => !next.has(e.id)).map((e) => e.id);
-        setStore({ equipmentIds: active, deselectedEquipmentIds: [...next] });
+        const nextDeselected = new Set(deselected);
+        const nextChosen = new Set(chosen);
+        if (isSelected(id)) { nextDeselected.add(id); nextChosen.delete(id); }
+        else { nextDeselected.delete(id); nextChosen.add(id); }
+        setDeselected(nextDeselected);
+        setChosen(nextChosen);
+        const active = equipments.filter((e) => isPreselected(e, nextDeselected, nextChosen)).map((e) => e.id);
+        setStore({ equipmentIds: active, deselectedEquipmentIds: [...nextDeselected] });
     }
 
     function getLabel(eq: EquipmentItem) {
@@ -101,7 +103,7 @@ export function useEquipmentSelection(environmentIds: string[]) {
 
     const sorted = [...equipments].sort((a, b) => getLabel(a).localeCompare(getLabel(b), locale));
 
-    return { equipments: sorted, deselected, loading, toggle, getLabel };
+    return { equipments: sorted, isSelected, loading, toggle, getLabel };
 }
 
 /**
@@ -122,17 +124,12 @@ export function useEnvironmentEquipment(environmentId: string | null) {
         Promise.resolve(
             supabase
                 .from('environment_equipments')
-                .select('equipment:equipments(id, slug, name_i18n)')
+                .select('tier, equipment:equipments(id, slug, name_i18n)')
                 .eq('environment_id', environmentId),
         ).then(({ data }) => {
             if (cancelled) return;
             if (!data) { setError(true); return; }
-            const map = new Map<string, EquipmentItem>();
-            data.forEach((row: any) => {
-                const eq = row.equipment;
-                if (eq && !map.has(eq.id)) map.set(eq.id, { id: eq.id, slug: eq.slug, name_i18n: eq.name_i18n });
-            });
-            setItems(Array.from(map.values()));
+            setItems(mergeTierRows(data as any));
         }).catch(() => { if (!cancelled) setError(true); });
         return () => { cancelled = true; };
     }, [environmentId, nonce]);

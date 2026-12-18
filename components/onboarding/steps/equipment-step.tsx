@@ -1,5 +1,5 @@
 import { StepScaffold } from '@/components/onboarding/step-scaffold';
-import { SelectableChip } from '@/components/ui/selectable-chip';
+import { EquipmentTierChips } from '@/components/equipment/EquipmentTierChips';
 import { Skeleton } from '@/components/ui/skeleton';
 import { SKELETON_CHIP_WIDTHS, useEquipmentSelection } from '@/hooks/use-equipment-selection';
 import { useOnboardingStore } from '@/stores/onboarding-store';
@@ -11,7 +11,7 @@ export function EquipmentStep() {
     const environmentIds = useOnboardingStore((s) => s.environmentIds);
     const { t } = useTranslation();
     // Lade- und Abwahl-Logik aus useEquipmentSelection (Chat fragt pro Ort über useEnvironmentEquipment)
-    const { equipments, deselected, loading, toggle, getLabel } = useEquipmentSelection(environmentIds);
+    const { equipments, isSelected, loading, toggle, getLabel } = useEquipmentSelection(environmentIds);
 
     return (
         <StepScaffold title={t('onboarding.equipment_title')} subtitle={t('onboarding.equipment_subtitle')}>
@@ -24,16 +24,8 @@ export function EquipmentStep() {
             ) : (
                 <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
                     <Animated.View entering={FadeInDown.duration(400)}>
-                        <View style={styles.chipGrid}>
-                            {equipments.map((eq) => (
-                                <SelectableChip
-                                    key={eq.id}
-                                    label={getLabel(eq)}
-                                    selected={!deselected.has(eq.id)}
-                                    onPress={() => toggle(eq.id)}
-                                />
-                            ))}
-                        </View>
+                        {/* Standard vorausgewählt, Extras darunter mit Hinweis (18.12.) */}
+                        <EquipmentTierChips items={equipments} isSelected={isSelected} onToggle={toggle} getLabel={getLabel} />
                     </Animated.View>
                 </ScrollView>
             )}

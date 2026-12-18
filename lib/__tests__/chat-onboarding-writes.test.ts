@@ -305,6 +305,14 @@ describe('equipment per place', () => {
         expect(envEquipmentPrefill(apply(s, p), 'gym', GYM)).toEqual(['barbell', 'dumbbell']);
     });
 
+    it('Stufen (18.12.): ohne Wahl nur Standard-Geräte vorausgewählt, gewählte Extras bleiben', () => {
+        const s = fresh({ environmentIds: ['gym'] });
+        const standard = new Set(['barbell', 'dumbbell']);
+        expect(envEquipmentPrefill(s, 'gym', [...GYM, 'sled'], standard)).toEqual(['barbell', 'dumbbell']);
+        const p = writeEnvEquipment(s, { environmentId: 'gym', available: [...GYM, 'sled'], selected: ['barbell', 'dumbbell', 'sled'] });
+        expect(envEquipmentPrefill(apply(s, p), 'gym', [...GYM, 'sled'], standard)).toEqual(['barbell', 'dumbbell', 'sled']);
+    });
+
     it('several places: explicit mapping per place, union, deselected = owned nowhere', () => {
         let s = fresh({ environmentIds: ['gym', 'home'] });
         s = apply(s, writeEnvEquipment(s, { environmentId: 'gym', available: GYM, selected: GYM }));

@@ -372,9 +372,8 @@ export function envIdOf(s: OnboardingState, slug: string): string | null {
     return i >= 0 ? s.environmentIds[i] ?? null : null;
 }
 
-/** Coach-Text je Ort: Gym fragt „Passt?“, Zuhause/Outdoor zeigen direkt das Raster. */
+/** Coach-Text je Ort; alle Orte zeigen direkt das Raster. */
 export function equipmentQuestionKeys(slug: EquipmentEnvSlug): string[] {
-    if (slug === 'gym') return ['chat_onboarding.equipment_gym', 'chat_onboarding.equipment_gym_question'];
     return [`chat_onboarding.equipment_${slug}_question`];
 }
 
@@ -382,12 +381,13 @@ export function EnvEquipmentAnswer({ ctx, slug }: Props & { slug: EquipmentEnvSl
     const { t } = ctx;
     const environmentId = envIdOf(ctx.state, slug);
     const { items, error, retry, getLabel } = useEnvironmentEquipment(environmentId);
-    const [stage, setStage] = useState<'ask' | 'grid'>(slug === 'gym' ? 'ask' : 'grid');
-    // Abweichungen von der Vorauswahl (kein Effect nötig, wenn die Liste nachlädt)
+    // Direkt das Raster in Stufen-Gruppen: Standard vorausgewählt, Extras darunter
+    // zum Antippen (18.12.). Abweichungen von der Vorauswahl (kein Effect nötig, wenn die Liste nachlädt)
     const [flipped, setFlipped] = useState<Set<string>>(() => new Set());
 
     const available = (items ?? []).map((e) => e.id);
-    const prefill = new Set(environmentId ? envEquipmentPrefill(ctx.state, environmentId, available) : []);
+    const standard = new Set((items ?? []).filter((e) => (e.tier ?? 'standard') === 'standard').map((e) => e.id));
+    const prefill = new Set(environmentId ? envEquipmentPrefill(ctx.state, environmentId, available, standard) : []);
     const selected = new Set(available.filter((id) => prefill.has(id) !== flipped.has(id)));
 
     function toggle(id: string) {
@@ -410,31 +410,14 @@ export function EnvEquipmentAnswer({ ctx, slug }: Props & { slug: EquipmentEnvSl
 
     return (
         <DataGate ready={!!items} error={error} onRetry={retry}>
-            {stage === 'grid' ? (
-                <EquipmentGrid
-                    items={items ?? []}
-                    selected={selected}
-                    onToggle={toggle}
-                    getLabel={getLabel}
-                    onConfirm={() => save([...selected], t('chat_onboarding.equipment_count', { n: selected.size }), 'custom')}
-                />
-            ) : (
-                <ChoiceCards
-                    options={[
-                        { id: 'ok', title: t('chat_onboarding.equipment_ok') },
-                        { id: 'edit', title: t('chat_onboarding.equipment_edit') },
-                    ]}
-                    onSelect={(id) => {
-                        if (id === 'ok') {
-                            // „Passt“ = alle Gym-Geräte, wie der klassische Step ohne Abwahl
-                            save(available, t('chat_onboarding.equipment_ok'), 'ok');
-                            return;
-                        }
-                        setStage('grid');
-                        ctx.say([t('chat_onboarding.equipment_grid_prompt')], { user: t('chat_onboarding.equipment_edit') });
-                    }}
-                />
-            )}
+            <EquipmentGrid
+                items={items ?? []}
+                selected={selected}
+                onToggle={toggle}
+                getLabel={getLabel}
+                onConfirm={() => save([...selected], t('chat_onboarding.equipment_count', { n: selected.size }),
+                    flipped.size === 0 ? 'ok' : 'custom')}
+            />
         </DataGate>
     );
 }

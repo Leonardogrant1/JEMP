@@ -816,7 +816,7 @@ const en = {
 
     // equipment-step
     'onboarding.equipment_title': 'Your equipment',
-    'onboarding.equipment_subtitle': 'Everything pre-selected — deselect what you do not have.',
+    'onboarding.equipment_subtitle': 'The basics are pre-selected — deselect what you don’t have and check the extra equipment below.',
 
     // equipment-environment-step
     'onboarding.equipment_location_title': 'Assign your equipment',
@@ -1456,13 +1456,12 @@ const en = {
     'chat_onboarding.sprint_club_question': 'Does your club already do sprint work with you?',
     'chat_onboarding.sprint_distance_question': 'Which sprint distances matter in your sport?',
     'chat_onboarding.environment_question': 'Where do you train? You can pick more than one.',
-    'chat_onboarding.equipment_gym': 'A gym has the basics, I\'m already counting on them.',
-    'chat_onboarding.equipment_gym_question': 'Does that fit your gym, or is something missing?',
-    'chat_onboarding.equipment_ok': 'All good',
-    'chat_onboarding.equipment_edit': 'Adjust',
+    'chat_onboarding.equipment_gym_question': 'I’ve already picked the basics of a gym – deselect anything yours is missing and tap below what else it has.',
+    'equipment.tier_ask_title': 'Key for athletic training',
+    'equipment.tier_ask_hint': 'We train athleticism, not bodybuilding. Be sure to check which of these you have – they make your plan much better.',
+    'equipment.tier_optional_title': 'More equipment',
     'chat_onboarding.equipment_home_question': 'What do you have at home? Tap anything you don’t have.',
     'chat_onboarding.equipment_outdoor_question': 'What do you have with you outdoors? Tap anything you don’t have.',
-    'chat_onboarding.equipment_grid_prompt': 'Tap anything you don\'t have.',
     'chat_onboarding.equipment_count': '{{n}} items',
 
     // ── Chat-Onboarding: Kapitel 2 · Trainingstage, Wochenplan, Beschwerden ────

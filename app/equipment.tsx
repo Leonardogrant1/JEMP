@@ -1,4 +1,6 @@
 import { JempText } from '@/components/jemp-text';
+import { EquipmentTierChips } from '@/components/equipment/EquipmentTierChips';
+import { EQUIPMENT_TIER_ORDER, type EquipmentTier } from '@/lib/equipment-tiers';
 import { SelectableChip } from '@/components/ui/selectable-chip';
 import { SelectableRow } from '@/components/ui/selectable-row';
 import { Colors, GRADIENT, GradientMid } from '@/constants/theme';
@@ -42,7 +44,7 @@ const WEEK_DAYS: { dow: number; key: string }[] = [
 
 type Phase = 'environment' | 'equipment' | 'day_env';
 type EnvItem = { id: string; slug: string; icon: keyof typeof Ionicons.glyphMap; name_i18n: Record<string, string> | null; description_i18n: Record<string, string> | null };
-type EquipmentItem = { id: string; slug: string; name_i18n: Record<string, string> | null };
+type EquipmentItem = { id: string; slug: string; name_i18n: Record<string, string> | null; tier?: EquipmentTier };
 
 // ─── Component ────────────────────────────────────────────────────────────────
 
@@ -77,7 +79,7 @@ export default function EquipmentScreen() {
         Promise.all([
             supabase.from('environments').select('id, slug, name_i18n, description_i18n'),
             supabase.from('user_equipments').select('equipment_id').eq('user_id', userId),
-            supabase.from('environment_equipments').select('environment_id, equipment:equipments(id, slug, name_i18n)'),
+            supabase.from('environment_equipments').select('environment_id, tier, equipment:equipments(id, slug, name_i18n)'),
             supabase.from('user_environments').select('environment_id').eq('user_id', userId),
         ]).then(([envsRes, userEquipRes, envEqRes, userEnvsRes]) => {
             const currentEquipmentIds = new Set((userEquipRes.data ?? []).map(r => r.equipment_id));
@@ -88,7 +90,7 @@ export default function EquipmentScreen() {
                 const eq = (row.equipment as any);
                 if (!eq) continue;
                 if (!byEnv.has(row.environment_id)) byEnv.set(row.environment_id, []);
-                byEnv.get(row.environment_id)!.push({ id: eq.id, slug: eq.slug, name_i18n: eq.name_i18n as Record<string, string> | null });
+                byEnv.get(row.environment_id)!.push({ id: eq.id, slug: eq.slug, name_i18n: eq.name_i18n as Record<string, string> | null, tier: ((row as any).tier ?? 'standard') as EquipmentTier });
             }
             setEquipmentByEnv(byEnv);
 
@@ -146,7 +148,9 @@ export default function EquipmentScreen() {
         const map = new Map<string, EquipmentItem>();
         for (const envId of selectedEnvIds) {
             for (const eq of equipmentByEnv.get(envId) ?? []) {
-                if (!map.has(eq.id)) map.set(eq.id, eq);
+                // An mehreren Orten zählt die beste Stufe (Standard vor Abfragen vor Weitere).
+                const prev = map.get(eq.id);
+                if (!prev || EQUIPMENT_TIER_ORDER.indexOf(eq.tier ?? 'standard') < EQUIPMENT_TIER_ORDER.indexOf(prev.tier ?? 'standard')) map.set(eq.id, eq);
             }
         }
         setAllEquipment([...map.values()].sort((a, b) => a.slug.localeCompare(b.slug)));
@@ -292,16 +296,13 @@ export default function EquipmentScreen() {
                     <JempText type="caption" color={theme.textMuted} style={styles.subtitle}>
                         {t('plan.equipment_subtitle')}
                     </JempText>
-                    <View style={styles.chipGrid}>
-                        {allEquipment.map(eq => (
-                            <SelectableChip
-                                key={eq.id}
-                                label={eq.name_i18n?.[locale] ?? eq.slug}
-                                selected={selectedEquipmentIds.has(eq.id)}
-                                onPress={() => toggleEquipment(eq.id)}
-                            />
-                        ))}
-                    </View>
+                    {/* Gruppen nach Stufe (18.12.); die gespeicherte Auswahl bleibt, wie sie ist */}
+                    <EquipmentTierChips
+                        items={allEquipment}
+                        isSelected={(id) => selectedEquipmentIds.has(id)}
+                        onToggle={toggleEquipment}
+                        getLabel={(eq) => eq.name_i18n?.[locale] ?? eq.slug}
+                    />
                 </ScrollView>
             ) : (
                 <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>

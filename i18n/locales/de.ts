@@ -818,7 +818,7 @@ const de: Record<TranslationKeys, string> = {
 
     // equipment-step
     'onboarding.equipment_title': 'Dein Equipment',
-    'onboarding.equipment_subtitle': 'Alles vorausgewählt — deaktiviere was du nicht hast.',
+    'onboarding.equipment_subtitle': 'Die Basics sind vorausgewählt — deaktiviere, was du nicht hast, und schau dir die weiteren Geräte unten an.',
 
     // equipment-environment-step
     'onboarding.equipment_location_title': 'Ordne dein Equipment zu',
@@ -1458,13 +1458,12 @@ const de: Record<TranslationKeys, string> = {
     'chat_onboarding.sprint_club_question': 'Macht dein Verein schon Sprints mit dir?',
     'chat_onboarding.sprint_distance_question': 'Welche Sprintstrecken sind in deinem Sport wichtig?',
     'chat_onboarding.environment_question': 'Wo trainierst du? Du kannst mehrere Orte wählen.',
-    'chat_onboarding.equipment_gym': 'Ein Gym hat die Basics, damit rechne ich schon.',
-    'chat_onboarding.equipment_gym_question': 'Passt das für dein Gym, oder fehlt dort etwas?',
-    'chat_onboarding.equipment_ok': 'Passt',
-    'chat_onboarding.equipment_edit': 'Anpassen',
+    'chat_onboarding.equipment_gym_question': 'Die Basics eines Gyms hab ich schon ausgewählt – nimm raus, was bei dir fehlt, und tipp unten an, was dein Gym noch hat.',
+    'equipment.tier_ask_title': 'Für Athletiktraining wichtig',
+    'equipment.tier_ask_hint': 'Wir trainieren Athletik, nicht Bodybuilding. Schau unbedingt, welche dieser Geräte es bei dir gibt – sie machen deinen Plan deutlich besser.',
+    'equipment.tier_optional_title': 'Weitere Geräte',
     'chat_onboarding.equipment_home_question': 'Was hast du zu Hause? Tipp alles an, was du nicht hast.',
     'chat_onboarding.equipment_outdoor_question': 'Was hast du draußen dabei? Tipp alles an, was du nicht hast.',
-    'chat_onboarding.equipment_grid_prompt': 'Tipp alles an, was du nicht hast.',
     'chat_onboarding.equipment_count': '{{n}} Geräte',
 
     // ── Chat-Onboarding: Kapitel 2 · Trainingstage, Wochenplan, Beschwerden ────

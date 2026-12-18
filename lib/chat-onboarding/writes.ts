@@ -218,10 +218,11 @@ export function writeEnvironments(
 
 /**
  * Vorauswahl im Geräte-Raster eines Orts: bei mehreren Orten die bisherige
- * Zuordnung zu genau diesem Ort, sonst wie der klassische equipment-step alle
- * Geräte des Orts minus der Abwahl-Liste.
+ * Zuordnung zu genau diesem Ort, sonst wie der klassische equipment-step die
+ * Geräte des Orts minus der Abwahl-Liste. Mit `standard` (Stufen, 18.12.) nur
+ * Standard-Geräte plus schon gewählte Extras.
  */
-export function envEquipmentPrefill(s: OnboardingState, environmentId: string, available: string[]): string[] {
+export function envEquipmentPrefill(s: OnboardingState, environmentId: string, available: string[], standard?: Set<string>): string[] {
     if (s.environmentIds.length > 1) {
         const mapped = new Set(s.equipmentEnvironments
             .filter((m) => m.environment_id === environmentId)
@@ -229,7 +230,8 @@ export function envEquipmentPrefill(s: OnboardingState, environmentId: string, a
         if (mapped.size > 0) return available.filter((id) => mapped.has(id));
     }
     const deselected = new Set(s.deselectedEquipmentIds);
-    return available.filter((id) => !deselected.has(id));
+    const chosen = new Set(s.equipmentIds);
+    return available.filter((id) => !deselected.has(id) && (!standard || standard.has(id) || chosen.has(id)));
 }
 
 /**

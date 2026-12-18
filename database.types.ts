@@ -179,14 +179,14 @@ isOneToOne: false
                   ]
                 },"environment_equipments": {
                   Row: {
-                    "created_at": string | null,"environment_id": string,"equipment_id": string,"id": string,"updated_at": string | null
+                    "created_at": string | null,"environment_id": string,"equipment_id": string,"id": string,"tier": string,"updated_at": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string | null,"environment_id": string,"equipment_id": string,"id"?: string,"updated_at"?: string | null
+                    "created_at"?: string | null,"environment_id": string,"equipment_id": string,"id"?: string,"tier"?: string,"updated_at"?: string | null
                   }
                   Update: {
-                    "created_at"?: string | null,"environment_id"?: string,"equipment_id"?: string,"id"?: string,"updated_at"?: string | null
+                    "created_at"?: string | null,"environment_id"?: string,"equipment_id"?: string,"id"?: string,"tier"?: string,"updated_at"?: string | null
                   }
                   Relationships: [
                     {

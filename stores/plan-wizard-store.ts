@@ -7,6 +7,7 @@ import { computeLoadProfile } from '@/lib/load-profile';
 import { startPlanGeneration } from '@/lib/start-plan-generation';
 import { UserProfile } from '@/providers/current-user-provider';
 import { SessionDuration } from '@/types/database';
+import { EQUIPMENT_TIER_ORDER, type EquipmentTier } from '@/lib/equipment-tiers';
 import { AmbiguousItem, CategoryItem, EnvItem, EquipmentItem, Phase } from '@/types/plan-generation';
 import { WeeklyScheduleSession } from '@/types/user-data';
 import { type ImperativeRouter } from 'expo-router';
@@ -159,7 +160,7 @@ export const usePlanWizardStore = create<PlanWizardState>((set, get) => ({
         const [envsRes, userEquipRes, envEqRes, catsRes, targetedRes, userEnvsRes, userEqEnvRes] = await Promise.all([
             supabase.from('environments').select('id, slug, name_i18n, description_i18n'),
             supabase.from('user_equipments').select('equipment_id').eq('user_id', profile.id),
-            supabase.from('environment_equipments').select('environment_id, equipment:equipments(id, slug, name_i18n)'),
+            supabase.from('environment_equipments').select('environment_id, tier, equipment:equipments(id, slug, name_i18n)'),
             supabase.from('sport_category_relevance').select('relevance, categories!inner(id, slug, name_i18n, description_i18n, is_active)').eq('sport_id', (profile as any).sport_id).eq('categories.is_active', true),
             supabase.from('user_pillar_levels').select('level, categories(id, slug)').eq('user_id', profile.id),
             supabase.from('user_environments').select('environment_id').eq('user_id', profile.id),
@@ -196,6 +197,7 @@ export const usePlanWizardStore = create<PlanWizardState>((set, get) => ({
                 id: eq.id,
                 slug: eq.slug,
                 name_i18n: eq.name_i18n as Record<string, string> | null,
+                tier: ((row as any).tier ?? 'standard') as EquipmentTier,
             });
         }
 
@@ -249,7 +251,9 @@ export const usePlanWizardStore = create<PlanWizardState>((set, get) => ({
         const map = new Map<string, EquipmentItem>();
         for (const envId of selectedEnvIds) {
             for (const eq of equipmentByEnv.get(envId) ?? []) {
-                if (!map.has(eq.id)) map.set(eq.id, eq);
+                // An mehreren Orten zählt die beste Stufe (Standard vor Abfragen vor Weitere).
+                const prev = map.get(eq.id);
+                if (!prev || EQUIPMENT_TIER_ORDER.indexOf(eq.tier ?? 'standard') < EQUIPMENT_TIER_ORDER.indexOf(prev.tier ?? 'standard')) map.set(eq.id, eq);
             }
         }
         set({
