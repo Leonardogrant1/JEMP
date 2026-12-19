@@ -37,7 +37,7 @@ W1 Mi mobility · 28 min · Mobility-Einheit
     doorway_chest_stretch 1×60s p0
     cobra_stretch 1×60s p0
 
-W1 Do training · 62 min · Schwerpunkt Oberkörper
+W1 Do training · 61 min · Schwerpunkt Oberkörper
   warmup
     high_knees 1×75s p0
     cossack_squat 1×8-10 p0
@@ -45,7 +45,7 @@ W1 Do training · 62 min · Schwerpunkt Oberkörper
     glute_bridge 1×8-10 p0
     butt_kicks 1×25s p0
   plyo
-    side_to_side_hops 3×6 p75
+    plate_reactive_split_squat_jump 3×6 p75
     dumbbell_snatch 3×4 p105 rpe 6
   upper_strength
     incline_bench_press 3×5-8 p90 rpe 7
@@ -53,7 +53,7 @@ W1 Do training · 62 min · Schwerpunkt Oberkörper
   lower_strength
     sl_romanian_deadlift 3×5-8 p120 rpe 7
   core
-    cable_pallof_press 4×8-12 p50 rpe 6
+    single_arm_dumbbell_row_rotation 3×8-12 p50 rpe 6
   accessory
     vertical_bar_catch 3×20s p30 rpe 6
   conditioning
@@ -102,7 +102,7 @@ W2 Mi mobility · 28 min · Mobility-Einheit
     doorway_chest_stretch 1×60s p0
     cobra_stretch 1×60s p0
 
-W2 Do training · 62 min · Schwerpunkt Oberkörper
+W2 Do training · 61 min · Schwerpunkt Oberkörper
   warmup
     high_knees 1×75s p0
     cossack_squat 1×8-10 p0
@@ -110,7 +110,7 @@ W2 Do training · 62 min · Schwerpunkt Oberkörper
     glute_bridge 1×8-10 p0
     butt_kicks 1×25s p0
   plyo
-    side_to_side_hops 3×6 p75
+    plate_reactive_split_squat_jump 3×6 p75
     dumbbell_snatch 3×4 p105 rpe 6
   upper_strength
     incline_bench_press 3×5-8 p90 rpe 7
@@ -118,7 +118,7 @@ W2 Do training · 62 min · Schwerpunkt Oberkörper
   lower_strength
     sl_romanian_deadlift 3×5-8 p120 rpe 7
   core
-    cable_pallof_press 4×8-12 p50 rpe 6
+    single_arm_dumbbell_row_rotation 3×8-12 p50 rpe 6
   accessory
     vertical_bar_catch 3×20s p30 rpe 6
   conditioning
@@ -128,7 +128,7 @@ W2 Do training · 62 min · Schwerpunkt Oberkörper
     seated_piriformis_stretch 1×45s p0
     quad_foam_roll 1×45s p0
 
-W3 Mo training · 62 min · Schwerpunkt Beine
+W3 Mo training · 63 min · Schwerpunkt Beine
   warmup
     butt_kicks 1×75s p0
     cossack_squat 1×8-10 p0
@@ -138,13 +138,13 @@ W3 Mo training · 62 min · Schwerpunkt Beine
   plyo
     depth_push_up 3×4 p105
     explosive_cable_press 3×4 p105
+    explosive_cable_swing 3×4 p105
   lower_strength
     conventional_deadlift 4×3-5 p180 rpe 7
     barbell_reverse_lunge_with_rotation 3×5-8 p120 rpe 7
-    dumbbell_thruster 2×8-10 p75 rpe 7
   upper_strength
     dumbbell_shoulder_press 3×5-8 p90 rpe 7
-    rotational_cable_row 3×5-8 p90 rpe 7
+    pendlay_row 3×5-8 p90 rpe 7
   conditioning
     stationary_bike_ride 1×180s 2R p60
   cooldown
@@ -175,7 +175,7 @@ W3 Do training · 58 min · Schwerpunkt Oberkörper
     standing_hip_abduction 1×8-10 p0
     wall_drill_march 1×8-10 p0
   plyo
-    rapid_single_leg_side_plate_taps 3×10s p50
+    bulgarian_split_double_plate_taps 3×10s p50
     push_jerk 3×4 p105 rpe 6
   upper_strength
     bench_press 3×5-8 p90 rpe 7
@@ -193,7 +193,7 @@ W3 Do training · 58 min · Schwerpunkt Oberkörper
     standing_quad_stretch 1×45s p0
     lat_foam_roll 1×45s p0
 
-W4 Mo training · 39 min · Schwerpunkt Beine
+W4 Mo training · 40 min · Schwerpunkt Beine
   warmup
     butt_kicks 1×75s p0
     cossack_squat 1×8-10 p0
@@ -203,13 +203,13 @@ W4 Mo training · 39 min · Schwerpunkt Beine
   plyo
     depth_push_up 2×4 p105
     explosive_cable_press 2×4 p105
+    explosive_cable_swing 2×4 p105
   lower_strength
     conventional_deadlift 2×3-5 p180 rpe 7
     barbell_reverse_lunge_with_rotation 2×5-8 p120 rpe 7
-    dumbbell_thruster 1×8-10 p75 rpe 7
   upper_strength
     dumbbell_shoulder_press 2×5-8 p90 rpe 7
-    rotational_cable_row 2×5-8 p90 rpe 7
+    pendlay_row 2×5-8 p90 rpe 7
   conditioning
     stationary_bike_ride 1×180s 1R p60
   cooldown
@@ -240,7 +240,7 @@ W4 Do training · 37 min · Schwerpunkt Oberkörper
     standing_hip_abduction 1×8-10 p0
     wall_drill_march 1×8-10 p0
   plyo
-    rapid_single_leg_side_plate_taps 2×10s p50
+    bulgarian_split_double_plate_taps 2×10s p50
     push_jerk 2×4 p105 rpe 6
   upper_strength
     bench_press 2×5-8 p90 rpe 7

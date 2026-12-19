@@ -1,4 +1,4 @@
-W1 Mo training · 61 min · Schwerpunkt Beine
+W1 Mo training · 63 min · Schwerpunkt Beine
   warmup
     rowing_erg 1×150s p0
     cossack_squat 1×8-10 p0
@@ -14,8 +14,7 @@ W1 Mo training · 61 min · Schwerpunkt Beine
     dumbbell_hip_hinge_row 3×5-8 p90 rpe 7
   core
     plate_pullover 4×8-12 p50 rpe 6
-  optional
-    plate_wrist_rocks 2×10-15 p45 rpe 6
+    single_arm_dumbbell_row_rotation 3×8-12 p50 rpe 6
   conditioning
     heavy_bag_work 1×180s 2R p60
   cooldown
@@ -57,7 +56,7 @@ W1 Do training · 61 min · Schwerpunkt Beine
     standing_hip_extension 1×8-10 p0
     side_to_side_hops 1×8-10 p0
   plyo
-    single_leg_broad_jump 3×4 p105
+    knee_drive_lunge_jump 3×4 p105
     plate_swing 3×4 p105
   lower_strength
     front_squat 4×3-5 p180 rpe 7
@@ -92,7 +91,7 @@ W1 Fr training · 59 min · Lockerer Tag
   accessory
     seated_leg_curl 4×8-12 p60 rpe 6
   optional
-    dumbbell_lateral_raise 2×10-15 p45 rpe 6
+    plate_wrist_rocks 2×10-15 p45 rpe 6
   conditioning
     heavy_bag_work 1×180s 2R p60
   cooldown
@@ -100,7 +99,7 @@ W1 Fr training · 59 min · Lockerer Tag
     diaphragmatic_breathing 1×45s p0
     upper_trap_stretch 1×45s p0
 
-W2 Mo training · 61 min · Schwerpunkt Beine
+W2 Mo training · 63 min · Schwerpunkt Beine
   warmup
     rowing_erg 1×150s p0
     cossack_squat 1×8-10 p0
@@ -116,8 +115,7 @@ W2 Mo training · 61 min · Schwerpunkt Beine
     dumbbell_hip_hinge_row 3×5-8 p90 rpe 7
   core
     plate_pullover 4×8-12 p50 rpe 6
-  optional
-    plate_wrist_rocks 2×10-15 p45 rpe 6
+    single_arm_dumbbell_row_rotation 3×8-12 p50 rpe 6
   conditioning
     heavy_bag_work 1×180s 2R p60
   cooldown
@@ -159,7 +157,7 @@ W2 Do training · 61 min · Schwerpunkt Beine
     standing_hip_extension 1×8-10 p0
     side_to_side_hops 1×8-10 p0
   plyo
-    single_leg_broad_jump 3×4 p105
+    knee_drive_lunge_jump 3×4 p105
     plate_swing 3×4 p105
   lower_strength
     front_squat 4×3-5 p180 rpe 7
@@ -194,7 +192,7 @@ W2 Fr training · 59 min · Lockerer Tag
   accessory
     seated_leg_curl 4×8-12 p60 rpe 6
   optional
-    dumbbell_lateral_raise 2×10-15 p45 rpe 6
+    plate_wrist_rocks 2×10-15 p45 rpe 6
   conditioning
     heavy_bag_work 1×180s 2R p60
   cooldown

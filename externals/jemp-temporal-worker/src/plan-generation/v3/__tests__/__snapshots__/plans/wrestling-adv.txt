@@ -6,7 +6,7 @@ W1 Mo training · 87 min · Schwerpunkt Ganzkörper
     single_leg_glute_bridge 1×8-10 p0
     pogos 1×8-10 p0
   plyo
-    broad_jump 3×4 p105
+    knee_drive_lunge_jump 3×4 p105
     double_dumbbell_swing 3×4 p105 rpe 6
   lower_strength
     conventional_deadlift 5×3-5 p180 rpe 7
@@ -97,7 +97,7 @@ W2 Mo training · 87 min · Schwerpunkt Ganzkörper
     single_leg_glute_bridge 1×8-10 p0
     pogos 1×8-10 p0
   plyo
-    broad_jump 3×4 p105
+    knee_drive_lunge_jump 3×4 p105
     double_dumbbell_swing 3×4 p105 rpe 6
   lower_strength
     conventional_deadlift 5×3-5 p180 rpe 7

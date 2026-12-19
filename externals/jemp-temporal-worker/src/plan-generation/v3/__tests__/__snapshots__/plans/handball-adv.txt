@@ -6,7 +6,7 @@ W1 Mo training · 60 min · Schwerpunkt Beine
     side_lying_hip_abduction 1×8-10 p0
     lateral_shuffle 1×25s p0
   plyo
-    single_leg_broad_jump 3×4 p105
+    knee_drive_lunge_jump 3×4 p105
     single_leg_pogo_hop 3×6 p75
   lower_strength
     romanian_deadlift 4×3-5 p180 rpe 7
@@ -72,7 +72,7 @@ W2 Mo training · 60 min · Schwerpunkt Beine
     side_lying_hip_abduction 1×8-10 p0
     lateral_shuffle 1×25s p0
   plyo
-    single_leg_broad_jump 3×4 p105
+    knee_drive_lunge_jump 3×4 p105
     single_leg_pogo_hop 3×6 p75
   lower_strength
     romanian_deadlift 4×3-5 p180 rpe 7
@@ -188,7 +188,7 @@ W3 Fr training · 20 min · Lockerer Tag
     scapular_pull_up 1×8-10 p0
   upper_strength
     pike_push_up 2×5-8 p90
-    rotational_cable_row 2×5-8 p90 rpe 7
+    dumbbell_row 2×5-8 p90 rpe 7
   core
     plank_kettlebell_pull_through 2×8-12 p50 rpe 6
   cooldown
@@ -254,7 +254,7 @@ W4 Fr training · 14 min · Lockerer Tag
     scapular_pull_up 1×8-10 p0
   upper_strength
     pike_push_up 1×5-8 p90
-    rotational_cable_row 1×5-8 p90 rpe 7
+    dumbbell_row 1×5-8 p90 rpe 7
   core
     plank_kettlebell_pull_through 1×8-12 p50 rpe 6
   cooldown

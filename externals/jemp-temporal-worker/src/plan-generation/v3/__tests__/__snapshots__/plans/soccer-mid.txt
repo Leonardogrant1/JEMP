@@ -7,7 +7,7 @@ W1 Mo training · 58 min · Schwerpunkt Beine
     lateral_shuffle 1×25s p0
   plyo
     lateral_bounds 3×4 p105
-    single_leg_pogo_hop 3×6 p75
+    plate_reactive_split_squat_jump 3×6 p75
   lower_strength
     conventional_deadlift 4×3-5 p180 rpe 7
     zercher_squat 3×5-8 p120 rpe 7
@@ -59,9 +59,9 @@ W1 Fr training · 19 min · Lockerer Tag
     cable_external_rotation 1×8-10 p0
   upper_strength
     dumbbell_shoulder_press 2×5-8 p90 rpe 7
-    rotational_cable_row 2×5-8 p90 rpe 7
+    dumbbell_hip_hinge_row 2×5-8 p90 rpe 7
   core
-    rotational_plate_swing 2×8-12 p50 rpe 6
+    rotational_cable_row 2×8-12 p50 rpe 6
   cooldown
     hip_flexor_lunge_stretch 1×45s p0
     wall_supported_butterfly_stretch 1×45s p0
@@ -76,7 +76,7 @@ W2 Mo training · 58 min · Schwerpunkt Beine
     lateral_shuffle 1×25s p0
   plyo
     lateral_bounds 3×4 p105
-    single_leg_pogo_hop 3×6 p75
+    plate_reactive_split_squat_jump 3×6 p75
   lower_strength
     conventional_deadlift 4×3-5 p180 rpe 7
     zercher_squat 3×5-8 p120 rpe 7
@@ -128,9 +128,9 @@ W2 Fr training · 19 min · Lockerer Tag
     cable_external_rotation 1×8-10 p0
   upper_strength
     dumbbell_shoulder_press 2×5-8 p90 rpe 7
-    rotational_cable_row 2×5-8 p90 rpe 7
+    dumbbell_hip_hinge_row 2×5-8 p90 rpe 7
   core
-    rotational_plate_swing 2×8-12 p50 rpe 6
+    rotational_cable_row 2×8-12 p50 rpe 6
   cooldown
     hip_flexor_lunge_stretch 1×45s p0
     wall_supported_butterfly_stretch 1×45s p0
@@ -186,7 +186,7 @@ W3 Mi training · 60 min · Schwerpunkt Oberkörper
     overhead_triceps_stretch 1×45s p0
     standing_quad_stretch 1×45s p0
 
-W3 Fr training · 20 min · Lockerer Tag
+W3 Fr training · 19 min · Lockerer Tag
   warmup
     rowing_erg 1×150s p0
     thread_the_needle 1×25s p0
@@ -194,9 +194,9 @@ W3 Fr training · 20 min · Lockerer Tag
     scapular_pull_up 1×8-10 p0
   upper_strength
     elevated_pike_push_up 2×5-8 p90
-    single_arm_dumbbell_row_rotation 2×5-8 p90 rpe 7
+    barbell_inverted_row 2×5-8 p90 rpe 7
   core
-    cable_pallof_press 2×8-12 p50 rpe 6
+    single_arm_dumbbell_row_rotation 2×8-12 p50 rpe 6
   cooldown
     prone_hip_internal_rotation 1×8-10 p0
     dead_hang 1×45s p0
@@ -260,9 +260,9 @@ W4 Fr training · 14 min · Lockerer Tag
     scapular_pull_up 1×8-10 p0
   upper_strength
     elevated_pike_push_up 1×5-8 p90
-    single_arm_dumbbell_row_rotation 1×5-8 p90 rpe 7
+    barbell_inverted_row 1×5-8 p90 rpe 7
   core
-    cable_pallof_press 1×8-12 p50 rpe 6
+    single_arm_dumbbell_row_rotation 1×8-12 p50 rpe 6
   cooldown
     prone_hip_internal_rotation 1×8-10 p0
     dead_hang 1×45s p0

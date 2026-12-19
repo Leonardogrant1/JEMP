@@ -22,7 +22,7 @@ W1 Mo training · 55 min · Schwerpunkt Beine
     standing_knee_hug 1×45s p0
     glute_foam_roll 1×45s p0
 
-W1 Mi training · 60 min · Schwerpunkt Sprungkraft
+W1 Mi training · 59 min · Schwerpunkt Sprungkraft
   warmup
     stationary_bike_ride 1×150s p0
     deep_lunge_rotation 1×8-10 p0
@@ -39,7 +39,7 @@ W1 Mi training · 60 min · Schwerpunkt Sprungkraft
   lower_strength
     zercher_squat 4×5-8 p120 rpe 7
   core
-    half_kneeling_kb_chops 4×8-12 p50 rpe 6
+    half_kneeling_single_arm_cable_row_rotation 3×8-12 p50 rpe 6
   accessory
     loaded_supine_neck_flexion 4×8-12 p60 rpe 6
   cooldown
@@ -47,7 +47,7 @@ W1 Mi training · 60 min · Schwerpunkt Sprungkraft
     upper_trap_stretch 1×45s p0
     standing_quad_stretch 1×45s p0
 
-W1 Fr training · 59 min · Schwerpunkt Beine
+W1 Fr training · 58 min · Schwerpunkt Beine
   warmup
     star_jump 1×150s p0
     wall_slide 1×8-10 p0
@@ -62,7 +62,7 @@ W1 Fr training · 59 min · Schwerpunkt Beine
     sl_romanian_deadlift 3×5-8 p120 rpe 7
   upper_strength
     dumbbell_shoulder_press 3×5-8 p90 rpe 7
-    rotational_cable_row 3×5-8 p90 rpe 7
+    barbell_bent_over_row 3×5-8 p90 rpe 7
   core
     turkish_get_up 4×3 p50 rpe 6
   accessory
@@ -96,7 +96,7 @@ W2 Mo training · 55 min · Schwerpunkt Beine
     standing_knee_hug 1×45s p0
     glute_foam_roll 1×45s p0
 
-W2 Mi training · 60 min · Schwerpunkt Sprungkraft
+W2 Mi training · 59 min · Schwerpunkt Sprungkraft
   warmup
     stationary_bike_ride 1×150s p0
     deep_lunge_rotation 1×8-10 p0
@@ -113,7 +113,7 @@ W2 Mi training · 60 min · Schwerpunkt Sprungkraft
   lower_strength
     zercher_squat 4×5-8 p120 rpe 7
   core
-    half_kneeling_kb_chops 4×8-12 p50 rpe 6
+    half_kneeling_single_arm_cable_row_rotation 3×8-12 p50 rpe 6
   accessory
     loaded_supine_neck_flexion 4×8-12 p60 rpe 6
   cooldown
@@ -121,7 +121,7 @@ W2 Mi training · 60 min · Schwerpunkt Sprungkraft
     upper_trap_stretch 1×45s p0
     standing_quad_stretch 1×45s p0
 
-W2 Fr training · 59 min · Schwerpunkt Beine
+W2 Fr training · 58 min · Schwerpunkt Beine
   warmup
     star_jump 1×150s p0
     wall_slide 1×8-10 p0
@@ -136,7 +136,7 @@ W2 Fr training · 59 min · Schwerpunkt Beine
     sl_romanian_deadlift 3×5-8 p120 rpe 7
   upper_strength
     dumbbell_shoulder_press 3×5-8 p90 rpe 7
-    rotational_cable_row 3×5-8 p90 rpe 7
+    barbell_bent_over_row 3×5-8 p90 rpe 7
   core
     turkish_get_up 4×3 p50 rpe 6
   accessory
@@ -146,7 +146,7 @@ W2 Fr training · 59 min · Schwerpunkt Beine
     hip_flexor_lunge_stretch 1×45s p0
     cross_body_shoulder_stretch 1×45s p0
 
-W3 Mo training · 62 min · Schwerpunkt Beine
+W3 Mo training · 63 min · Schwerpunkt Beine
   warmup
     stationary_bike_ride 1×150s p0
     deep_lunge_rotation 1×8-10 p0
@@ -162,7 +162,7 @@ W3 Mo training · 62 min · Schwerpunkt Beine
     dumbbell_lateral_lunge 3×5-8 p120 rpe 7
   upper_strength
     overhead_press 3×5-8 p90 rpe 7
-    barbell_bent_over_row 3×5-8 p90 rpe 7
+    dumbbell_hip_hinge_row 3×5-8 p90 rpe 7
   conditioning
     heavy_bag_work 1×180s 2R p60
   cooldown
@@ -195,7 +195,7 @@ W3 Mi training · 54 min · Schwerpunkt Sprungkraft
     overhead_triceps_stretch 1×45s p0
     lat_foam_roll 1×45s p0
 
-W3 Fr training · 58 min · Schwerpunkt Beine
+W3 Fr training · 57 min · Schwerpunkt Beine
   warmup
     rowing_erg 1×150s p0
     bodyweight_good_morning 1×8-10 p0
@@ -203,14 +203,14 @@ W3 Fr training · 58 min · Schwerpunkt Beine
     fire_hydrant 1×8-10 p0
     lateral_shuffle 1×25s p0
   plyo
-    side_to_side_hops 3×6 p75
+    plate_reactive_split_squat_jump 3×6 p75
     push_jerk 3×4 p105 rpe 6
   lower_strength
     back_squat 4×3-5 p180 rpe 7
     single_leg_rdl_lateral_reach 3×5-8 p120 rpe 7
   upper_strength
     elevated_pike_push_up 3×5-8 p90
-    half_kneeling_single_arm_cable_row_rotation 3×5-8 p90 rpe 7
+    pendlay_row 3×5-8 p90 rpe 7
   core
     double_leg_kettlebell_lateral_sweep 4×8-12 p50 rpe 6
   accessory
@@ -236,7 +236,7 @@ W4 Mo training · 40 min · Schwerpunkt Beine
     dumbbell_lateral_lunge 2×5-8 p120 rpe 7
   upper_strength
     overhead_press 2×5-8 p90 rpe 7
-    barbell_bent_over_row 2×5-8 p90 rpe 7
+    dumbbell_hip_hinge_row 2×5-8 p90 rpe 7
   conditioning
     heavy_bag_work 1×180s 1R p60
   cooldown
@@ -277,14 +277,14 @@ W4 Fr training · 37 min · Schwerpunkt Beine
     fire_hydrant 1×8-10 p0
     lateral_shuffle 1×25s p0
   plyo
-    side_to_side_hops 2×6 p75
+    plate_reactive_split_squat_jump 2×6 p75
     push_jerk 2×4 p105 rpe 6
   lower_strength
     back_squat 2×3-5 p180 rpe 7
     single_leg_rdl_lateral_reach 2×5-8 p120 rpe 7
   upper_strength
     elevated_pike_push_up 2×5-8 p90
-    half_kneeling_single_arm_cable_row_rotation 2×5-8 p90 rpe 7
+    pendlay_row 2×5-8 p90 rpe 7
   core
     double_leg_kettlebell_lateral_sweep 2×8-12 p50 rpe 6
   accessory
