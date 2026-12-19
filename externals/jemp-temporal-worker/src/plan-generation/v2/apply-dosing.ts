@@ -45,10 +45,11 @@ export type DosingSnapshot = {
 /** Höchstsätze einer Hauptübung mit Zusatzsätzen (18.12.): schwer 5, sonst 4. */
 const EXTRA_SETS_CAP = { heavy: 5, other: 4 }
 
-/** Sätze nach der Regel plus Zusatzsätze, gedeckelt — nie unter der Regel. */
-export function withExtraSets(sets: number, role: StrengthRole | null, extra: number): number {
+/** Sätze nach der Regel plus Zusatzsätze, gedeckelt — nie unter der Regel.
+ *  maxSets: dosing_override.max_sets der Übung, deckelt auch die Zusatzsätze (19.12.). */
+export function withExtraSets(sets: number, role: StrengthRole | null, extra: number, maxSets?: number | null): number {
   if (extra <= 0) return sets
-  const cap = role === 'heavy' ? EXTRA_SETS_CAP.heavy : EXTRA_SETS_CAP.other
+  const cap = Math.min(role === 'heavy' ? EXTRA_SETS_CAP.heavy : EXTRA_SETS_CAP.other, maxSets ?? Infinity)
   return Math.max(sets, Math.min(sets + extra, cap))
 }
 
@@ -223,7 +224,7 @@ export function planSessionDosingUpdates(
     }
     const next = snapshotOf(r, snap.mode, snap.role, snap.reduced_base === true)
     if (snap.extra_sets) {
-      next.sets = withExtraSets(r.sets, snap.role, snap.extra_sets)
+      next.sets = withExtraSets(r.sets, snap.role, snap.extra_sets, row.exercise.dosing_override?.max_sets)
       next.extra_sets = snap.extra_sets
     }
     if (snap.mode === 'deload') next.sets = deloadSets(next.sets)

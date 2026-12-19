@@ -162,7 +162,7 @@ function sprintRow(sel: Selection, day: PlacedDay): Row {
  *  als neue Übungen. Der Schnappschuss trägt sie als extra_sets, damit die
  *  Neu-Auflösung beim Öffnen sie wieder auflegt (withExtraSets). */
 const SET_BONUS_BLOCKS = new Set(['core', 'accessory'])
-function addExtraSets(blocks: Block[], bonus: number): void {
+function addExtraSets(blocks: Block[], bonus: number, exercises: DosingContext['exercises']): void {
   for (const b of blocks) {
     const strength = STRENGTH_BLOCKS.has(b.block_type)
     if (!strength && !SET_BONUS_BLOCKS.has(b.block_type)) continue
@@ -170,7 +170,7 @@ function addExtraSets(blocks: Block[], bonus: number): void {
       const snap = (e as { resolved_dosing?: DosingSnapshot }).resolved_dosing
       // Kraft: nur Hauptübungen; Einsteiger (Rolle beginner) bleiben bei 3 Sätzen.
       if (!snap || (strength && snap.role !== 'heavy' && snap.role !== 'normal')) continue
-      const sets = withExtraSets(snap.sets, snap.role, bonus)
+      const sets = withExtraSets(snap.sets, snap.role, bonus, exercises[e.exercise_slug]?.dosing_override?.max_sets)
       if (sets === snap.sets) continue
       e.target_sets = sets
       ;(e as { resolved_dosing?: DosingSnapshot }).resolved_dosing = { ...snap, sets, extra_sets: sets - snap.sets }
@@ -298,7 +298,7 @@ function buildTrainingSession(args: {
   // Wdh., Sekunden und Pausen gleich (Spec 5.5). Der Snapshot trägt das als
   // reduced_base, damit die Dosierungs-Route beim Öffnen dieselbe Stufe nimmt.
   applyDosingRules(blocks, ctx.dosing, dosingModeForWeek(day, weekIndex), { reducedBase: deload && dosingModeFor(day) === 'reduced', beginner: ctx.beginner })
-  if (fill && fill.setBonus > 0) addExtraSets(blocks, fill.setBonus)
+  if (fill && fill.setBonus > 0) addExtraSets(blocks, fill.setBonus, ctx.dosing.exercises)
   // Deload (18.12.): Sätze von Woche 3 (mit Zusatzsätzen) halbiert, aufgerundet, min. 1.
   if (deload) applyDeloadSets(blocks)
   doseWarmupLadder(blocks, ctx.footworkSlugs)

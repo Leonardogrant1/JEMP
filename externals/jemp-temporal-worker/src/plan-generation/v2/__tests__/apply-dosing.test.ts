@@ -208,6 +208,22 @@ describe('planSessionDosingUpdates', () => {
     expect(withExtraSets(5, 'normal', 1)).toBe(5)
     expect(withExtraSets(3, 'heavy', 0)).toBe(3)
   })
+  it('withExtraSets: max_sets der Übung deckelt die Zusatzsätze (19.12.)', () => {
+    expect(withExtraSets(3, null, 1, 3)).toBe(3)
+    expect(withExtraSets(3, 'heavy', 2, 4)).toBe(4)
+    expect(withExtraSets(2, null, 2, 3)).toBe(3)
+    expect(withExtraSets(3, null, 1, null)).toBe(4)
+  })
+  it('Neu-Auflösung: Zusatzsätze bleiben unter max_sets der Übung', () => {
+    const capped = meta('rotational_cable_row', { dosing_override: { max_sets: 3, max_reps: 12 } })
+    const core = row({
+      block_type: 'core', exercise: capped,
+      target_sets: 4, target_reps_min: 8, target_reps_max: 12, target_rest_seconds: 50,
+      resolved_dosing: { sets: 4, reps_min: 8, reps_max: 12, seconds: null, rest_seconds: 50, stufe: 1, mode: 'normal', role: null, extra_sets: 1 },
+    })
+    const [u] = planSessionDosingUpdates([core], args())
+    expect((u.patch as any).target_sets).toBe(3)
+  })
   it('bleibt im Modus deload: Sätze der Regel (+ Zusatzsätze) halbiert', () => {
     const heavy = row({
       block_type: 'lower_strength', exercise: meta('squat'), target_sets: 2, target_reps_min: 3, target_reps_max: 5, target_rest_seconds: 180,
