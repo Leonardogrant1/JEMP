@@ -1042,6 +1042,7 @@ const en = {
     'injuries.tag_grip_pulling_loaded': 'Loaded grip & pulling',
     'injuries.tag_knee_extension_loaded': 'Loaded knee extension',
     'injuries.tag_spinal_extension_loaded': 'Loaded spinal extension',
+    'injuries.tag_kneeling_knee_pressure': 'Kneeling on the knee',
 
     // ── Injury constraints (profile section + strip-on-change, Task 6) ─────
     'injuries.profile_row_label': 'Injuries & limitations',

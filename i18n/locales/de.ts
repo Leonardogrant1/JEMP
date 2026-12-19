@@ -1044,6 +1044,7 @@ const de: Record<TranslationKeys, string> = {
     'injuries.tag_grip_pulling_loaded': 'Griff-/Zugbelastung',
     'injuries.tag_knee_extension_loaded': 'Kniestreckung unter Last',
     'injuries.tag_spinal_extension_loaded': 'Rückenstreckung unter Last',
+    'injuries.tag_kneeling_knee_pressure': 'Knien auf dem Knie',
 
     // ── Injury constraints (Profil-Sektion + Strip-on-Change, Task 6) ──────
     'injuries.profile_row_label': 'Verletzungen & Einschränkungen',

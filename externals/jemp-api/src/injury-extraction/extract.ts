@@ -56,6 +56,7 @@ Beispiele für Tag ↔ typische Verletzungsnotiz:
 - spinal_rotation_loaded: Rotational Core/Med-Ball-Würfe mit Rotation betroffen; Bandscheibe, LWS
 - knee_extension_loaded: Leg Extension/Wall Sit/Step-Ups/Kniebeugen/Ausfallschritte betroffen; Patellasehne, Jumper's Knee, Osgood-Schlatter, Kniescheibe, Kreuzband-Reha — bei Patellasehne/Jumper's Knee/Osgood/Kreuzband ZUSÄTZLICH jumping_landing
 - spinal_extension_loaded: Hyperextensions/Rückenstrecker/Superman betroffen; Facettengelenke, Spondylolyse, Hohlkreuz-Schmerz
+- kneeling_knee_pressure: Sprünge/Übungen aus dem Knien betroffen; Schleimbeutel am Knie, Kniescheibe, „kann nicht knien“
 
 Regeln:
 1. Ordne jedem erkannten Verletzungsinhalt so viele passende Tags zu wie nötig (ein Befund kann mehrere Tags auslösen, z. B. ein Handgelenksbruch kann wrist_extension_loaded UND bei Unterarmbeteiligung auch den Griff-/Zug-Tag auslösen, falls er in der gültigen Liste steht).
