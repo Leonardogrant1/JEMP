@@ -24,7 +24,7 @@ W1 Mo training · 55 min · Schwerpunkt Ganzkörper
     hip_90_90_stretch 1×45s p0
     kneeling_lat_stretch 1×45s p0
 
-W1 Mi training · 59 min · Schwerpunkt Sprungkraft
+W1 Mi training · 61 min · Schwerpunkt Sprungkraft
   warmup
     rowing_erg 1×150s p0
     standing_spinal_rotation 1×8-10 p0
@@ -91,7 +91,7 @@ W2 Mo training · 55 min · Schwerpunkt Ganzkörper
     hip_90_90_stretch 1×45s p0
     kneeling_lat_stretch 1×45s p0
 
-W2 Mi training · 59 min · Schwerpunkt Sprungkraft
+W2 Mi training · 61 min · Schwerpunkt Sprungkraft
   warmup
     rowing_erg 1×150s p0
     standing_spinal_rotation 1×8-10 p0
