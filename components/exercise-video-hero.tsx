@@ -61,6 +61,8 @@ function StorageVideoPlayer({ uri, height, exerciseId }: { uri: string; height: 
         <VideoView
             player={player}
             style={[styles.hero, { height }]}
+            // Android: SurfaceView macht Screen-Übergänge nicht mit (Video poppt weg)
+            surfaceType="textureView"
             fullscreenOptions={{ enable: true }}
             allowsPictureInPicture
             nativeControls
