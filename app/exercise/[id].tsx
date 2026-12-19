@@ -3,7 +3,7 @@ import { ExerciseVideoHero } from '@/components/exercise-video-hero';
 import { JempText } from '@/components/jemp-text';
 import { Skeleton } from '@/components/ui/skeleton';
 import { CATEGORY_SVG_ICONS } from '@/constants/category-icons';
-import { Colors, Cyan } from '@/constants/theme';
+import { Colors, Cyan, GradientMid } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useExerciseDetailQuery } from '@/queries/use-exercise-detail-query';
 import { Ionicons } from '@expo/vector-icons';
@@ -161,7 +161,7 @@ export default function ExerciseDetailScreen() {
                             accessibilityRole="button"
                             accessibilityState={{ expanded: stepsOpen }}
                         >
-                            <Ionicons name="list" size={18} color={Cyan[500]} />
+                            <Ionicons name="list" size={18} color={GradientMid} />
                             <JempText type="body-sm" color={theme.text} style={styles.stepsTitle}>
                                 {t('ui.exercise_steps')}
                             </JempText>
@@ -176,8 +176,8 @@ export default function ExerciseDetailScreen() {
                             <View style={styles.stepsList}>
                                 {steps.map((step, i) => (
                                     <View key={i} style={styles.stepRow}>
-                                        <View style={[styles.stepNum, { borderColor: Cyan[500] }]}>
-                                            <JempText type="caption" color={Cyan[500]}>{i + 1}</JempText>
+                                        <View style={[styles.stepNum, { borderColor: GradientMid }]}>
+                                            <JempText type="caption" color={GradientMid}>{i + 1}</JempText>
                                         </View>
                                         <JempText type="body-sm" color={theme.textMuted} style={styles.stepText}>
                                             {step}

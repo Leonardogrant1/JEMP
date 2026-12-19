@@ -68,9 +68,12 @@ if [ "${OTA_DRY_RUN:-0}" = "1" ]; then
 fi
 
 # --- 4. Publish pro Plattform -------------------------------------------------
+# EAS nimmt --rollout-percentage nur 0–99; 100 % = Flag weglassen
+ROLLOUT_ARGS=()
+[ "$ROLLOUT" -lt 100 ] && ROLLOUT_ARGS=(--rollout-percentage "$ROLLOUT")
 for platform in ios android; do
     npx eas-cli update --branch production --environment production \
-        --platform "$platform" --message "$MSG" --rollout-percentage "$ROLLOUT" --non-interactive
+        --platform "$platform" --message "$MSG" "${ROLLOUT_ARGS[@]}" --non-interactive
 done
 
 echo ""
