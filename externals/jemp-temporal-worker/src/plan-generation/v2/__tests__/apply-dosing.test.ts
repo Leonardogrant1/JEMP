@@ -68,6 +68,20 @@ describe('applyDosingRules', () => {
       resolved_dosing: row.resolved_dosing }], { goal: 'strength', rules: c.rules, completedByExerciseId: {} })
     expect(updates).toEqual([])
   })
+  it('Körpergewicht (v3, 20.12.): Hauptübungen ohne Zusatzlast → Rolle beginner 3 × 8–10, die anderen bleiben', () => {
+    const beginnerRules = (['lower_strength', 'upper_strength'] as const).flatMap((block_type) => ([1, 2, 3] as const).map((stufe) => ({
+      block_type, goal: null, slot: 'beginner', stufe, unit: 'reps' as const, sets: 3, reps_min: 8, reps_max: 10, seconds: null, rest_seconds: 90,
+    })))
+    const c = ctx({ rules: [...DOSING_RULE_SEED, ...beginnerRules] })
+    const blocks = [{ block_type: 'lower_strength', exercises: [
+      llm('squat', { pattern_emphasis: 'heavy', assigned_pattern: 'knee_dominant' }),
+      llm('curl', { pattern_emphasis: 'normal', assigned_pattern: 'hinge' }),
+    ] }]
+    applyDosingRules(blocks, c, 'normal', { bodyweightSlugs: new Set(['curl']) })
+    expect((blocks[0].exercises[0] as any).resolved_dosing.role).toBe('heavy')
+    expect(blocks[0].exercises[1]).toMatchObject({ target_sets: 3, target_reps_min: 8, target_reps_max: 10, target_rest_seconds: 90 })
+    expect((blocks[0].exercises[1] as any).resolved_dosing.role).toBe('beginner')
+  })
   it('nur die ERSTE Übung eines Musters trägt dessen Rolle — die zweite ist die Ergänzung', () => {
     const blocks = [{ block_type: 'lower_strength', exercises: [
       llm('squat', { pattern_emphasis: 'heavy', assigned_pattern: 'hinge' }),

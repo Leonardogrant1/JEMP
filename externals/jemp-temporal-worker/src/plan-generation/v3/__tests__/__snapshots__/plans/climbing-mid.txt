@@ -55,7 +55,7 @@ W1 Mi training · 44 min · Schwerpunkt Oberkörper
     cobra_stretch 1×45s p0
     childs_pose 1×45s p0
 
-W1 Fr training · 43 min · Schwerpunkt Beine
+W1 Fr training · 44 min · Schwerpunkt Beine
   warmup
     jumping_jacks 1×150s p0
     scap_push_up 1×8-10 p0
@@ -63,10 +63,10 @@ W1 Fr training · 43 min · Schwerpunkt Beine
     wall_drill_march 1×8-10 p0
   lower_strength
     dumbbell_bulgarian_split_squat 3×5-8 p180 rpe 7
-    banded_romanian_deadlift 3×5-8 p120 rpe 7
+    banded_romanian_deadlift 3×8-10 p90 rpe 7
   upper_strength
     elevated_pike_push_up 3×5-8 p90
-    single_arm_towel_door_row 3×5-8 p90
+    single_arm_towel_door_row 3×8-10 p90
   core
     double_leg_kettlebell_lateral_sweep 3×8-12 p50 rpe 6
   accessory
@@ -132,7 +132,7 @@ W2 Mi training · 44 min · Schwerpunkt Oberkörper
     cobra_stretch 1×45s p0
     childs_pose 1×45s p0
 
-W2 Fr training · 43 min · Schwerpunkt Beine
+W2 Fr training · 44 min · Schwerpunkt Beine
   warmup
     jumping_jacks 1×150s p0
     scap_push_up 1×8-10 p0
@@ -140,10 +140,10 @@ W2 Fr training · 43 min · Schwerpunkt Beine
     wall_drill_march 1×8-10 p0
   lower_strength
     dumbbell_bulgarian_split_squat 3×5-8 p180 rpe 7
-    banded_romanian_deadlift 3×5-8 p120 rpe 7
+    banded_romanian_deadlift 3×8-10 p90 rpe 7
   upper_strength
     elevated_pike_push_up 3×5-8 p90
-    single_arm_towel_door_row 3×5-8 p90
+    single_arm_towel_door_row 3×8-10 p90
   core
     double_leg_kettlebell_lateral_sweep 3×8-12 p50 rpe 6
   accessory
@@ -167,7 +167,7 @@ W3 Mo training · 45 min · Schwerpunkt Beine
   upper_strength
     pike_push_up 3×5-8 p90
     dumbbell_hip_hinge_row 3×5-8 p90 rpe 7
-    banded_lat_pulldown 3×5-8 p90 rpe 7
+    banded_lat_pulldown 3×8-10 p90 rpe 7
   core
     single_arm_stability_row 3×8-12 p50 rpe 6
   cooldown
@@ -189,14 +189,14 @@ W3 Di mobility · 28 min · Mobility-Einheit
     cross_body_shoulder_stretch 1×60s p0
     seated_piriformis_stretch 1×60s p0
 
-W3 Mi training · 43 min · Schwerpunkt Oberkörper
+W3 Mi training · 44 min · Schwerpunkt Oberkörper
   warmup
     butt_kicks 1×75s p0
     bodyweight_good_morning 1×8-10 p0
     standing_hip_extension 1×8-10 p0
     high_knees 1×25s p0
   upper_strength
-    shoulder_tap_push_up 3×5-8 p90
+    shoulder_tap_push_up 3×8-10 p90
     dumbbell_row 3×3-5 p150 rpe 7
     chin_up 3×5-8 p90
   lower_strength
@@ -217,10 +217,10 @@ W3 Fr training · 46 min · Schwerpunkt Beine
     carioca 1×25s p0
   lower_strength
     dumbbell_bulgarian_split_squat 3×5-8 p180 rpe 7
-    banded_romanian_deadlift 3×5-8 p120 rpe 7
+    banded_romanian_deadlift 3×8-10 p90 rpe 7
   upper_strength
     dumbbell_shoulder_press 3×5-8 p90 rpe 7
-    feet_elevated_inverted_row 3×5-8 p90
+    feet_elevated_inverted_row 3×8-10 p90
   core
     single_arm_dumbbell_row_rotation 3×8-12 p50 rpe 6
   accessory
@@ -244,7 +244,7 @@ W4 Mo training · 30 min · Schwerpunkt Beine
   upper_strength
     pike_push_up 2×5-8 p90
     dumbbell_hip_hinge_row 2×5-8 p90 rpe 7
-    banded_lat_pulldown 2×5-8 p90 rpe 7
+    banded_lat_pulldown 2×8-10 p90 rpe 7
   core
     single_arm_stability_row 2×8-12 p50 rpe 6
   cooldown
@@ -273,7 +273,7 @@ W4 Mi training · 31 min · Schwerpunkt Oberkörper
     standing_hip_extension 1×8-10 p0
     high_knees 1×25s p0
   upper_strength
-    shoulder_tap_push_up 2×5-8 p90
+    shoulder_tap_push_up 2×8-10 p90
     dumbbell_row 2×3-5 p150 rpe 7
     chin_up 2×5-8 p90
   lower_strength
@@ -294,10 +294,10 @@ W4 Fr training · 33 min · Schwerpunkt Beine
     carioca 1×25s p0
   lower_strength
     dumbbell_bulgarian_split_squat 2×5-8 p180 rpe 7
-    banded_romanian_deadlift 2×5-8 p120 rpe 7
+    banded_romanian_deadlift 2×8-10 p90 rpe 7
   upper_strength
     dumbbell_shoulder_press 2×5-8 p90 rpe 7
-    feet_elevated_inverted_row 2×5-8 p90
+    feet_elevated_inverted_row 2×8-10 p90
   core
     single_arm_dumbbell_row_rotation 2×8-12 p50 rpe 6
   accessory

@@ -6,7 +6,7 @@ import { planSessionDosingUpdates, type DosingContext, type SessionDosingRow } f
 import { deloadSets } from '../../v2/dosing'
 import { DOSING_RULE_SEED } from '../../v2/dosing-rules-seed'
 import { deloadLoad, planSessionLoadUpdates, type LoadSnapshot, type SessionLoadRow } from '../../v2/load'
-import { assemblePlan, dosingModeForWeek, frameKey, WARMUP_PULSE_SECONDS, type AssembleContext } from '../assemble'
+import { assemblePlan, bodyweightMainSlugs, dosingModeForWeek, frameKey, WARMUP_PULSE_SECONDS, type AssembleContext } from '../assemble'
 import { buildFrame } from '../frame'
 import { selectPlan } from '../select'
 import { buildSlots } from '../slots'
@@ -590,5 +590,25 @@ describe('assemblePlan', () => {
   it('mutiert die Eingaben nicht', () => {
     const r = run(layoutOf({ sprintOnDay5: true, finisherOnDay3: true }), pool)
     expect(r.unchanged()).toBe(true)
+  })
+})
+
+describe('bodyweightMainSlugs (20.12.)', () => {
+  const sel = (blockType: string, over: Partial<V3Exercise>): Selection =>
+    ({ slot: { blockType } as Slot, exercise: ex(over), reason: '', candidateCount: 1 })
+  const reps = { split_squat: 'reps', pull_up: 'reps', dips: 'reps', chair_dip: 'reps', nordic: 'reps', goblet: 'reps', wall_sit: 'duration', box_jump: 'reps' }
+
+  it('Kraftübungen ohne Zusatzlast mit Wdh. — ohne heavy_ok, ohne schwere vertikale (Intensität ≥ 5), ohne Lastklasse ≥ 2', () => {
+    const out = bodyweightMainSlugs([
+      sel('lower_strength', { slug: 'split_squat', load_class: 1, strength_pattern: 'knee_dominant' }),
+      sel('upper_strength', { slug: 'pull_up', load_class: 1, strength_pattern: 'pull_vertical', intensity_score: 6 }),
+      sel('upper_strength', { slug: 'dips', load_class: 1, strength_pattern: 'push_vertical', intensity_score: 6 }),
+      sel('upper_strength', { slug: 'chair_dip', load_class: 1, strength_pattern: 'push_vertical', intensity_score: 4 }),
+      sel('lower_strength', { slug: 'nordic', load_class: 1, strength_pattern: 'hinge', heavy_ok: true }),
+      sel('lower_strength', { slug: 'goblet', load_class: 2, strength_pattern: 'knee_dominant' }),
+      sel('lower_strength', { slug: 'wall_sit', load_class: 1, strength_pattern: 'knee_dominant' }),
+      sel('plyo', { slug: 'box_jump', load_class: 1 }),
+    ], reps)
+    expect([...out]).toEqual(['split_squat', 'chair_dip'])
   })
 })

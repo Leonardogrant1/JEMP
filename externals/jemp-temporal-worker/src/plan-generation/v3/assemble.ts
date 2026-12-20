@@ -180,6 +180,24 @@ function addExtraSets(blocks: Block[], bonus: number, exercises: DosingContext['
 
 /** Leiter im Warm-up: je Drill 2 Leiterlängen (18.12.). Ohne Schnappschuss — die
  *  Warm-up-Regel (8–10 Wdh.) passt nicht auf Leiterlängen. */
+/** Kraftübungen des Tages ohne Zusatzlast (Lastklasse 1, nach Wdh. gemessen) — sie
+ *  bekommen die Dosierung der Rolle beginner statt 3–5 bzw. 5–8 (20.12.). Ausgenommen:
+ *  heavy_ok (Maximalkraft auch ohne Gewicht, z. B. Nordic) und schwere vertikale
+ *  Muster (Klimmzug, Dips, Pike — Intensität ≥ 5; Chair Dip oder Band-Varianten nicht). */
+const VERTICAL_PATTERNS = new Set(['pull_vertical', 'push_vertical'])
+const HARD_BODYWEIGHT_INTENSITY = 5
+export function bodyweightMainSlugs(sels: Selection[], measurementBySlug: Record<string, string | undefined>): Set<string> {
+  const out = new Set<string>()
+  for (const s of sels) {
+    const e = s.exercise
+    if (!e || !STRENGTH_BLOCKS.has(s.slot.blockType) || e.load_class !== 1 || e.heavy_ok) continue
+    if (VERTICAL_PATTERNS.has(e.strength_pattern ?? '') && (e.intensity_score ?? 0) >= HARD_BODYWEIGHT_INTENSITY) continue
+    const m = measurementBySlug[e.slug]
+    if (m === 'reps' || m === 'reps_or_duration') out.add(e.slug)
+  }
+  return out
+}
+
 function doseWarmupLadder(blocks: Block[], footworkSlugs: Set<string> | undefined): void {
   if (!footworkSlugs) return
   for (const b of blocks) {
@@ -297,7 +315,10 @@ function buildTrainingSession(args: {
   // (Spielwoche/Kompakt), bleibt die Stufe gesenkt und nur die Sätze sinken —
   // Wdh., Sekunden und Pausen gleich (Spec 5.5). Der Snapshot trägt das als
   // reduced_base, damit die Dosierungs-Route beim Öffnen dieselbe Stufe nimmt.
-  applyDosingRules(blocks, ctx.dosing, dosingModeForWeek(day, weekIndex), { reducedBase: deload && dosingModeFor(day) === 'reduced', beginner: ctx.beginner })
+  applyDosingRules(blocks, ctx.dosing, dosingModeForWeek(day, weekIndex), {
+    reducedBase: deload && dosingModeFor(day) === 'reduced', beginner: ctx.beginner,
+    bodyweightSlugs: bodyweightMainSlugs(daySelections, ctx.measurementBySlug),
+  })
   if (fill && fill.setBonus > 0) addExtraSets(blocks, fill.setBonus, ctx.dosing.exercises)
   // Deload (18.12.): Sätze von Woche 3 (mit Zusatzsätzen) halbiert, aufgerundet, min. 1.
   if (deload) applyDeloadSets(blocks)
