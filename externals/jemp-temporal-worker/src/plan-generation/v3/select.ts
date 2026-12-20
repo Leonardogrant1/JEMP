@@ -97,9 +97,22 @@ function chooseCandidates(
   }
 
   options = options.map((o) => ({ ...o, base: o.base.filter((ex) => !sameDayFamilies.has(dayFamily(ex))) }))
+  const freshOf = (base: V3Exercise[]) => base.filter((ex) => !heavySlugs.has(ex.slug) && !usedFamilies.has(exerciseFamily(ex.slug)))
   for (const o of options) {
-    const fresh = o.base.filter((ex) => !heavySlugs.has(ex.slug) && !usedFamilies.has(exerciseFamily(ex.slug)))
+    const fresh = freshOf(o.base)
     if (fresh.length > 0) return { spec: o.spec, base: o.base, cands: fresh, key: o.k, repeated: false }
+  }
+  // Ein- oder beidbeinig ist ein Vorzug, kein Muss (20.12.): ohne frische Übung der
+  // Wunsch-Seite lieber eine frische der anderen als eine Wiederholung — ohne Gewichte
+  // gab es beidbeinig je Muster nur eine Übung (Banded RDL, Spanish Squat 3× die Woche).
+  if (slot.laterality) {
+    for (const o of options) {
+      const spec = { ...o.spec }
+      delete spec.laterality
+      const base = baseCandidates(pool, spec).filter((ex) => !sameDayFamilies.has(dayFamily(ex)))
+      const fresh = freshOf(base)
+      if (fresh.length > 0) return { spec, base, cands: fresh, key: o.k, repeated: false }
+    }
   }
   for (const o of options) {
     // Ergänzungen aus dem Auffüllen nie mit einer Übung, die in der Woche schon steht — dann fällt der Platz weg.
