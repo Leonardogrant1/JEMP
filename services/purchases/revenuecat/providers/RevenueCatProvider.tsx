@@ -23,6 +23,8 @@ interface RevenueCatContextType {
 }
 
 const RevenueCatContext = createContext<RevenueCatContextType | null>(null);
+// Höchstens ein syncPurchasesForResult alle 10 s beim Zurückkommen in die App
+const SYNC_THROTTLE_MS = 10_000;
 
 interface RevenueCatProviderProps {
     children: React.ReactNode;
@@ -35,6 +37,7 @@ export function RevenueCatProvider({ children }: RevenueCatProviderProps) {
     const userId = session?.user?.id;
     const hasLoggedInRef = useRef(false);
     const appsprintLinkedRef = useRef(false);
+    const lastSyncRef = useRef(0);
 
     // Replay-Gating: Paid-Status fuer den naechsten App-Start persistieren.
     // null heisst "unbekannt" (z. B. nach Logout) und darf einen zuvor
@@ -145,6 +148,19 @@ export function RevenueCatProvider({ children }: RevenueCatProviderProps) {
         return () => sub.remove();
     }, [userId]);
 
+    // Das SDK meldet selbst erkannte Store-Transaktionen (z. B. ein außerhalb der App
+    // eingelöster Angebotscode) über diesen Listener — ohne ihn sah die App das Abo
+    // erst nach einem Kaltstart.
+    useEffect(() => {
+        if (!userId) return;
+        const listener = (info: CustomerInfo) => {
+            setCustomerInfo(info);
+            ensureTrialReminder(info);
+        };
+        Purchases.addCustomerInfoUpdateListener(listener);
+        return () => { Purchases.removeCustomerInfoUpdateListener(listener); };
+    }, [userId]);
+
     const loadOfferings = async () => {
         const offerings = await Purchases.getOfferings();
         setPackages(offerings.current?.availablePackages ?? []);
@@ -155,8 +171,23 @@ export function RevenueCatProvider({ children }: RevenueCatProviderProps) {
     };
 
     const refreshUserInfo = async () => {
-        await Purchases.invalidateCustomerInfoCache();
-        const info = await Purchases.getCustomerInfo();
+        // Außerhalb der App eingelöste Codes (App-Store-Angebotscode, Play-Promo-Code)
+        // erreichen RevenueCat nicht von selbst — beim Zurückkommen in die App
+        // Store-Käufe an RevenueCat melden. Gedrosselt, da jeder Vordergrund-Wechsel triggert.
+        const now = Date.now();
+        let info: CustomerInfo | null = null;
+        if (now - lastSyncRef.current > SYNC_THROTTLE_MS) {
+            lastSyncRef.current = now;
+            try {
+                info = (await Purchases.syncPurchasesForResult()).customerInfo;
+            } catch (err) {
+                devError('[RevenueCat] syncPurchasesForResult failed', err);
+            }
+        }
+        if (!info) {
+            await Purchases.invalidateCustomerInfoCache();
+            info = await Purchases.getCustomerInfo();
+        }
         setCustomerInfo(info);
         ensureTrialReminder(info);
     };
