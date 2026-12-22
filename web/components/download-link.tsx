@@ -24,11 +24,16 @@ export function DownloadLink({
   className,
   children,
   source,
+  store,
+  ariaLabel,
 }: {
   className?: string;
   children: ReactNode;
   /** Platzierung des Buttons — landet als "source"-Property am Umami-Event "download" */
   source: string;
+  /** Fester Store für Badges; ohne Angabe entscheidet der User-Agent */
+  store?: "ios" | "android";
+  ariaLabel?: string;
 }) {
   // Ref-Code erst nach Mount lesen: Cookie gibt es nur im Browser,
   // und das Attribut muss beim Klick im DOM stehen (Umami-Auto-Tracking)
@@ -47,13 +52,15 @@ export function DownloadLink({
 
   return (
     <a
-      href="/api/download"
+      href={store ? `/api/download?store=${store}` : "/api/download"}
+      aria-label={ariaLabel}
       target="_blank"
       rel="noopener noreferrer"
       className={className}
       onClick={handleClick}
       data-umami-event="download"
       data-umami-event-source={source}
+      {...(store ? { "data-umami-event-store": store } : {})}
       {...(refCode ? { "data-umami-event-ref": refCode.toUpperCase() } : {})}
     >
       {children}

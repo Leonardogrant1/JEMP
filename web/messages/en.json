@@ -1,49 +1,36 @@
 {
   "nav": {
     "features": "Features",
-    "earlyAccess": "Download",
     "creator": "Become a UGC Creator",
-    "cta": "Get the App"
+    "cta": "Get the App",
+    "faq": "FAQ"
   },
   "hero": {
-    "availableNow": "The app is now available for iOS & Android",
-    "headline1": "Athletic training.",
-    "headline2": "Adapted to you.",
-    "subtitle": "No generic program. Your plan is built from your level, your sport and your equipment.",
-    "cta": "Download Now"
-  },
-  "trust": {
-    "headline": "Loved & used by",
-    "highlightLabel": "athletes",
-    "appStore": "Rating on the App Store",
-    "playStore": "Rating on Google Play"
-  },
-  "showcase": {
-    "headline1": "Pros don't train on generic plans.",
-    "headline2": "Now neither do you.",
-    "subtitle": "Your plan is built from your assessment, your sport, and your equipment.",
-    "items": [
-      {
-        "badge": "Your Plan",
-        "title": "Built around you, your sport, and your week.",
-        "description": "You choose which days you train and whether you train at the gym, outdoors, or at home. JEMP builds the plan around it — tailored to your sport and only with exercises for the equipment you actually have."
-      },
-      {
-        "badge": "Assessment & Score",
-        "title": "Find out your score.",
-        "description": "From your assessments — vertical jump, sprints, max strength, and more — JEMP calculates your scores from 1 to 100 per category. So you can always see your overall progress, compared against athletes of your age and gender."
-      },
-      {
-        "badge": "Progress",
-        "title": "See yourself improve.",
-        "description": "After every plan you see your improvement right in your scores — and your next plan adapts to your new stats. So you're always training at exactly your level."
-      }
-    ]
+    "proofPrefix": "Over",
+    "proofCount": "10,000 athletes",
+    "headline1": "Train like a pro.",
+    "headline2": "With a plan built for you.",
+    "subtitle": "JEMP builds your athletic training from your sport, your level and your equipment – and adapts the plan as soon as you improve.",
+    "trialNote": "Try free for 7 days · cancel anytime",
+    "screenPlan": "Plan",
+    "screenSession": "Session",
+    "chip1Label": "Tailored to",
+    "chip1Value": "Football · Gym",
+    "chip2Label": "Vertical jump",
+    "chip2Value": "Score 63 ↑",
+    "chip3Label": "Pull-ups",
+    "chip3Value": "+33% since plan 1",
+    "rating": "4.8"
   },
   "testimonials": {
     "headline1": "What our",
     "headline2": "athletes say.",
     "items": [
+      {
+        "quote": "“Training is fun again, I'm getting more mobile, and it's tailored to the sport I chose! Awesome”",
+        "name": "Galli991",
+        "role": "App Store review, translated from German"
+      },
       {
         "quote": "“Really well-built app with high-quality training content. The workouts are effective, easy to follow, and fun. Perfect for improving athleticism and mobility in a targeted way. Absolute recommendation for every athlete who wants to take their performance to the next level!”",
         "name": "jasemin.asl",
@@ -57,6 +44,11 @@
       {
         "quote": "“Only been using the app for a short while but I can already say it's top!”",
         "name": "Azim.aro",
+        "role": "App Store review, translated from German"
+      },
+      {
+        "quote": "“cool app 10/10”",
+        "name": "alexxxxxytdf",
         "role": "App Store review, translated from German"
       }
     ]
@@ -72,6 +64,10 @@
       {
         "question": "Which sports does JEMP work for?",
         "answer": "Practically every sport that demands athleticism — basketball, football, boxing, sprinting, and many more. You pick your sport during onboarding, and your plan is tailored to it."
+      },
+      {
+        "question": "How many exercises are there?",
+        "answer": "Several hundred – from jumps and sprints to strength, core and mobility, each with instructions and almost all with a coach video. We film new exercises constantly; dozens are added every month."
       },
       {
         "question": "Do I need a gym?",
@@ -91,20 +87,16 @@
       }
     ]
   },
-  "earlyAccess": {
-    "badge": "Now available",
-    "headline1": "Ready for your",
-    "headline2": "next level?",
-    "subtitle": "Download JEMP and start with your first assessment.",
-    "pricingNote": "Try free for 7 days — then full access with a subscription.",
-    "cta": "Get the App",
-    "ctaHint": "Free on iOS & Android"
-  },
   "footer": {
     "copyright": "JEMP · studio.northbyte",
     "impressum": "Imprint",
     "privacy": "Privacy Policy",
-    "terms": "Terms of Use"
+    "terms": "Terms of Use",
+    "tagline": "Athletic training, adapted to you.",
+    "legal": "Legal",
+    "company": "JEMP",
+    "creator": "Become a UGC creator",
+    "contact": "Contact"
   },
   "creatorCta": {
     "title": "Content creator?",
@@ -180,6 +172,182 @@
       "emailExists": "An application with this email address has already been submitted.",
       "atLeastOneSocial": "Please add at least one social media channel.",
       "submitFailed": "Failed to submit application. Please try again."
+    }
+  },
+  "sports": {
+    "headline1": "For every sport",
+    "headline2": "that demands athleticism.",
+    "subtitle": "Pick your sport – JEMP sets the priorities that make you better at it.",
+    "items": [
+      {
+        "key": "field",
+        "sport": "Soccer, handball & more",
+        "sports": "Soccer · Handball · Hockey · American football",
+        "focus": "Acceleration, change of direction, stable knees and hamstrings"
+      },
+      {
+        "key": "court",
+        "sport": "Basketball & volleyball",
+        "sports": "Basketball · Volleyball",
+        "focus": "Jump power, landing, shoulders"
+      },
+      {
+        "key": "combat",
+        "sport": "Combat sports",
+        "sports": "Boxing · Kickboxing · MMA · BJJ · Wrestling",
+        "focus": "Rotational power, explosiveness, neck and grip"
+      },
+      {
+        "key": "athletics",
+        "sport": "Track & field",
+        "sports": "Sprint · Jumps",
+        "focus": "Sprint, plyometrics, max strength"
+      },
+      {
+        "key": "racket",
+        "sport": "Tennis, padel & more",
+        "sports": "Tennis · Padel · Baseball",
+        "focus": "Footwork, rotation, shoulder stability"
+      },
+      {
+        "key": "general",
+        "sport": "Just get more athletic",
+        "sports": "No specific sport · Running · Cycling",
+        "focus": "Strength, jumps, mobility"
+      }
+    ]
+  },
+  "features": {
+    "headline1": "What's inside",
+    "headline2": "JEMP?",
+    "items": [
+      {
+        "screen": "plan",
+        "title": "Your plan, built around your week",
+        "text": "You set your training days, location and equipment – gym, outdoors or at home. Every session has a clear focus and fits your time."
+      },
+      {
+        "screen": "exercise",
+        "title": "Exercises explained on video",
+        "text": "Short coach videos and step-by-step instructions show you exactly what matters in every exercise."
+      },
+      {
+        "screen": "chat",
+        "title": "Tell JEMP what you need",
+        "text": "In the onboarding chat you share your sport, your goals and past injuries. Your plan takes all of it into account."
+      },
+      {
+        "screen": "score",
+        "title": "Your score from 1 to 100",
+        "text": "From assessments like vertical jump, sprints and max strength, JEMP calculates your score per category – compared with athletes your age."
+      },
+      {
+        "screen": "progress",
+        "title": "Progress you can see",
+        "text": "After every plan you see exactly how much you improved. Your next plan starts right at your new level."
+      }
+    ]
+  },
+  "benefits": {
+    "headline1": "Why",
+    "headline2": "JEMP?",
+    "subtitle": "No one-size-fits-all program. A plan that fits you.",
+    "items": [
+      {
+        "icon": "target",
+        "title": "Tailored to your sport",
+        "text": "Priorities, exercises and dosing follow what your sport actually demands."
+      },
+      {
+        "icon": "place",
+        "title": "Train anywhere",
+        "text": "Gym, track or living room – your plan only includes exercises that work with your equipment."
+      },
+      {
+        "icon": "trend",
+        "title": "Grows with you",
+        "text": "As you get stronger and faster, your plan levels up too. You always train at your level."
+      }
+    ]
+  },
+  "finalCta": {
+    "headline": "Start your plan today.",
+    "subtitle": "Over 10,000 athletes train with JEMP.",
+    "trialNote": "Try free for 7 days · cancel anytime",
+    "rating": "4.8",
+    "ratingLabel": "App Store rating"
+  },
+  "exerciseStats": {
+    "growing": "Our exercise library grows every week",
+    "total": "exercises in the app",
+    "new30": "new in the last 30 days"
+  },
+  "creatorLanding": {
+    "hero": {
+      "badge": "JEMP Creator Program",
+      "headline1": "Share your training.",
+      "headline2": "Earn from it.",
+      "subtitle": "You get 50% of the net revenue of every subscription that comes through your code – and again on every renewal.",
+      "cta": "Apply now"
+    },
+    "calculator": {
+      "headline1": "Do the",
+      "headline2": "math.",
+      "subtitle": "50% of net revenue – on every new subscription and every renewal.",
+      "sliderLabel": "New subscriptions per month via your code",
+      "firstYear": "Your earnings in year one",
+      "renewals": "Plus every year your subscriptions renew",
+      "upTo": "up to",
+      "perYear": "/ year",
+      "assumption": "Rough estimate based on the annual plan (€69.99): after VAT and store fees, about €20 commission per subscription per year. Payouts are based on actual revenue."
+    },
+    "steps": {
+      "items": [
+        {
+          "title": "Apply",
+          "text": "Two minutes: your name, your channels and a few words about you."
+        },
+        {
+          "title": "Get your code",
+          "text": "We get in touch, get to know you and you receive your personal code."
+        },
+        {
+          "title": "Post & earn",
+          "text": "Your community gets JEMP – you earn on every subscription and every renewal."
+        }
+      ]
+    },
+    "apply": {
+      "headline1": "Apply",
+      "headline2": "now.",
+      "subtitle": "Four short steps. A UGC video is optional, but welcome."
+    },
+    "faq": {
+      "eyebrow": "Questions",
+      "headline": "FAQ",
+      "subtitle": "The essentials before you get started.",
+      "items": [
+        {
+          "question": "How much do I earn?",
+          "answer": "50% of net revenue – after VAT and store fees. On the annual plan that's roughly €20 per subscription per year; payouts are based on actual revenue."
+        },
+        {
+          "question": "Do I also earn on renewals?",
+          "answer": "Yes. When a user renews, you get 50% again – for as long as they stay."
+        },
+        {
+          "question": "How are subscriptions attributed to me?",
+          "answer": "Through your personal code. Every subscription made with it counts for you."
+        },
+        {
+          "question": "Do I need a UGC video to apply?",
+          "answer": "No. A video helps us get a better picture of you, but it's optional."
+        },
+        {
+          "question": "What kind of content should I make?",
+          "answer": "Whatever fits you and your community – your training, exercises, your journey with JEMP. We'll work out the details together."
+        }
+      ]
     }
   }
 }

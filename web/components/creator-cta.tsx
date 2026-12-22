@@ -7,7 +7,7 @@ export async function CreatorCta() {
   const href = locale === "de" ? "/creator-application" : `/${locale}/creator-application`;
 
   return (
-    <section id="creator" className="px-6 pb-24">
+    <section id="creator" className="px-6 pb-28 sm:pb-36">
       <div className="max-w-5xl mx-auto">
         <Reveal className="rounded-2xl border border-white/10 bg-white/5 px-6 py-5 sm:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="text-center sm:text-left">
