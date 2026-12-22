@@ -19,11 +19,11 @@ export default function ImprintPage() {
 
           <section className="mb-8">
             <h2 className="text-sm font-bold text-white/40 uppercase tracking-widest mb-3">
-              Information pursuant to § 5 TMG
+              Information pursuant to § 5 DDG
             </h2>
             <p className="text-white/70 leading-relaxed">
               Leonardo Granetto<br />
-              studio.northbyte<br />
+              NorthByte Studio<br />
               Biebricher Straße 7f<br />
               55252 Mainz-Kastel<br />
               Germany
@@ -49,13 +49,23 @@ export default function ImprintPage() {
 
           <section>
             <h2 className="text-sm font-bold text-white/40 uppercase tracking-widest mb-3">
-              Responsible for the Content
+              Responsible for the content pursuant to § 18 (2) MStV
             </h2>
             <p className="text-white/70 leading-relaxed">
               Leonardo Granetto<br />
               Biebricher Straße 7f<br />
               55252 Mainz-Kastel<br />
               Germany
+            </p>
+          </section>
+
+          <section className="mt-8">
+            <h2 className="text-sm font-bold text-white/40 uppercase tracking-widest mb-3">
+              Consumer dispute resolution
+            </h2>
+            <p className="text-white/70 leading-relaxed">
+              We are neither obliged nor willing to participate in dispute resolution proceedings
+              before a consumer arbitration board.
             </p>
           </section>
         </div>
