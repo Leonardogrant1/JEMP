@@ -22,6 +22,11 @@ html {
 @plugin "@tailwindcss/typography";
 
 @font-face {
+  font-family: "Ionicons";
+  src: url("/fonts/Ionicons.ttf") format("truetype");
+  font-display: block;
+}
+@font-face {
   font-family: "Satoshi";
   src: url("/fonts/Satoshi-Light.otf") format("opentype");
   font-weight: 300;
