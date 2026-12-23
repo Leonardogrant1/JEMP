@@ -312,6 +312,8 @@ export type PlannedWorkoutBlock = {
   patterns?: BlockPattern[]
   /** Plyo: diese Power-Arten nicht (MD-2 ohne Max-Sprünge, v2/match-day.ts). */
   exclude_power_kinds?: string[]
+  /** Kraftblock: Haupt- (lead) oder Begleitblock (companion) der Session — gesetzt in composeWeek. */
+  role?: 'lead' | 'companion'
 }
 
 export function planWorkoutBlocks(placement: WeekPlacement): Map<number, PlannedWorkoutBlock[]> {
@@ -351,11 +353,23 @@ export type FinalWorkout = {
 // braucht es für die Slack-bewusste Fokus-Platzierung; Re-Export für Bestand).
 export { estimateMinutes } from './week-layout-constants'
 
-// Composition-Rework (§3.2): applyScalingLevers ist auf einen Minuten-Sanity-
-// Clamp reduziert — composeWeek liefert bereits schlanke Sessions, hier wird nur
-// gedroppt, falls die Blöcke das Zeitbudget doch sprengen. Geschützt: warmup,
-// cooldown und der Primary (emphasis 'heavy'). Drop-Reihenfolge: verzichtbarste
-// zuerst (conditioning → optional → accessory → core → plyo → Komplement-Kraft).
+// Composition-Rework (§3.2): applyScalingLevers ist ein Minuten-Sanity-Clamp —
+// composeWeek liefert bereits schlanke Sessions, hier wird nur gekürzt, falls die
+// Blöcke das Zeitbudget doch sprengen.
+// Zeit-Kürzen nach Säulen-Level (23.12., Spec docs/superpowers/specs/
+// 2026-12-23-time-drop-priority-design.md): die Säule mit dem höheren Level fällt
+// zuletzt. Je Iteration genau eine Aktion, sonst Abbruch:
+//   X = verzichtbarster Nicht-Kraftblock (Säulen-Level, dann SANITY_DROP_ORDER),
+//   Ls = Kraft-Level (fehlend = 0).
+//   1. Level(X) = 0 oder Level(X) < Ls          → X fällt.
+//   2. sonst schrumpfbarer Kraftblock vorhanden → auf 1 Muster kürzen (Note,
+//      kein dropped-Eintrag). upper_strength behält das Pull-Muster, sonst das erste.
+//   3. Level(X) > Ls und Kraftblock streichbar  → Kraftblock fällt (companion vor lead).
+//   4. sonst (Gleichstand / nichts mehr an Kraft frei) → X fällt.
+//   Ohne Nicht-Kraftblock: streichbarer Kraftblock fällt wie bisher, OHNE Schrumpfen
+//   (Anti-Ziel: Kraft > Rest ändert sich nicht).
+// Immer geschützt (weder gekürzt noch gestrichen): warmup, cooldown, emphasis
+// 'heavy', der letzte Kraftblock. Ohne role gilt heavy = lead, sonst companion.
 const SANITY_DROP_ORDER: WorkoutBlockType[] =
   ['conditioning', 'optional', 'accessory', 'core', 'plyo', 'upper_strength', 'lower_strength', 'pull', 'push', 'lower_body']
 
@@ -364,8 +378,7 @@ export function applyScalingLevers(
   pillarLevels: PillarLevels = {},
 ): { workouts: FinalWorkout[]; notes: string[] } {
   // Fokus-Schutz (QA 18.10.): Säulen-Level graduell in die Drop-Reihenfolge —
-  // Blöcke niedriger Säulen fallen zuerst (Core/Accessory/Optional = 0),
-  // Kraft bleibt hinter allem (User-Invariante: Kraft ist das Fundament).
+  // Blöcke niedriger Säulen fallen zuerst (Core/Accessory/Optional = 0).
   const pillarLevelFor = (b: PlannedWorkoutBlock): number => {
     if (b.block_type === 'plyo') {
       if (b.variant === 'upper') return pillarLevels.upper_body_plyometrics ?? 0
@@ -375,6 +388,20 @@ export function applyScalingLevers(
     if (b.block_type === 'conditioning') return pillarLevels.conditioning ?? 0
     return 0
   }
+  const strengthLevel = pillarLevels.strength ?? 0
+  const STRENGTH_TYPES = new Set<WorkoutBlockType>(['lower_strength', 'upper_strength', 'push', 'pull', 'lower_body'])
+  const sanityIdx = (b: PlannedWorkoutBlock) =>
+    SANITY_DROP_ORDER.indexOf(b.block_type) === -1 ? 99 : SANITY_DROP_ORDER.indexOf(b.block_type)
+  // Ohne role (Altdaten/Tests): heavy = lead, sonst companion.
+  const roleRank = (b: PlannedWorkoutBlock) => ((b.role ?? (b.emphasis === 'heavy' ? 'lead' : 'companion')) === 'lead' ? 1 : 0)
+  const strengthOrder = (a: PlannedWorkoutBlock, b: PlannedWorkoutBlock) =>
+    (roleRank(a) - roleRank(b)) || (sanityIdx(a) - sanityIdx(b))
+  const shrunkPatterns = (b: PlannedWorkoutBlock): BlockPattern[] => {
+    const ps = b.patterns ?? []
+    const keep = (b.block_type === 'upper_strength' ? ps.find((p) => p.pattern.startsWith('pull')) : undefined) ?? ps[0]
+    return [keep]
+  }
+
   const notes: string[] = []
   const workouts: FinalWorkout[] = []
   for (const day of placement.days.filter((d) => d.session_type === 'training')) {
@@ -385,24 +412,45 @@ export function applyScalingLevers(
     // Kraft-Floor (Spec 2026-10-10 §3.2, Review-Fix): am Säulen-Lead-Tag ist der
     // Kraft-Lead bewusst 'normal' — der letzte Kraftblock der Session darf dem
     // Minuten-Clamp trotzdem nie zum Opfer fallen.
-    const STRENGTH_TYPES = new Set<WorkoutBlockType>(['lower_strength', 'upper_strength', 'push', 'pull', 'lower_body'])
     const isLastStrength = (b: PlannedWorkoutBlock) =>
       STRENGTH_TYPES.has(b.block_type) && blocks.filter((x) => STRENGTH_TYPES.has(x.block_type)).length === 1
+    const strengthCandidates = () => blocks.filter((b) =>
+      STRENGTH_TYPES.has(b.block_type) && !isProtected(b) && !isLastStrength(b))
+    // Schrumpfbar: ≥ 2 Muster und das Kürzen spart tatsächlich Minuten
+    // (blockMinutes skaliert nur lower_/upper_strength nach Musterzahl).
+    const shrinkable = () => strengthCandidates()
+      .filter((b) => (b.patterns?.length ?? 0) >= 2 && blockMinutes({ ...b, patterns: shrunkPatterns(b) }) < blockMinutes(b))
+      .sort(strengthOrder)
+    const drop = (victim: PlannedWorkoutBlock) => {
+      blocks.splice(blocks.indexOf(victim), 1)
+      dropped.push({ block_type: victim.block_type, reason: 'time' })
+    }
 
     const compact = day.minutes <= COMPACT_SESSION_THRESHOLD_MINUTES
     const over = () => estimateMinutes(blocks, day.dose, day.carries_sprint_block, day.carries_conditioning_finisher, compact) > day.minutes
     while (over()) {
-      const droppable = blocks.filter((b) => !isProtected(b) && !isLastStrength(b))
-      if (droppable.length === 0) break
-      const sanityIdx = (b: PlannedWorkoutBlock) =>
-        SANITY_DROP_ORDER.indexOf(b.block_type) === -1 ? 99 : SANITY_DROP_ORDER.indexOf(b.block_type)
-      droppable.sort((a, b) =>
-        ((STRENGTH_TYPES.has(a.block_type) ? 1 : 0) - (STRENGTH_TYPES.has(b.block_type) ? 1 : 0)) ||
-        (pillarLevelFor(a) - pillarLevelFor(b)) ||
-        (sanityIdx(a) - sanityIdx(b)))
-      const victim = droppable[0]
-      blocks.splice(blocks.indexOf(victim), 1)
-      dropped.push({ block_type: victim.block_type, reason: 'time' })
+      const nonStrength = blocks
+        .filter((b) => !isProtected(b) && !STRENGTH_TYPES.has(b.block_type))
+        .sort((a, b) => (pillarLevelFor(a) - pillarLevelFor(b)) || (sanityIdx(a) - sanityIdx(b)))
+      const x = nonStrength[0]
+      if (x) {
+        const lx = pillarLevelFor(x)
+        if (lx === 0 || lx < strengthLevel) { drop(x); continue }
+        const toShrink = shrinkable()[0]
+        if (toShrink) {
+          blocks[blocks.indexOf(toShrink)] = { ...toShrink, patterns: shrunkPatterns(toShrink) }
+          notes.push(`Tag ${day.day_of_week}: ${toShrink.block_type} auf 1 Muster gekürzt (Zeit)`)
+          continue
+        }
+        const strengthVictim = lx > strengthLevel ? strengthCandidates().sort(strengthOrder)[0] : undefined
+        drop(strengthVictim ?? x)
+        continue
+      }
+      // Kein Nicht-Kraftblock mehr: exakt wie bisher (nur SANITY_DROP_ORDER),
+      // ohne Schrumpfen und ohne companion-Vorrang.
+      const strengthVictim = strengthCandidates().sort((a, b) => sanityIdx(a) - sanityIdx(b))[0]
+      if (!strengthVictim) break
+      drop(strengthVictim)
     }
 
     const estimated = estimateMinutes(blocks, day.dose, day.carries_sprint_block, day.carries_conditioning_finisher, compact)

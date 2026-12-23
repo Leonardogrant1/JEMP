@@ -612,12 +612,16 @@ describe('Fokus-Schutz im Sanity-Drop (QA 18.10.: Level-graduell, Kraft zuletzt)
     if (idx('core') !== -1 && idx('plyo') !== -1) expect(idx('core')).toBeLessThan(idx('plyo'))
   })
 
-  it('auch Fokus-Plyo fällt VOR der Komplement-Kraft (Kraft ist Fundament)', () => {
+  // Umgeschrieben 23.12. (Spec 2026-12-23-time-drop-priority): früher „auch
+  // Fokus-Plyo fällt VOR der Komplement-Kraft (Kraft ist Fundament)“ — die neue
+  // Regel lässt die höher gewichtete Säule zuletzt fallen (Plyo 3 > Kraft ohne Level = 0).
+  it('Fokus-Plyo 3 schlägt Kraft ohne Level', () => {
     const placement = mkPlacement(20)
     const { workouts } = applyScalingLevers(placement, new Map([[1, mkBlocks()]]), { upper_body_plyometrics: 3 })
     const dropped = workouts[0].dropped.map((d) => d.block_type)
     const idx = (t: string) => dropped.indexOf(t as any)
-    if (idx('plyo') !== -1 && idx('upper_strength') !== -1) expect(idx('plyo')).toBeLessThan(idx('upper_strength'))
+    expect(idx('upper_strength')).not.toBe(-1)
+    if (idx('plyo') !== -1) expect(idx('upper_strength')).toBeLessThan(idx('plyo'))
   })
 })
 
@@ -702,5 +706,129 @@ describe('buildWeekLayout → Spielfenster-Schutz (Verdrahtung, Spec 31.10.)', (
         expect(w.blocks.some((b) => (b.block_type === 'lower_strength' || b.block_type === 'upper_strength') && b.emphasis === 'heavy')).toBe(false)
       }
     }
+  })
+})
+
+describe('Zeit-Kürzen nach Säulen-Level (23.12.)', () => {
+  // Spec docs/superpowers/specs/2026-12-23-time-drop-priority-design.md — Blöcke
+  // wie composeWeek sie baut (patterns + role), Tag 30 Min kompakt.
+  const mkPlacement = (minutes: number, extra: Record<string, unknown> = {}): any => ({
+    days: [{ day_of_week: 1, session_type: 'training', minutes, dose: 'normal',
+      carries_sprint_block: false, carries_conditioning_finisher: false, heavy_lower: true,
+      suppress_micro_dose: false, ...extra }],
+    notes: [], carrier: 'micro',
+  })
+  const P = (pattern: string, emphasis: 'heavy' | 'normal' = 'normal') => ({ pattern, emphasis })
+  const warmup = { block_type: 'warmup', variant: null, emphasis: 'normal' }
+  const cooldown = { block_type: 'cooldown', variant: null, emphasis: 'normal' }
+  const plyo = { block_type: 'plyo', variant: 'maximal', emphasis: 'normal' }
+  const lowerHeavy1 = { block_type: 'lower_strength', variant: null, emphasis: 'heavy', role: 'lead', patterns: [P('knee_dominant', 'heavy')] }
+  const lowerHeavy2 = { block_type: 'lower_strength', variant: null, emphasis: 'heavy', role: 'lead', patterns: [P('knee_dominant', 'heavy'), P('hinge')] }
+  const upperCompanion = { block_type: 'upper_strength', variant: null, emphasis: 'normal', role: 'companion', patterns: [P('push_vertical'), P('pull_horizontal')] }
+  const run = (minutes: number, blocks: any[], levels: any, extra: Record<string, unknown> = {}) =>
+    applyScalingLevers(mkPlacement(minutes, extra), new Map([[1, blocks.map((b) => ({ ...b }))]]), levels)
+  const types = (w: any) => w.blocks.map((b: any) => b.block_type)
+  const block = (w: any, t: string) => w.blocks.find((b: any) => b.block_type === t)
+
+  it('Basketball: Plyo 3 / Kraft 2 → Plyo bleibt, Upper-Companion auf Pull gekürzt', () => {
+    const { workouts, notes } = run(30, [warmup, lowerHeavy1, upperCompanion, plyo, cooldown], { strength: 2, lower_body_plyometrics: 3 })
+    const w = workouts[0]
+    expect(types(w)).toEqual(expect.arrayContaining(['plyo', 'lower_strength', 'upper_strength']))
+    const upper = block(w, 'upper_strength')
+    expect(upper.patterns).toHaveLength(1)
+    expect(upper.patterns[0].pattern.startsWith('pull')).toBe(true)
+    expect(w.dropped).toEqual([])
+    expect(w.estimated_minutes).toBeLessThanOrEqual(30)
+    expect(notes.some((n) => /auf 1 Muster gekürzt/.test(n))).toBe(true)
+    expect(notes).toContain('Tag 1: upper_strength auf 1 Muster gekürzt (Zeit)')
+  })
+
+  it('Basketball mit heavy Lower-Lead 2 Muster → Plyo bleibt, lower_strength unverändert 2 Muster', () => {
+    const { workouts } = run(30, [warmup, lowerHeavy2, upperCompanion, plyo, cooldown], { strength: 2, lower_body_plyometrics: 3 })
+    const w = workouts[0]
+    expect(types(w)).toContain('plyo')
+    expect(block(w, 'lower_strength').patterns).toHaveLength(2)
+    expect(w.dropped.map((d: any) => d.block_type)).not.toContain('plyo')
+    expect(w.estimated_minutes).toBeLessThanOrEqual(30)
+  })
+
+  it('Gleichstand 2/2 → erst Upper auf Pull, Plyo bleibt wenn es passt', () => {
+    const { workouts, notes } = run(30, [warmup, lowerHeavy1, upperCompanion, plyo, cooldown], { strength: 2, lower_body_plyometrics: 2 })
+    const w = workouts[0]
+    expect(types(w)).toContain('plyo')
+    expect(block(w, 'upper_strength').patterns.map((p: any) => p.pattern)).toEqual(['pull_horizontal'])
+    expect(w.dropped).toEqual([])
+    expect(notes).toContain('Tag 1: upper_strength auf 1 Muster gekürzt (Zeit)')
+  })
+
+  it('Gleichstand 2/2, passt nach Schrumpfen nicht → Plyo fällt, Kraft bleibt', () => {
+    const { workouts } = run(30, [warmup, lowerHeavy2, upperCompanion, plyo, cooldown], { strength: 2, lower_body_plyometrics: 2 })
+    const w = workouts[0]
+    expect(w.dropped).toEqual([{ block_type: 'plyo', reason: 'time' }])
+    expect(types(w)).toEqual(['warmup', 'lower_strength', 'upper_strength', 'cooldown'])
+    expect(block(w, 'upper_strength').patterns.map((p: any) => p.pattern)).toEqual(['pull_horizontal'])
+    expect(w.estimated_minutes).toBeLessThanOrEqual(30)
+  })
+
+  it('Kraft 3 / Plyo 2 → wie heute: Plyo fällt, Upper bleibt mit 2 Mustern', () => {
+    const { workouts, notes } = run(30, [warmup, lowerHeavy1, upperCompanion, plyo, cooldown], { strength: 3, lower_body_plyometrics: 2 })
+    const w = workouts[0]
+    expect(w.dropped).toEqual([{ block_type: 'plyo', reason: 'time' }])
+    expect(block(w, 'upper_strength').patterns).toHaveLength(2)
+    expect(notes.some((n) => /gekürzt/.test(n))).toBe(false)
+  })
+
+  it('Plyo 3 / Kraft 2, Schrumpfen reicht nicht → Companion fällt, Lead + Plyo bleiben', () => {
+    // Säulen-Lead-Tag: Kraft-Lead normal mit 2 Mustern. Erst Companion, dann Lead
+    // schrumpfen — reicht bei 25 Min nicht → Companion fällt, Lead (gekürzt) + Plyo bleiben.
+    const lowerLeadNormal = { block_type: 'lower_strength', variant: null, emphasis: 'normal', role: 'lead', patterns: [P('knee_dominant'), P('hinge')] }
+    const { workouts, notes } = run(25, [warmup, lowerLeadNormal, upperCompanion, plyo, cooldown], { strength: 2, lower_body_plyometrics: 3 })
+    const w = workouts[0]
+    expect(w.dropped).toEqual([{ block_type: 'upper_strength', reason: 'time' }])
+    expect(types(w)).toEqual(['warmup', 'lower_strength', 'plyo', 'cooldown'])
+    expect(notes).toContain('Tag 1: upper_strength auf 1 Muster gekürzt (Zeit)')
+    expect(notes).toContain('Tag 1: lower_strength auf 1 Muster gekürzt (Zeit)')
+    expect(notes.indexOf('Tag 1: upper_strength auf 1 Muster gekürzt (Zeit)'))
+      .toBeLessThan(notes.indexOf('Tag 1: lower_strength auf 1 Muster gekürzt (Zeit)'))
+    expect(w.estimated_minutes).toBeLessThanOrEqual(25)
+  })
+
+  it('Fallback: nur heavy-Lead + Plyo, Budget weiter drüber → Plyo fällt, Note „Budget … nicht erreichbar“, terminiert', () => {
+    const { workouts, notes } = run(20, [warmup, lowerHeavy1, plyo, cooldown], { strength: 2, lower_body_plyometrics: 3 }, { carries_sprint_block: true })
+    const w = workouts[0]
+    expect(w.dropped).toEqual([{ block_type: 'plyo', reason: 'time' }])
+    expect(types(w)).toEqual(['warmup', 'lower_strength', 'cooldown'])
+    expect(notes.some((n) => /Budget 20 min nicht erreichbar/.test(n))).toBe(true)
+  })
+
+  it('Conditioning 1 fällt vor Kraft-Schrumpfen bei Plyo 3 / Kraft 2', () => {
+    const conditioning = { block_type: 'conditioning', variant: null, emphasis: 'normal' }
+    const { workouts, notes } = run(30, [warmup, lowerHeavy1, upperCompanion, plyo, conditioning, cooldown], { strength: 2, lower_body_plyometrics: 3, conditioning: 1 })
+    const w = workouts[0]
+    expect(w.dropped).toEqual([{ block_type: 'conditioning', reason: 'time' }])
+    expect(types(w)).toContain('plyo')
+    expect(block(w, 'upper_strength').patterns).toHaveLength(1)
+    // Conditioning-Drop kommt vor der Schrumpf-Note: erst nach dem Drop war noch zu viel.
+    expect(notes).toContain('Tag 1: upper_strength auf 1 Muster gekürzt (Zeit)')
+  })
+
+  it('heavy-Block wird nie geschrumpft (heavy upper_strength [push,pull] als Lead)', () => {
+    const upperHeavyLead = { block_type: 'upper_strength', variant: null, emphasis: 'heavy', role: 'lead', patterns: [P('push_vertical', 'heavy'), P('pull_horizontal')] }
+    const lowerCompanion = { block_type: 'lower_strength', variant: null, emphasis: 'normal', role: 'companion', patterns: [P('hinge')] }
+    const { workouts, notes } = run(30, [warmup, upperHeavyLead, lowerCompanion, plyo, cooldown], { strength: 2, lower_body_plyometrics: 3 })
+    const w = workouts[0]
+    expect(block(w, 'upper_strength').patterns).toHaveLength(2)
+    expect(w.dropped).toEqual([{ block_type: 'lower_strength', reason: 'time' }])
+    expect(types(w)).toContain('plyo')
+    expect(notes.some((n) => /gekürzt/.test(n))).toBe(false)
+  })
+
+  it('ohne Nicht-Kraftblock: kein Schrumpfen, Begleit-Kraft fällt wie heute', () => {
+    // Anti-Ziel: ohne Nicht-Kraft-X bleibt das Verhalten exakt wie heute.
+    const lowerLeadNormal = { block_type: 'lower_strength', variant: null, emphasis: 'heavy', role: 'lead', patterns: [P('knee_dominant', 'heavy'), P('hinge')] }
+    const { workouts, notes } = run(25, [warmup, lowerLeadNormal, upperCompanion, cooldown], { strength: 2, lower_body_plyometrics: 3 })
+    const w = workouts[0]
+    expect(w.dropped).toEqual([{ block_type: 'upper_strength', reason: 'time' }])
+    expect(notes.some((n) => /gekürzt/.test(n))).toBe(false)
   })
 })

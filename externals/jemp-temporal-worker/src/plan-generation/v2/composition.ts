@@ -275,14 +275,14 @@ export function composeWeek(input: {
       const leadPattern = nextLowerLeadPattern()
       const withSecond = gameDays.length < 2 && (!compact || strengthLevel >= 2)
       leadBlocks.push({
-        block_type: 'lower_strength', variant: null, emphasis: leadEmphasis,
+        block_type: 'lower_strength', variant: null, emphasis: leadEmphasis, role: 'lead',
         patterns: [
           { pattern: leadPattern, emphasis: leadEmphasis },
           ...(withSecond ? [{ pattern: leadPattern === 'hinge' ? 'knee_dominant' : 'hinge', emphasis: 'normal' as const }] : []),
         ],
       } as PlannedWorkoutBlock)
       companionBlocks.push({
-        block_type: 'upper_strength', variant: null, emphasis: 'normal',
+        block_type: 'upper_strength', variant: null, emphasis: 'normal', role: 'companion',
         // Begleit-Upper: Push+Pull als Antagonisten-Paar; Kompakt: nur Pull (§2.2).
         // Kraft-Level ≥2 (§3.3): Kraft weicht nie — auch kompakt bleibt das Paar.
         patterns: compact && strengthLevel < 2 ? [{ pattern: axes.pull, emphasis: 'normal' }]
@@ -291,13 +291,13 @@ export function composeWeek(input: {
     } else {
       const pullHeavy = upperLeadCount++ % 2 === 0 // §1.2: beginnt Pull-heavy
       leadBlocks.push({
-        block_type: 'upper_strength', variant: null, emphasis: leadEmphasis,
+        block_type: 'upper_strength', variant: null, emphasis: leadEmphasis, role: 'lead',
         patterns: [
           { pattern: axes.push, emphasis: leadEmphasis === 'normal' ? 'normal' : (pullHeavy ? 'normal' : 'heavy') },
           { pattern: axes.pull, emphasis: leadEmphasis === 'normal' ? 'normal' : (pullHeavy ? 'heavy' : 'normal') },
         ],
       } as PlannedWorkoutBlock)
-      companionBlocks.push({ block_type: 'lower_strength', variant: null, emphasis: 'normal', patterns: [{ pattern: nextLowerCompanionPattern(), emphasis: 'normal' }] } as PlannedWorkoutBlock)
+      companionBlocks.push({ block_type: 'lower_strength', variant: null, emphasis: 'normal', role: 'companion', patterns: [{ pattern: nextLowerCompanionPattern(), emphasis: 'normal' }] } as PlannedWorkoutBlock)
     }
   })
 
