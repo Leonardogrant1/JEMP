@@ -91,14 +91,12 @@ function mirroredLowerBlocks(layout: WeekLayout): Set<LayoutBlock> {
   const knee = count('knee_dominant')
   if (hinge === knee) return new Set()
   const surplus = hinge > knee ? 'hinge' : 'knee_dominant'
-  const missingOne = Math.min(hinge, knee) === 0
   const singles = lower.filter((b) => b.patterns?.length === 1 && b.patterns[0].pattern === surplus)
   // Das häufigere Muster behält einen normalen Platz (einbeinig ab 60 min, v3/balance.ts).
   const normalSurplus = lower.flatMap((b) => b.patterns ?? []).filter((x) => x.pattern === surplus && x.emphasis !== 'heavy').length
-  const candidates = [
-    ...singles.filter((b) => b.patterns![0].emphasis !== 'heavy').slice(0, Math.max(0, normalSurplus - 1)),
-    ...(missingOne ? singles.filter((b) => b.patterns![0].emphasis === 'heavy') : []),
-  ]
+  // Der schwere Slot tauscht nie (23.12.): dieselbe schwere Übung über alle 4 Wochen,
+  // damit das Gewicht steigen kann — auch wenn dem Plan ein Muster ganz fehlt.
+  const candidates = singles.filter((b) => b.patterns![0].emphasis !== 'heavy').slice(0, Math.max(0, normalSurplus - 1))
   return new Set(candidates.slice(0, Math.ceil(Math.abs(hinge - knee) / 2)))
 }
 

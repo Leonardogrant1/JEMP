@@ -555,4 +555,19 @@ describe('selectPlan — Auffüllen (18.12.)', () => {
     expect(run([mini], [cable, mb])[0].exercise!.slug).toBe('rotational_med_ball_throw')
     expect(run([mini], [cable])[0].exercise!.slug).toBe('explosive_rotational_cable_press')
   })
+
+  it('Mini-Plyo nimmt dem Plyo-Block keine Übung weg, auch an einem früheren Tag (23.12.)', () => {
+    const mb = ex({ slug: 'rotational_med_ball_throw', roles: ['plyo'], category_slug: 'upper_body_plyometrics', plyo_direction: 'rotational', medicine_ball: true, preferred: true })
+    const other = ex({ slug: 'plyo_push_up', roles: ['plyo'], category_slug: 'upper_body_plyometrics', plyo_direction: 'vertical' })
+    const block = slot({ key: 'A:3:plyo:0', dayOfWeek: 3, plyoVariant: 'upper' })
+    const mini = slot({ key: 'A:1:plyo:0', dayOfWeek: 1, mini: 'rotation', plyoVariant: 'upper', extra: true })
+    const slam = ex({ slug: 'half_kneeling_rotational_med_ball_slam', roles: ['plyo'], category_slug: 'upper_body_plyometrics', plyo_direction: 'rotational', medicine_ball: true })
+    const pool = [mb, other, slam]
+    const alone = run([block], pool)[0].exercise!.slug
+    expect(alone).toBe('rotational_med_ball_throw')
+    const withMini = byKey(run([mini, block], pool))
+    expect(withMini.get('A:3:plyo:0')!.exercise!.slug).toBe(alone)
+    // Mini-Plyo kommt nur dazu: es nimmt, was der Block übrig lässt.
+    expect(withMini.get('A:1:plyo:0')!.exercise!.slug).toBe('half_kneeling_rotational_med_ball_slam')
+  })
 })

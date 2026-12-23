@@ -70,27 +70,28 @@ W1 Do training · 82 min · Schwerpunkt Beine
     kneeling_lat_stretch 1×45s p0
     cobra_stretch 1×45s p0
 
-W1 Fr training · 85 min · Schwerpunkt Oberkörper
+W1 Fr training · 84 min · Schwerpunkt Oberkörper
   warmup
     star_jump 1×150s p0
     tempo_hip_cars 1×8-10 p0
     lunge_with_twist 1×8-10 p0
     single_leg_glute_bridge 1×8-10 p0
     side_to_side_hops 1×8-10 p0
+  plyo
+    rapid_single_leg_side_plate_taps 3×10s p50
+    explosive_rotational_cable_press 3×4 p105
   upper_strength
     dumbbell_shoulder_press 4×5-8 p90 rpe 7
     barbell_bent_over_row 5×3-5 p150 rpe 7
     close_grip_pull_up 2×8-10 p60
   lower_strength
     front_squat 4×5-8 p120 rpe 7
-    dumbbell_lateral_lunge 2×8-10 p75 rpe 7
   core
     rotational_cable_row 3×8-12 p50 rpe 6
     plyo_push_up_to_single_arm_plank 4×6 p50 rpe 6
   accessory
     kettlebell_single_leg_calf_raise 4×8-12 p60 rpe 6
     cable_hip_abduction 4×8-12 p60 rpe 6
-    leg_extension 4×8-12 p60 rpe 6
   optional
     cable_external_rotation 2×10-15 p45 rpe 6
     cable_triceps_pushdown 2×10-15 p45 rpe 6
@@ -172,27 +173,28 @@ W2 Do training · 82 min · Schwerpunkt Beine
     kneeling_lat_stretch 1×45s p0
     cobra_stretch 1×45s p0
 
-W2 Fr training · 85 min · Schwerpunkt Oberkörper
+W2 Fr training · 84 min · Schwerpunkt Oberkörper
   warmup
     star_jump 1×150s p0
     tempo_hip_cars 1×8-10 p0
     lunge_with_twist 1×8-10 p0
     single_leg_glute_bridge 1×8-10 p0
     side_to_side_hops 1×8-10 p0
+  plyo
+    rapid_single_leg_side_plate_taps 3×10s p50
+    explosive_rotational_cable_press 3×4 p105
   upper_strength
     dumbbell_shoulder_press 4×5-8 p90 rpe 7
     barbell_bent_over_row 5×3-5 p150 rpe 7
     close_grip_pull_up 2×8-10 p60
   lower_strength
     front_squat 4×5-8 p120 rpe 7
-    dumbbell_lateral_lunge 2×8-10 p75 rpe 7
   core
     rotational_cable_row 3×8-12 p50 rpe 6
     plyo_push_up_to_single_arm_plank 4×6 p50 rpe 6
   accessory
     kettlebell_single_leg_calf_raise 4×8-12 p60 rpe 6
     cable_hip_abduction 4×8-12 p60 rpe 6
-    leg_extension 4×8-12 p60 rpe 6
   optional
     cable_external_rotation 2×10-15 p45 rpe 6
     cable_triceps_pushdown 2×10-15 p45 rpe 6
@@ -217,7 +219,7 @@ W3 Mo speed · 34 min · Sprint-Einheit
     hamstring_foam_roll 1×45s p0
     hip_90_90_stretch 1×45s p0
 
-W3 Di training · 84 min · Schwerpunkt Beine
+W3 Di training · 85 min · Schwerpunkt Beine
   warmup
     high_knees 1×75s p0
     scap_push_up 1×8-10 p0
@@ -231,7 +233,7 @@ W3 Di training · 84 min · Schwerpunkt Beine
   lower_strength
     conventional_deadlift 5×3-5 p180 rpe 7
     barbell_reverse_lunge_with_rotation 4×5-8 p120 rpe 7
-    dumbbell_thruster 2×8-10 p75 rpe 7
+    kettlebell_curtsy_lunge 2×8-10 p75 rpe 7
   upper_strength
     wall_handstand_push_up 4×5-8 p90
     pendlay_row 4×5-8 p90 rpe 7
@@ -273,27 +275,28 @@ W3 Do training · 82 min · Schwerpunkt Beine
     seated_forward_fold 1×45s p0
     quad_foam_roll 1×45s p0
 
-W3 Fr training · 84 min · Schwerpunkt Oberkörper
+W3 Fr training · 83 min · Schwerpunkt Oberkörper
   warmup
     jumping_jacks 1×150s p0
     segmental_spinal_roll 1×8-10 p0
     standing_spinal_rotation 1×8-10 p0
     standing_hip_extension 1×8-10 p0
     lateral_shuffle 1×25s p0
+  plyo
+    bulgarian_split_double_plate_taps 3×10s p50
+    explosive_cable_swing 3×4 p105
   upper_strength
     pike_push_up 4×5-8 p90
     barbell_bent_over_row 5×3-5 p150 rpe 7
     chin_up 2×8-10 p60
   lower_strength
     stiff_leg_deadlift 4×5-8 p120 rpe 7
-    barbell_reverse_lunge 2×8-10 p75 rpe 7
   core
     plank_kettlebell_pull_through 4×8-12 p50 rpe 6
     farmers_walk 4×20s p50 rpe 6
   accessory
     kettlebell_tibialis_raise 4×8-12 p60 rpe 6
     cable_hip_adduction 4×8-12 p60 rpe 6
-    barbell_standing_calf_raise 4×8-12 p60 rpe 6
   optional
     vertical_bar_catch 2×20s p30 rpe 6
     dumbbell_curl_to_press 2×10-15 p45 rpe 6
@@ -318,7 +321,7 @@ W4 Mo speed · 26 min · Sprint-Einheit
     hamstring_foam_roll 1×45s p0
     hip_90_90_stretch 1×45s p0
 
-W4 Di training · 48 min · Schwerpunkt Beine
+W4 Di training · 49 min · Schwerpunkt Beine
   warmup
     high_knees 1×75s p0
     scap_push_up 1×8-10 p0
@@ -332,7 +335,7 @@ W4 Di training · 48 min · Schwerpunkt Beine
   lower_strength
     conventional_deadlift 3×3-5 p180 rpe 7
     barbell_reverse_lunge_with_rotation 2×5-8 p120 rpe 7
-    dumbbell_thruster 1×8-10 p75 rpe 7
+    kettlebell_curtsy_lunge 1×8-10 p75 rpe 7
   upper_strength
     wall_handstand_push_up 2×5-8 p90
     pendlay_row 2×5-8 p90 rpe 7
@@ -374,27 +377,28 @@ W4 Do training · 45 min · Schwerpunkt Beine
     seated_forward_fold 1×45s p0
     quad_foam_roll 1×45s p0
 
-W4 Fr training · 47 min · Schwerpunkt Oberkörper
+W4 Fr training · 48 min · Schwerpunkt Oberkörper
   warmup
     jumping_jacks 1×150s p0
     segmental_spinal_roll 1×8-10 p0
     standing_spinal_rotation 1×8-10 p0
     standing_hip_extension 1×8-10 p0
     lateral_shuffle 1×25s p0
+  plyo
+    bulgarian_split_double_plate_taps 2×10s p50
+    explosive_cable_swing 2×4 p105
   upper_strength
     pike_push_up 2×5-8 p90
     barbell_bent_over_row 3×3-5 p150 rpe 7
     chin_up 1×8-10 p60
   lower_strength
     stiff_leg_deadlift 2×5-8 p120 rpe 7
-    barbell_reverse_lunge 1×8-10 p75 rpe 7
   core
     plank_kettlebell_pull_through 2×8-12 p50 rpe 6
     farmers_walk 2×20s p50 rpe 6
   accessory
     kettlebell_tibialis_raise 2×8-12 p60 rpe 6
     cable_hip_adduction 2×8-12 p60 rpe 6
-    barbell_standing_calf_raise 2×8-12 p60 rpe 6
   optional
     vertical_bar_catch 1×20s p30 rpe 6
     dumbbell_curl_to_press 1×10-15 p45 rpe 6

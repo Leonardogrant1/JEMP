@@ -161,24 +161,27 @@ W3 Mo training · 61 min · Schwerpunkt Beine
     box_breathing 1×45s p0
     glute_foam_roll 1×45s p0
 
-W3 Mi training · 60 min · Schwerpunkt Oberkörper
+W3 Mi training · 59 min · Schwerpunkt Oberkörper
   warmup
     butt_kicks 1×75s p0
     cossack_squat 1×8-10 p0
     wall_slide 1×8-10 p0
     donkey_kick 1×8-10 p0
     lateral_shuffle 1×25s p0
+  plyo
+    rapid_single_leg_side_plate_taps 3×10s p50
+    explosive_rotational_cable_press 3×4 p105
   upper_strength
-    incline_bench_press 4×5-8 p90 rpe 7
-    close_grip_pull_up 5×3-5 p150
+    incline_bench_press 3×5-8 p90 rpe 7
+    close_grip_pull_up 4×3-5 p150
     chin_up 2×8-10 p60
   lower_strength
-    single_leg_rdl_lateral_reach 4×5-8 p120 rpe 7
+    single_leg_rdl_lateral_reach 3×5-8 p120 rpe 7
   core
     turkish_get_up 4×3 p50 rpe 6
   accessory
-    toe_walk 4×20s p30
-    seated_leg_curl 4×8-12 p60 rpe 6
+    toe_walk 3×20s p30
+    seated_leg_curl 3×8-12 p60 rpe 6
   optional
     dumbbell_curl_to_press 2×10-15 p45 rpe 6
   cooldown
@@ -227,16 +230,19 @@ W4 Mo training · 39 min · Schwerpunkt Beine
     box_breathing 1×45s p0
     glute_foam_roll 1×45s p0
 
-W4 Mi training · 36 min · Schwerpunkt Oberkörper
+W4 Mi training · 38 min · Schwerpunkt Oberkörper
   warmup
     butt_kicks 1×75s p0
     cossack_squat 1×8-10 p0
     wall_slide 1×8-10 p0
     donkey_kick 1×8-10 p0
     lateral_shuffle 1×25s p0
+  plyo
+    rapid_single_leg_side_plate_taps 2×10s p50
+    explosive_rotational_cable_press 2×4 p105
   upper_strength
     incline_bench_press 2×5-8 p90 rpe 7
-    close_grip_pull_up 3×3-5 p150
+    close_grip_pull_up 2×3-5 p150
     chin_up 1×8-10 p60
   lower_strength
     single_leg_rdl_lateral_reach 2×5-8 p120 rpe 7

@@ -203,6 +203,19 @@ describe('checkPlanProperties', () => {
     expect(checkPlanProperties(plan, { ...ctx, strickenSlotKeys: ['A:2:lower_strength:1'] })
       .some((m) => m.startsWith('Unterkörper-Kraft'))).toBe(false)
   })
+  it('leichte Ergänzung (ohne assigned_pattern) zählt mit dem Muster der Übung (23.12.)', () => {
+    const plan = cleanPlan().map((s) => ({
+      ...s, blocks: s.blocks.map((b) => b.block_type !== 'lower_strength' ? b
+        : { ...b, exercises: [
+          ...b.exercises.map((e) => ({ ...e, assigned_pattern: 'knee_dominant' })),
+          { ...b.exercises[0], exercise_slug: 'light_rdl', assigned_pattern: null, pattern_emphasis: null },
+        ] }),
+    }))
+    expect(checkPlanProperties(plan, { ...ctx, strengthPatternBySlug: { light_rdl: 'hinge' } })
+      .some((m) => m.startsWith('Unterkörper-Kraft'))).toBe(false)
+    // Ohne Muster der Übung: weiter ein Verstoß.
+    expect(checkPlanProperties(plan, ctx)).toContain('Unterkörper-Kraft ohne hinge im Plan')
+  })
 })
 
 describe('checkPlanWarnings (18.12.)', () => {

@@ -41,6 +41,8 @@ export type AssembleContext = {
   /** Finisher-Pool je Tag für Finisher, die das Auffüllen ergänzt (sonst finisherPool). */
   finisherPoolForDay?: (dow: number) => string[]
   finisherFormat: 'intensive' | 'rounds'
+  /** Familie je Slug (dayFamily): Finisher-Stationen ohne Familie, die am Tag schon steht (23.12.). */
+  familyBySlug?: Record<string, string>
   planCount: number
   /** Übungen pro Seite (Zeitschätzung: Arbeit × 2). */
   perSideSlugs?: Set<string>
@@ -299,6 +301,12 @@ function buildTrainingSession(args: {
       dropped.push({ block_type: bt, reason: 'time' })
       continue
     }
+    // Zusatz-Block aus dem Auffüllen (z. B. Mini-Plyo) ohne Übung: entfällt still (23.12.) —
+    // kein Pflicht-Block des Wochenaufbaus, also kein Lückenbefund.
+    if (sels.length === 0 && !workout.blocks.some((b) => b.block_type === bt)) {
+      notes.push(`Block ${weekBlock} Tag ${dow}: Zusatz-Block ${bt} ohne Übung — entfällt`)
+      continue
+    }
     if (sels.length === 0) {
       dropped.push({ block_type: bt, reason: 'coverage' })
       notes.push(`Block ${weekBlock} Tag ${dow}: Block ${bt} ohne Übung — entfällt (coverage)`)
@@ -355,8 +363,22 @@ function buildTrainingSession(args: {
     const insertAt = cooldownIdx === -1 ? blocks.length : cooldownIdx
     const pool = fillFinisher ? (ctx.finisherPoolForDay?.(dow) ?? ctx.finisherPool) : ctx.finisherPool
     // A und B rotieren verschieden (wie die Mobility-Fenster im Prebuilt).
-    const finisher = buildConditioningFinisherBlock(
-      pool, insertAt, ctx.finisherFormat, ctx.planCount * 2 + (weekBlock === 'B' ? 1 : 0))
+    const offset = ctx.planCount * 2 + (weekBlock === 'B' ? 1 : 0)
+    let finisher = buildConditioningFinisherBlock(pool, insertAt, ctx.finisherFormat, offset)
+    // Höchstens eine Übung je Familie und Tag (23.12., wie die Plan-Prüfung): steht
+    // eine andere Übung derselben Familie schon am Tag, aus dem Rest des Pools neu bauen.
+    const slugsByFam = new Map<string, Set<string>>()
+    for (const b of blocks) for (const e of b.exercises) {
+      const fam = ctx.familyBySlug?.[e.exercise_slug]
+      if (fam) (slugsByFam.get(fam) ?? slugsByFam.set(fam, new Set()).get(fam)!).add(e.exercise_slug)
+    }
+    const clashes = (slug: string) => {
+      const fam = ctx.familyBySlug?.[slug]
+      return fam !== undefined && [...(slugsByFam.get(fam) ?? [])].some((other) => other !== slug)
+    }
+    if (finisher?.exercises.some((e: Row) => clashes(e.exercise_slug))) {
+      finisher = buildConditioningFinisherBlock(pool.filter((slug) => !clashes(slug)), insertAt, ctx.finisherFormat, offset)
+    }
     if (finisher) {
       hasFinisher = true
       const exercises: Row[] = finisher.exercises.map((e: Row, i: number) => ({

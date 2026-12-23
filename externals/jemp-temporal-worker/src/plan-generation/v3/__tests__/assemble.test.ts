@@ -330,6 +330,32 @@ describe('assemblePlan', () => {
     expect(training(sessions, 1)[0].name).toBe('Schwerpunkt Beine')
   })
 
+  it('Finisher ohne Familie, die am Tag schon steht; ohne Konflikt unverändert (23.12.)', () => {
+    const finisherPool = ['bike_sprint', 'burpee', 'rower_sprint', 'sled_push']
+    const day3 = (familyBySlug?: Record<string, string>) =>
+      training(run(layoutOf({ finisherOnDay3: true }), pool, { ...ctxFor(pool), finisherPool, ...(familyBySlug ? { familyBySlug } : {}) }).sessions, 1).find((x) => x.day_of_week === 3)!
+    const stations = (s: ReturnType<typeof day3>) => s.blocks.find((b) => b.block_type === 'conditioning')!.exercises.map((e) => e.exercise_slug)
+    const before = day3()
+    const station = stations(before)[0]
+    const plyoSlug = before.blocks.find((b) => b.block_type === 'plyo')!.exercises[0].exercise_slug
+    // Familie ohne Konflikt am Tag (und dieselbe Übung zweimal zählt nicht): unverändert.
+    expect(stations(day3({ [station]: 'solo' }))).toEqual(stations(before))
+    // Station teilt die Familie mit der Plyo-Übung des Tages: raus, Ersatz aus dem Pool.
+    const after = stations(day3({ [station]: 'plate_taps', [plyoSlug]: 'plate_taps' }))
+    expect(after).not.toContain(station)
+    expect(after).toHaveLength(stations(before).length)
+  })
+
+  it('Zusatz-Block aus dem Auffüllen ohne Übung (Mini-Plyo leer): entfällt ohne Lückenbefund (23.12.)', () => {
+    const noUpperPlyo = pool.filter((e) => e.category_slug !== 'upper_body_plyometrics')
+    const mini: Slot = { role: 'plyo', blockType: 'plyo', key: 'A:1:plyo:0', weekBlock: 'A', dayOfWeek: 1, index: 0, mini: 'upper', plyoVariant: 'upper', extra: true }
+    const fills = new Map([['A:1', { extraSlots: [mini], setBonus: 0, extraCooldown: 0, finisher: false, addedBlocks: [{ block_type: 'plyo', variant: 'upper' }] }]])
+    const { sessions } = run(layoutOf(), noUpperPlyo, ctxFor(noUpperPlyo), [mini], fills)
+    const d1 = training(sessions, 1).find((x) => x.day_of_week === 1)!
+    expect(d1.blocks.some((b) => b.block_type === 'plyo')).toBe(false)
+    expect(d1.dropped_blocks ?? []).not.toContainEqual(expect.objectContaining({ block_type: 'plyo', reason: 'coverage' }))
+  })
+
   it('MD-1: Beschreibung Spielvorbereitung statt der Bausteine', () => {
     const layout = layoutOf()
     layout.placement.days = layout.placement.days.map((d) => (d.day_of_week === 1 ? { ...d, days_to_game: 1 } : d))

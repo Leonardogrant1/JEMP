@@ -257,6 +257,8 @@ export type ConditioningSessionInput = {
   runAnchor?: V2Exercise | null     // easy_jog aus dem Outdoor-Pool; null = kein Outdoor
   /** Generator v3: ersetzt die Sortierung byIntensityThenSlug des Conditioning-Pools. */
   order?: (pool: V2Exercise[]) => V2Exercise[]
+  /** Generator v3 (23.12.): höchstens eine Station je Familie (die erste in der Reihenfolge). */
+  familyOf?: (e: V2Exercise) => string
 }
 
 /** Sortierung des Conditioning-Pools: v3-Hook oder Standard. */
@@ -377,7 +379,14 @@ function buildIntensiveContent(day: PlacedDay, pool: V2Exercise[]): FormatConten
 
 export function buildConditioningSession(input: ConditioningSessionInput): { session: PlannedSessionLike; notes: string[] } | null {
   const { day, exercises, orderIndex } = input
-  const pool = sortConditioning(input, exercises.filter(isConditioningExercise))
+  const sorted = sortConditioning(input, exercises.filter(isConditioningExercise))
+  const seenFamilies = new Set<string>()
+  const pool = !input.familyOf ? sorted : sorted.filter((e) => {
+    const f = input.familyOf!(e)
+    if (seenFamilies.has(f)) return false
+    seenFamilies.add(f)
+    return true
+  })
   const notes: string[] = []
 
   // Format-Auswahl mit Degradierung (Spec §3.5): unfüllbare Formate fallen auf intensiv.

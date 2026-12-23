@@ -132,10 +132,22 @@ describe('buildSlots', () => {
     expect(buildSlots(heavyOnly).filter((s) => s.weekBlock === 'B').map((s) => s.pattern)).toEqual(['hinge', 'hinge', 'knee_dominant'])
   })
 
-  it('fehlt dem Plan ein Muster ganz, tauscht B auch den schweren', () => {
+  it('fehlt dem Plan ein Muster ganz, bleibt der schwere Slot trotzdem gleich (23.12.)', () => {
+    // 1×/Woche, ein schwerer Hinge-Block: dieselbe schwere Übung über alle 4 Wochen.
     const layout = mkLayout([{ dow: 2, minutes: 30, blocks: [strength([['hinge', 'heavy']])] }])
-    const pat = (wb: 'A' | 'B') => buildSlots(layout).filter((s) => s.weekBlock === wb).map((s) => s.pattern)
-    expect(pat('A')).toEqual(['hinge'])
-    expect(pat('B')).toEqual(['knee_dominant'])
+    const pat = (wb: 'A' | 'B') => buildSlots(layout).filter((s) => s.weekBlock === wb).map((s) => `${s.pattern}:${s.emphasis}`)
+    expect(pat('A')).toEqual(['hinge:heavy'])
+    expect(pat('B')).toEqual(['hinge:heavy'])
+    expect(blocksForWeekBlock(layout, 2, 'B')[0].patterns).toEqual([{ pattern: 'hinge', emphasis: 'heavy' }])
+  })
+
+  it('fehlt ein Muster ganz, tauscht B nur den normalen Ein-Muster-Block, nie den schweren (23.12.)', () => {
+    const layout = mkLayout([
+      { dow: 2, minutes: 60, blocks: [strength([['hinge', 'heavy']])] },
+      { dow: 4, minutes: 60, blocks: [strength([['hinge', 'normal']])] },
+      { dow: 6, minutes: 60, blocks: [strength([['hinge', 'normal']])] },
+    ])
+    const pat = (wb: 'A' | 'B') => buildSlots(layout).filter((s) => s.weekBlock === wb).map((s) => `${s.dayOfWeek}:${s.pattern}:${s.emphasis}`)
+    expect(pat('B')).toEqual(['2:hinge:heavy', '4:knee_dominant:normal', '6:hinge:normal'])
   })
 })

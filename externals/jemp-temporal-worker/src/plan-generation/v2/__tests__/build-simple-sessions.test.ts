@@ -31,6 +31,18 @@ describe('buildConditioningSession', () => {
     const blockOut = r.session.blocks.find((b: any) => b.block_type === 'conditioning')!
     expect(blockOut.exercises[0].target_duration_seconds).toBe(40) // circuit_40_20
   })
+  it('familyOf (v3, 23.12.): höchstens eine Station je Familie, ohne Familien-Dopplung unverändert', () => {
+    const taps = ['bulgarian_split_double_plate_taps', 'rapid_single_leg_side_plate_taps']
+      .map((slug) => ex({ slug, category_slug: 'lower_body_plyometrics', measurement_type: 'duration', intensity_score: 3 }))
+    const withTaps = [...pool, ...taps]
+    const stations = (familyOf?: (e: any) => string) => buildConditioningSession({ day: day({ session_type: 'conditioning', minutes: 30 }), exercises: withTaps, orderIndex: 0, ...(familyOf ? { familyOf } : {}) })!
+      .session.blocks.find((b: any) => b.block_type === 'conditioning')!.exercises.map((e: any) => e.exercise_slug)
+    expect(stations()).toEqual(expect.arrayContaining(taps.map((t) => t.slug)))
+    const deduped = stations((e) => (e.slug.includes('plate_taps') ? 'plate_taps' : e.slug))
+    expect(deduped.filter((s: string) => s.includes('plate_taps'))).toHaveLength(1)
+    expect(deduped).toHaveLength(stations().length)
+    expect(stations((e) => e.slug)).toEqual(stations())
+  })
   it('returns null and a note when the pool is empty', () => {
     const r = buildConditioningSession({ day: day(), exercises: [ex({ slug: 'bench_press', category_slug: 'strength' })], orderIndex: 0 })
     expect(r).toBeNull()
