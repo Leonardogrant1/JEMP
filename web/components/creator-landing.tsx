@@ -101,7 +101,7 @@ export async function CreatorLanding() {
 
       {/* Bewerbung */}
       <section id="bewerben" className="relative scroll-mt-16 px-6 pb-24 sm:pb-32">
-        <div className="pointer-events-none absolute inset-0" aria-hidden="true">
+        <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
           <div className="absolute left-1/2 top-1/3 h-[420px] w-[760px] -translate-x-1/2 rounded-full bg-[#289dce]/15 blur-[140px]" />
         </div>
         <div className="relative">
