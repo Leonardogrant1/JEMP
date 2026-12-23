@@ -2,6 +2,7 @@
 
 Auffälligkeiten aus dem Generator-Umbau (Stand 03.12.2026). Eine Zeile pro Punkt, nichts davon ist gebaut.
 
+- **iOS-SDK 27 Pflicht ab April 2027 (23.12.):** Apple-Hinweis ITMS-90725 bei 3.5.2 (83): gebaut mit iOS 26.4 SDK. Ab April 2027 nur noch Uploads mit iOS 27 SDK (Xcode 27). Lösung: EAS-Build-Image mit Xcode 27 (eas.json `build.production.ios.image`, z. B. `latest`), vorher prüfen, ob Expo SDK 56 / RN 0.85 damit baut, sonst Expo-Upgrade; einmal per Preview-Build testen.
 - ~~**Knie-Muster fehlt bei nur einem Unterkörper-Tag (23.12.):**~~ ERLEDIGT 23.12. (uncommitted): fill.ts setzt in Woche B als ersten Auffüllschritt eine leichte Ergänzung des Musters, das dem ganzen Plan fehlt; Plan-Check zählt leichte Ergänzungen über exercises.strength_pattern. Prod 12 → 7 Profile. Offen bleiben 7 Pool-Fälle (Muster ohne passende Übung bei Equipment/Verletzung), wie vor HEAD.
 - Tausch in der App (jemp-api swap-pool) kennt die neuen Regeln nicht: `exercises.family`, für schwere Slots reservierte Übungen, überwindende Isometrie nur an Position 1.
 - Lasten in Warm-up, Cooldown, Plyo, Sprint und Conditioning kommen weiter vom Modell; der Code setzt sie nur in Kraft-, Accessory-, Optional- und Core-Blöcken.
