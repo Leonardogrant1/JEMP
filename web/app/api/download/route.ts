@@ -9,6 +9,8 @@ export async function GET(req: NextRequest) {
   const userAgent = req.headers.get("user-agent") || "";
   const isAndroid = /android/i.test(userAgent);
   const isIos = /iphone|ipad|ipod/i.test(userAgent);
+  // Store-Badges geben den Store fest vor (?store=ios|android), sonst entscheidet der User-Agent.
+  const store = req.nextUrl.searchParams.get("store");
   const appStoreUrl = "https://apps.apple.com/app/id6762546573";
 
   // Play Install Referrer: Google speichert den referrer-String beim Install,
@@ -42,7 +44,8 @@ export async function GET(req: NextRequest) {
   }
 
   // Redirect Android to Google Play Store, everything else (iOS, Desktop, etc.) to iOS App Store as default fallback.
-  const redirectUrl = isAndroid ? playStoreUrl : appStoreUrl;
+  const wantsPlay = store === "android" || (store !== "ios" && isAndroid);
+  const redirectUrl = wantsPlay ? playStoreUrl : appStoreUrl;
 
   return NextResponse.redirect(redirectUrl, 302);
 }

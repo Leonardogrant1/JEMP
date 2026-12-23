@@ -1,5 +1,7 @@
-import { CreatorApplicationForm } from "@/components/creator-application-form";
 import { setRequestLocale } from "next-intl/server";
+import { CreatorLanding } from "@/components/creator-landing";
+import { Footer } from "@/components/footer";
+import { Navbar } from "@/components/navbar";
 import { routing } from "@/i18n/routing";
 
 type Props = {
@@ -14,5 +16,11 @@ export default async function CreatorApplicationPage({ params }: Props) {
   const { locale } = await params;
   setRequestLocale(locale);
 
-  return <CreatorApplicationForm />;
+  return (
+    <>
+      <Navbar />
+      <CreatorLanding />
+      <Footer />
+    </>
+  );
 }

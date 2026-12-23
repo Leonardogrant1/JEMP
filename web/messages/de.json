@@ -1,49 +1,36 @@
 {
   "nav": {
     "features": "Features",
-    "earlyAccess": "Download",
     "creator": "UGC Creator werden",
-    "cta": "App laden"
+    "cta": "App laden",
+    "faq": "FAQ"
   },
   "hero": {
-    "availableNow": "Die App ist jetzt für iOS & Android verfügbar",
-    "headline1": "Athletiktraining.",
-    "headline2": "Auf dich angepasst.",
-    "subtitle": "Kein Programm von der Stange. Dein Plan entsteht aus deinem Level, deiner Sportart und deinem Equipment.",
-    "cta": "Jetzt herunterladen"
-  },
-  "trust": {
-    "headline": "Geliebt & genutzt von",
-    "highlightLabel": "Athleten",
-    "appStore": "Bewertung im App Store",
-    "playStore": "Bewertung im Play Store"
-  },
-  "showcase": {
-    "headline1": "Profis trainieren nicht nach Standardplan.",
-    "headline2": "Du ab jetzt auch nicht.",
-    "subtitle": "Dein Plan entsteht aus deinem Assessment, deiner Sportart und deinem Equipment.",
-    "items": [
-      {
-        "badge": "Dein Plan",
-        "title": "Auf dich, deinen Sport und deine Woche angepasst.",
-        "description": "Du legst fest, an welchen Tagen du trainierst und ob im Gym, draußen oder zuhause. JEMP baut den Plan drumherum — zugeschnitten auf deine Sportart und nur mit Übungen für das Equipment, das du wirklich hast."
-      },
-      {
-        "badge": "Assessment & Score",
-        "title": "Finde deinen Score heraus.",
-        "description": "Aus deinen Assessments — Vertical Jump, Sprints, Maximalkraft und mehr — berechnet JEMP deine Scores von 1 bis 100 pro Kategorie. So siehst du jederzeit deinen allgemeinen Fortschritt, verglichen mit Athleten deines Alters und Geschlechts."
-      },
-      {
-        "badge": "Fortschritt",
-        "title": "Sieh deine Steigerung.",
-        "description": "Nach jedem Plan siehst du deine Steigerung direkt in deinen Scores — und dein nächster Plan wird auf deine neuen Stats angepasst. So trainierst du immer genau auf deinem Level."
-      }
-    ]
+    "proofPrefix": "Über",
+    "proofCount": "10.000 Athleten",
+    "headline1": "Trainiere wie ein Profi.",
+    "headline2": "Mit eigenem Plan.",
+    "subtitle": "JEMP baut dein Athletiktraining aus deiner Sportart, deinem Level und deinem Equipment – und passt den Plan an, sobald du besser wirst.",
+    "trialNote": "7 Tage kostenlos testen · jederzeit kündbar",
+    "screenPlan": "Plan",
+    "screenSession": "Session",
+    "chip1Label": "Angepasst an",
+    "chip1Value": "Fußball · Gym",
+    "chip2Label": "Vertical Jump",
+    "chip2Value": "Score 63 ↑",
+    "chip3Label": "Klimmzüge",
+    "chip3Value": "+33 % seit Plan 1",
+    "rating": "4,8"
   },
   "testimonials": {
     "headline1": "Das sagen",
     "headline2": "unsere Athleten.",
     "items": [
+      {
+        "quote": "„Training macht wieder Spaß, ich werde wieder mobiler, und es ist auf die gewünschte Sportart ausgerichtet! Hammer“",
+        "name": "Galli991",
+        "role": "App Store Review"
+      },
       {
         "quote": "„Sehr gut aufgebaute App mit hochwertigen Trainingsinhalten. Die Workouts sind effektiv, verständlich und machen Spaß. Perfekt, um Athletik und Beweglichkeit gezielt zu verbessern. Absolute Empfehlung für alle Sportler, die ihre Leistung auf das nächste Level bringen wollen!“",
         "name": "jasemin.asl",
@@ -57,6 +44,11 @@
       {
         "quote": "„Nutze die App erst seid kurzem aber kann jzt schon sagen das sie top ist !“",
         "name": "Azim.aro",
+        "role": "App Store Review"
+      },
+      {
+        "quote": "„coole app 10/10“",
+        "name": "alexxxxxytdf",
         "role": "App Store Review"
       }
     ]
@@ -72,6 +64,10 @@
       {
         "question": "Für welche Sportarten funktioniert JEMP?",
         "answer": "Für praktisch jede Sportart, die Athletik verlangt — Basketball, Fußball, Boxen, Sprint und viele mehr. Du wählst deine Sportart im Onboarding, und dein Plan wird darauf zugeschnitten."
+      },
+      {
+        "question": "Wie viele Übungen gibt es?",
+        "answer": "Mehrere hundert – von Sprüngen und Sprints über Kraft und Core bis Mobility, jede mit Anleitung und fast alle mit Coach-Video. Wir drehen laufend neue Übungen, jeden Monat kommen dutzende dazu."
       },
       {
         "question": "Brauche ich ein Gym?",
@@ -91,20 +87,16 @@
       }
     ]
   },
-  "earlyAccess": {
-    "badge": "Jetzt verfügbar",
-    "headline1": "Bereit für dein",
-    "headline2": "nächstes Level?",
-    "subtitle": "Lade JEMP herunter und starte mit deinem ersten Assessment.",
-    "pricingNote": "7 Tage kostenlos testen — danach voller Zugriff im Abo.",
-    "cta": "App jetzt laden",
-    "ctaHint": "Kostenlos für iOS & Android"
-  },
   "footer": {
     "copyright": "JEMP · studio.northbyte",
     "impressum": "Impressum",
     "privacy": "Datenschutz",
-    "terms": "AGB"
+    "terms": "AGB",
+    "tagline": "Athletiktraining, auf dich angepasst.",
+    "legal": "Rechtliches",
+    "company": "JEMP",
+    "creator": "UGC Creator werden",
+    "contact": "Kontakt"
   },
   "creatorCta": {
     "title": "Content Creator?",
@@ -180,6 +172,182 @@
       "emailExists": "Mit dieser E-Mail-Adresse wurde bereits eine Bewerbung eingereicht.",
       "atLeastOneSocial": "Bitte füge mindestens einen Social-Media-Kanal hinzu.",
       "submitFailed": "Fehler beim Senden der Bewerbung. Bitte versuche es erneut."
+    }
+  },
+  "sports": {
+    "headline1": "Für jede Sportart,",
+    "headline2": "die Athletik verlangt.",
+    "subtitle": "Du wählst deinen Sport – JEMP setzt die Schwerpunkte, die dich darin besser machen.",
+    "items": [
+      {
+        "key": "field",
+        "sport": "Fußball, Handball & Co.",
+        "sports": "Fußball · Handball · Hockey · American Football",
+        "focus": "Antritt, Richtungswechsel, stabile Knie und Hamstrings"
+      },
+      {
+        "key": "court",
+        "sport": "Basketball & Volleyball",
+        "sports": "Basketball · Volleyball",
+        "focus": "Sprungkraft, Landung, Schulter"
+      },
+      {
+        "key": "combat",
+        "sport": "Kampfsport",
+        "sports": "Boxen · Kickboxen · MMA · BJJ · Ringen",
+        "focus": "Rotationskraft, Explosivität, Nacken und Griff"
+      },
+      {
+        "key": "athletics",
+        "sport": "Leichtathletik",
+        "sports": "Sprint · Sprung",
+        "focus": "Sprint, Plyometrie, Maximalkraft"
+      },
+      {
+        "key": "racket",
+        "sport": "Tennis, Padel & Co.",
+        "sports": "Tennis · Padel · Baseball",
+        "focus": "Footwork, Rotation, Schulterstabilität"
+      },
+      {
+        "key": "general",
+        "sport": "Einfach athletischer werden",
+        "sports": "Ohne Sportart · Laufen · Radfahren",
+        "focus": "Kraft, Sprung, Beweglichkeit"
+      }
+    ]
+  },
+  "features": {
+    "headline1": "Was steckt",
+    "headline2": "in JEMP?",
+    "items": [
+      {
+        "screen": "plan",
+        "title": "Dein Plan, auf deine Woche gebaut",
+        "text": "Du legst Trainingstage, Ort und Equipment fest – Gym, draußen oder zuhause. Jede Session hat einen klaren Schwerpunkt und passt in deine Zeit."
+      },
+      {
+        "screen": "exercise",
+        "title": "Übungen im Video erklärt",
+        "text": "Kurze Coach-Videos und Schritt-für-Schritt-Anleitungen zeigen dir genau, worauf es bei jeder Übung ankommt."
+      },
+      {
+        "screen": "chat",
+        "title": "Erzähl JEMP, was du brauchst",
+        "text": "Im Onboarding-Chat erzählst du von deinem Sport, deinen Zielen und alten Verletzungen. Der Plan berücksichtigt alles davon."
+      },
+      {
+        "screen": "score",
+        "title": "Dein Score von 1 bis 100",
+        "text": "Aus Assessments wie Vertical Jump, Sprints und Maximalkraft berechnet JEMP deinen Score pro Kategorie – verglichen mit Athleten deines Alters."
+      },
+      {
+        "screen": "progress",
+        "title": "Fortschritt, den du siehst",
+        "text": "Nach jedem Plan siehst du deine Steigerung schwarz auf weiß. Der nächste Plan startet genau auf deinem neuen Level."
+      }
+    ]
+  },
+  "benefits": {
+    "headline1": "Warum",
+    "headline2": "JEMP?",
+    "subtitle": "Kein Programm von der Stange. Ein Plan, der zu dir passt.",
+    "items": [
+      {
+        "icon": "target",
+        "title": "Auf deinen Sport zugeschnitten",
+        "text": "Schwerpunkte, Übungen und Dosierung richten sich nach dem, was deine Sportart wirklich verlangt."
+      },
+      {
+        "icon": "place",
+        "title": "Überall trainierbar",
+        "text": "Gym, Sportplatz oder Wohnzimmer – dein Plan enthält nur Übungen, die mit deinem Equipment funktionieren."
+      },
+      {
+        "icon": "trend",
+        "title": "Wächst mit dir",
+        "text": "Wirst du stärker und schneller, steigt auch dein Plan. So trainierst du immer auf deinem Level."
+      }
+    ]
+  },
+  "finalCta": {
+    "headline": "Starte heute mit deinem Plan.",
+    "subtitle": "Über 10.000 Athleten trainieren mit JEMP.",
+    "trialNote": "7 Tage kostenlos testen · jederzeit kündbar",
+    "rating": "4,8",
+    "ratingLabel": "Bewertung im App Store"
+  },
+  "exerciseStats": {
+    "growing": "Unsere Übungsbibliothek wächst jede Woche",
+    "total": "Übungen in der App",
+    "new30": "neu in den letzten 30 Tagen"
+  },
+  "creatorLanding": {
+    "hero": {
+      "badge": "JEMP Creator Programm",
+      "headline1": "Teile dein Training.",
+      "headline2": "Verdiene daran.",
+      "subtitle": "Du bekommst 50 % vom Nettoumsatz jedes Abos, das über deinen Code kommt – und bei jeder Verlängerung wieder.",
+      "cta": "Jetzt bewerben"
+    },
+    "calculator": {
+      "headline1": "Rechne",
+      "headline2": "selbst nach.",
+      "subtitle": "50 % vom Netto – bei jedem neuen Abo und bei jeder Verlängerung.",
+      "sliderLabel": "Neue Abos pro Monat über deinen Code",
+      "firstYear": "Dein Verdienst im ersten Jahr",
+      "renewals": "Zusätzlich jedes Jahr, wenn deine Abos verlängern",
+      "upTo": "bis zu",
+      "perYear": "/ Jahr",
+      "assumption": "Grobe Schätzung mit dem Jahresabo (69,99 €): nach MwSt. und Store-Gebühren bleiben rund 20 € Provision pro Abo und Jahr. Abgerechnet wird nach den tatsächlichen Einnahmen."
+    },
+    "steps": {
+      "items": [
+        {
+          "title": "Bewerben",
+          "text": "Zwei Minuten: Name, deine Kanäle und ein paar Sätze zu dir."
+        },
+        {
+          "title": "Code bekommen",
+          "text": "Wir melden uns, lernen dich kennen und du bekommst deinen persönlichen Code."
+        },
+        {
+          "title": "Posten & verdienen",
+          "text": "Deine Community holt sich JEMP – du verdienst bei jedem Abo und jeder Verlängerung."
+        }
+      ]
+    },
+    "apply": {
+      "headline1": "Jetzt",
+      "headline2": "bewerben.",
+      "subtitle": "Vier kurze Schritte. Ein UGC-Video ist optional, aber gern gesehen."
+    },
+    "faq": {
+      "eyebrow": "Fragen",
+      "headline": "FAQ",
+      "subtitle": "Das Wichtigste, bevor du loslegst.",
+      "items": [
+        {
+          "question": "Wie viel verdiene ich?",
+          "answer": "50 % vom Nettoumsatz – also nach Mehrwertsteuer und Store-Gebühren. Beim Jahresabo sind das grob 20 € pro Abo und Jahr; abgerechnet wird nach den tatsächlichen Einnahmen."
+        },
+        {
+          "question": "Bekomme ich auch bei Verlängerungen Provision?",
+          "answer": "Ja. Verlängert ein Nutzer sein Abo, bekommst du wieder 50 % – so lange er dabei bleibt."
+        },
+        {
+          "question": "Wie werden Abos mir zugeordnet?",
+          "answer": "Über deinen persönlichen Code. Jedes Abo, das damit abgeschlossen wird, zählt für dich."
+        },
+        {
+          "question": "Brauche ich für die Bewerbung schon ein UGC-Video?",
+          "answer": "Nein. Ein Video hilft uns, dich besser einzuschätzen, ist aber optional."
+        },
+        {
+          "question": "Was für Content soll ich machen?",
+          "answer": "Was zu dir und deiner Community passt – dein Training, Übungen, dein Weg mit JEMP. Die Details besprechen wir zusammen."
+        }
+      ]
     }
   }
 }

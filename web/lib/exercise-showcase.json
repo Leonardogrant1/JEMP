@@ -1,0 +1,126 @@
+[
+  {
+    "slug": "cossack_squat",
+    "name": "Cossack Squat"
+  },
+  {
+    "slug": "chin_up",
+    "name": "Chin-up"
+  },
+  {
+    "slug": "dumbbell_step_up_to_press",
+    "name": "Dumbbell Step-Up to Press"
+  },
+  {
+    "slug": "v_sit_landmine_press",
+    "name": "Seated V-Sit Landmine Press"
+  },
+  {
+    "slug": "jump_90_to_stick",
+    "name": "90° Jump to Stick"
+  },
+  {
+    "slug": "single_arm_dumbbell_clean_and_press",
+    "name": "Single-Arm Dumbbell Clean and Press"
+  },
+  {
+    "slug": "landmine_squat_to_press",
+    "name": "Landmine Squat to Press"
+  },
+  {
+    "slug": "bench_press",
+    "name": "Bench Press"
+  },
+  {
+    "slug": "half_kneeling_kb_chops",
+    "name": "1/2 kneeling KB Chops"
+  },
+  {
+    "slug": "squat_jump_to_stick",
+    "name": "Squat Jump to Stick"
+  },
+  {
+    "slug": "loaded_cossack_squat",
+    "name": "Dumbbell Loaded Cossack Squat"
+  },
+  {
+    "slug": "push_press",
+    "name": "Push Press"
+  },
+  {
+    "slug": "plate_swing",
+    "name": "Plate Swing"
+  },
+  {
+    "slug": "turkish_get_up",
+    "name": "Turkish Get-up"
+  },
+  {
+    "slug": "kettlebell_windmill",
+    "name": "Kettlebell Windmill"
+  },
+  {
+    "slug": "landmine_t_bar_row",
+    "name": "Landmine T-Bar Row"
+  },
+  {
+    "slug": "push_jerk",
+    "name": "Push Jerk"
+  },
+  {
+    "slug": "seated_box_jump",
+    "name": "Seated Box Jump"
+  },
+  {
+    "slug": "lateral_skater_hop_to_plate",
+    "name": "Lateral Skater Hop to Plate"
+  },
+  {
+    "slug": "kettlebell_swing",
+    "name": "Kettlebell Swing"
+  },
+  {
+    "slug": "explosive_cable_swing",
+    "name": "Explosive Cable Swing"
+  },
+  {
+    "slug": "diamond_push_up",
+    "name": "Diamond Push-Up"
+  },
+  {
+    "slug": "power_clean",
+    "name": "Power Clean"
+  },
+  {
+    "slug": "table_inverted_row",
+    "name": "Table Inverted Row"
+  },
+  {
+    "slug": "plate_reactive_split_squat_jump",
+    "name": "Plate Reactive Lunge Jump"
+  },
+  {
+    "slug": "bodyweight_bulgarian_split_squat",
+    "name": "Bodyweight Bulgarian Split Squat"
+  },
+  {
+    "slug": "elevated_pike_push_up",
+    "name": "Elevated Pike Push-Up"
+  },
+  {
+    "slug": "back_extension_45deg",
+    "name": "45 Degree Back Extension"
+  },
+  {
+    "slug": "broad_jump",
+    "name": "Broad Jump"
+  },
+  {
+    "slug": "knee_drive_lunge_jump",
+    "name": "Knee Drive Lunge Jump"
+  },
+  {
+    "slug": "broad_jump_to_stick",
+    "name": "Broad Jump to Stick"
+  }
+]

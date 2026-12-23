@@ -271,9 +271,10 @@ function CountryDropdown({
   return <Dropdown value={value} options={options} onChange={onChange} />;
 }
 
-export function CreatorApplicationForm() {
+// embedded: ohne eigenen Hintergrund/Header, startet direkt bei Schritt 1 (eingebettet in die Creator-Landingpage)
+export function CreatorApplicationForm({ embedded = false }: { embedded?: boolean } = {}) {
   const t = useTranslations("creatorApplication");
-  const [step, setStep] = useState<0 | 1 | 2 | 3 | 4 | 5>(0); // 0: Intro, 1: Personal, 2: Socials, 3: Content, 4: Review, 5: Success
+  const [step, setStep] = useState<0 | 1 | 2 | 3 | 4 | 5>(embedded ? 1 : 0); // 0: Intro, 1: Personal, 2: Socials, 3: Content, 4: Review, 5: Success
   const [formData, setFormData] = useState<FormState>(initialFormState);
   const [socialInput, setSocialInput] = useState("");
   const [socialPlatform, setSocialPlatform] = useState<PlatformKey>("instagram");
@@ -405,39 +406,8 @@ export function CreatorApplicationForm() {
   // Steps Progress Indicator
   const progressPercent = step === 0 ? 0 : step === 5 ? 100 : (step / 4) * 100;
 
-  return (
-    <div className="min-h-screen bg-brand-bg text-white font-sans flex flex-col relative overflow-hidden selection:bg-brand-cyan/30">
-      {/* Full-bleed background photo with layered dark overlays for readability */}
-      <div className="absolute inset-0 z-0 pointer-events-none">
-        <Image
-          src="/images/application.jpeg"
-          alt=""
-          fill
-          priority
-          sizes="100vw"
-          className="object-cover object-[center_30%]"
-        />
-        <div className="absolute inset-0 bg-brand-bg/30" />
-        <div className="absolute inset-0 bg-gradient-to-b from-brand-bg/80 via-transparent to-brand-bg/95" />
-        <div className="absolute inset-0 bg-gradient-to-tr from-brand-cyan/15 via-transparent to-blue-500/10 mix-blend-overlay" />
-      </div>
-
-      {/* Minimal Header */}
-      <header className="relative z-10 border-b border-white/10 bg-brand-bg/50 backdrop-blur-xl">
-        <div className="max-w-5xl mx-auto px-6 h-16 flex items-center">
-          <Link href="/" className="flex items-center gap-2.5 hover:opacity-90 transition-opacity">
-            <Image src="/logo.svg" alt="JEMP" width={28} height={28} priority />
-            <span className="font-black text-lg tracking-tight text-white">JEMP</span>
-          </Link>
-          <span className="ml-4 pl-4 border-l border-white/10 text-white/50 text-sm font-semibold tracking-wider uppercase hidden sm:inline">
-            {t("title")}
-          </span>
-        </div>
-      </header>
-
-      {/* Main Content Area */}
-      <main className="flex-1 flex items-center justify-center py-16 px-6 relative z-10">
-        <div className="w-full max-w-xl">
+  const card = (
+        <div className="mx-auto w-full max-w-xl">
           {/* Progress Bar (Only visible after Intro and before Success) */}
           {step > 0 && step < 5 && (
             <div className="mb-8">
@@ -798,6 +768,7 @@ export function CreatorApplicationForm() {
             {/* Back/Next/Submit Controls (Only for steps 1-4) */}
             {step > 0 && step < 5 && (
               <div className="mt-8 pt-6 border-t border-white/5 flex gap-4">
+                {!(embedded && step === 1) && (
                 <button
                   type="button"
                   onClick={prevStep}
@@ -806,6 +777,7 @@ export function CreatorApplicationForm() {
                 >
                   {t("buttons.back")}
                 </button>
+                )}
                 {step === 4 ? (
                   <button
                     type="button"
@@ -831,6 +803,43 @@ export function CreatorApplicationForm() {
             )}
           </div>
         </div>
+  );
+
+  if (embedded) return card;
+
+  return (
+    <div className="min-h-screen bg-brand-bg text-white font-sans flex flex-col relative overflow-hidden selection:bg-brand-cyan/30">
+      {/* Full-bleed background photo with layered dark overlays for readability */}
+      <div className="absolute inset-0 z-0 pointer-events-none">
+        <Image
+          src="/images/application.jpeg"
+          alt=""
+          fill
+          priority
+          sizes="100vw"
+          className="object-cover object-[center_30%]"
+        />
+        <div className="absolute inset-0 bg-brand-bg/30" />
+        <div className="absolute inset-0 bg-gradient-to-b from-brand-bg/80 via-transparent to-brand-bg/95" />
+        <div className="absolute inset-0 bg-gradient-to-tr from-brand-cyan/15 via-transparent to-blue-500/10 mix-blend-overlay" />
+      </div>
+
+      {/* Minimal Header */}
+      <header className="relative z-10 border-b border-white/10 bg-brand-bg/50 backdrop-blur-xl">
+        <div className="max-w-5xl mx-auto px-6 h-16 flex items-center">
+          <Link href="/" className="flex items-center gap-2.5 hover:opacity-90 transition-opacity">
+            <Image src="/logo.svg" alt="JEMP" width={28} height={28} priority />
+            <span className="font-black text-lg tracking-tight text-white">JEMP</span>
+          </Link>
+          <span className="ml-4 pl-4 border-l border-white/10 text-white/50 text-sm font-semibold tracking-wider uppercase hidden sm:inline">
+            {t("title")}
+          </span>
+        </div>
+      </header>
+
+      {/* Main Content Area */}
+      <main className="flex-1 flex items-center justify-center py-16 px-6 relative z-10">
+        {card}
       </main>
     </div>
   );

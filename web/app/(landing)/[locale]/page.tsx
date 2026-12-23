@@ -1,12 +1,14 @@
+import { BenefitCards } from "@/components/benefit-cards";
 import { CreatorCta } from "@/components/creator-cta";
-import { EarlyAccess } from "@/components/early-access";
 import { Faq } from "@/components/faq";
-import { FeatureShowcase } from "@/components/feature-showcase";
+import { ExerciseStatsBand } from "@/components/exercise-stats";
+import { FeatureTabs } from "@/components/feature-tabs";
+import { FinalCta } from "@/components/final-cta";
 import { Footer } from "@/components/footer";
 import { Hero } from "@/components/hero";
 import { Navbar } from "@/components/navbar";
+import { SportGrid } from "@/components/sport-grid";
 import { Testimonials } from "@/components/testimonials";
-import { TrustBar } from "@/components/trust-bar";
 
 export default function Home() {
   return (
@@ -14,11 +16,13 @@ export default function Home() {
       <Navbar />
       <main>
         <Hero />
-        <TrustBar />
-        <FeatureShowcase />
+        <ExerciseStatsBand />
+        <SportGrid />
+        <FeatureTabs />
+        <BenefitCards />
         <Testimonials />
         <Faq />
-        <EarlyAccess />
+        <FinalCta />
         <CreatorCta />
       </main>
       <Footer />
