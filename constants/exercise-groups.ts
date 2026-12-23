@@ -74,7 +74,7 @@ const reactive_jumps = [
 const sprints = [
     'sprint_10m', 'sprint_30m', 'sprint_10m_flying', 'flying_20_sprint',
     'resisted_sprint', 'sprint_parachute_run', 'sprint_start_blocks',
-    'acceleration_sprint_10m', 'banded_sprint_resistance_run', 'sprint_in_place',
+    'banded_sprint_resistance_run', 'sprint_in_place',
     'stair_sprint', 'prowler_push_sprint',
     'a_skip_drill', 'b_skip_drill', 'high_knees', 'butt_kicks',
     'wall_drill_march', 'banded_hip_flexor_march',
