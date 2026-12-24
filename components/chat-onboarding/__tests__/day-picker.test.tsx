@@ -12,7 +12,7 @@ jest.mock('expo-linear-gradient', () => ({ LinearGradient: 'LinearGradient' }));
 jest.mock('@expo/vector-icons', () => ({ Ionicons: 'Ionicons' }));
 jest.mock('lottie-react-native', () => 'LottieView');
 jest.mock('@/components/jemp-text', () => ({ JempText: 'JempText' }));
-jest.mock('@/components/plan-generation/WeekLoadSummary', () => ({ LOAD_COLORS: { high: '#f97316' } }));
+jest.mock('@/constants/load-colors', () => ({ LOAD_COLORS: { high: '#f97316' } }));
 jest.mock('@/hooks/use-color-scheme', () => ({ useColorScheme: () => 'dark' }));
 jest.mock('react-native-reanimated', () => ({ __esModule: true, default: { View: 'AnimatedView' }, FadeIn: { duration: () => undefined } }));
 

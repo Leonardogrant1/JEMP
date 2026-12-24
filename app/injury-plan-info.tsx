@@ -1,14 +1,11 @@
 import { JempText } from '@/components/jemp-text';
 import { NoCapture } from '@/components/ui/no-capture';
 import { Colors, GradientMid } from '@/constants/theme';
-import { useChatPlanEnabled } from '@/hooks/use-chat-plan-enabled';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useOpenNewPlan } from '@/hooks/use-open-new-plan';
 import type { InjuryConflict, InjuryConstraint } from '@/lib/injury-constraints';
 import { fetchActiveConstraints } from '@/lib/injury-constraints';
 import { usePlan } from '@/providers/plan-provider';
-import { useSuperwallFunctions } from '@/services/purchases/superwall/useSuperwall';
-import { ensureInjuryGate } from '@/stores/injury-gate-store';
 import { useToastStore } from '@/stores/toast-store';
 import { devError } from '@/utils/dev-log';
 import { Ionicons } from '@expo/vector-icons';
@@ -65,8 +62,6 @@ export default function InjuryPlanInfoScreen() {
     const router = useRouter();
     const { height: windowHeight } = useWindowDimensions();
     const { plan } = usePlan();
-    const { openWithPlacement } = useSuperwallFunctions();
-    const chatPlanEnabled = useChatPlanEnabled();
     const openNewPlan = useOpenNewPlan();
 
     const [loading, setLoading] = useState(true);
@@ -105,25 +100,11 @@ export default function InjuryPlanInfoScreen() {
         closeThen(() => router.back());
     }
 
-    // Mirrors app/new-plan.tsx:115-130 — Sheet schließen, dann Rest-Gate
-    // (ensureInjuryGate pusht ggf. '/injury-gate'), dann Paywall-Gate, dann
-    // erst in den Generieren-Wizard. app/goals.tsx ist unerreichbarer
-    // Legacy-Code — der Wizard-Einstieg ist /generate-plan.
+    // Sheet schließen, dann der zentrale Einstieg (Rest-Gate → Paywall → Plan-Chat)
     function handleAdjustPriorities() {
-        const errorMessage = t('ui.plan_generate_start_error');
-        closeThen(async () => {
+        closeThen(() => {
             router.back();
-            if (chatPlanEnabled === true) { await openNewPlan({ hasPlan: true }); return; }
-            const trigger = () => openWithPlacement('generate_plan', () => router.push('/generate-plan'));
-            let gatePassed: boolean;
-            try {
-                gatePassed = await ensureInjuryGate(router, trigger);
-            } catch {
-                useToastStore.getState().show(errorMessage);
-                return;
-            }
-            if (!gatePassed) return;
-            trigger();
+            openNewPlan({ hasPlan: true });
         });
     }
 

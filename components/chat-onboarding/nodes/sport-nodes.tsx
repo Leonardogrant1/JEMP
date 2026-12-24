@@ -6,7 +6,7 @@ import { DayPicker, type SportDayMark } from '@/components/chat-onboarding/widge
 import { GradientButton } from '@/components/chat-onboarding/widgets/gradient-button';
 import { TextAnswer } from '@/components/chat-onboarding/widgets/text-answer';
 import { JempText } from '@/components/jemp-text';
-import { intensityColor } from '@/components/plan-generation/WeekLoadSummary';
+import { intensityColor } from '@/constants/load-colors';
 import { SegmentScale } from '@/components/ui/segment-scale';
 import {
     ATHLETIC_GROUPS, fallbackSportSlug, phaseQuestionFor, type AthleticGroup,

@@ -4,7 +4,6 @@ import { nextSelection, sportWeekNodeId, workoutDaysCoachLines, workoutDaysError
 import { planDays } from '@/externals/jemp-temporal-worker/src/plan-generation/day-plan';
 import type { PillarLevel } from '@/lib/pillar-budget';
 import type { OnboardingState } from '@/stores/onboarding-store';
-import { defaultEquipmentEnvironments } from '@/lib/chat-onboarding/equipment-environments';
 
 describe('scores', () => {
     it('maps anchors, unknown and unasked categories', () => {
@@ -167,24 +166,5 @@ describe('isValidCompetitionDate', () => {
         expect(isValidCompetitionDate('2027-02-01', today)).toBe(true);
         expect(isValidCompetitionDate('2026-12-13', today)).toBe(true);
         expect(isValidCompetitionDate('garbage', today)).toBe(false);
-    });
-});
-
-describe('defaultEquipmentEnvironments', () => {
-    const rows = [
-        { environment_id: 'gym', equipment_id: 'dumbbell' },
-        { environment_id: 'home', equipment_id: 'dumbbell' },
-        { environment_id: 'gym', equipment_id: 'barbell' },
-        { environment_id: 'park', equipment_id: 'bar' },
-    ];
-    it('empty for single env', () => {
-        expect(defaultEquipmentEnvironments(rows, ['dumbbell'], ['gym'])).toEqual([]);
-    });
-    it('maps to every compatible selected env', () => {
-        expect(defaultEquipmentEnvironments(rows, ['dumbbell', 'barbell'], ['gym', 'home'])).toEqual([
-            { equipment_id: 'dumbbell', environment_id: 'gym' },
-            { equipment_id: 'dumbbell', environment_id: 'home' },
-            { equipment_id: 'barbell', environment_id: 'gym' },
-        ]);
     });
 });

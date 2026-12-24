@@ -252,8 +252,8 @@ export default function PlanScreen() {
         return <RestDayCard variant={selectedDayVariant} sport={profile?.sport} />;
     }
 
-    // Einstieg „Plan erstellen": Routing (Chat/Wizard/Direktstart/Sheet) lebt in
-    // useOpenNewPlan — Flag aus = bisheriges Verhalten.
+    // Einstieg „Plan erstellen": Routing (Plan-Chat/Direktstart) lebt in
+    // useOpenNewPlan.
     function handleGeneratePress() {
         return openNewPlan({ hasPlan: !!plan });
     }

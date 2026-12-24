@@ -1,8 +1,8 @@
 // Ablauf des Chat-Onboardings (Spec §7): feste Knotenliste, IDs und Reihenfolge
 // sind verbindlich. ask-Knoten: Coach-Blasen + Antwort-Widget, Schreiben über die
 // reinen write-Funktionen aus lib/chat-onboarding/writes.ts. screen-Knoten:
-// bestehende Step-Komponenten des klassischen Onboardings, unverändert — seit
-// Iteration 1 nur noch die Abschluss-Strecke ab CompleteStep; alles davor
+// Vollbild-Steps aus components/onboarding/steps — nur
+// die Abschluss-Strecke ab CompleteStep; alles davor
 // (Tracking bis Bewertung) bleibt im Chat.
 import { CompleteStep } from '@/components/onboarding/steps/complete-step';
 import { PersonalizationStep } from '@/components/onboarding/steps/personalization-step';

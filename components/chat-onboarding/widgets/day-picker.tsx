@@ -1,7 +1,7 @@
 import { GradientButton } from '@/components/chat-onboarding/widgets/gradient-button';
 import { JempText } from '@/components/jemp-text';
 import { JempDialog } from '@/components/ui/jemp-dialog';
-import { LOAD_COLORS } from '@/components/plan-generation/WeekLoadSummary';
+import { LOAD_COLORS } from '@/constants/load-colors';
 import { Colors, Electric, Fonts, GRADIENT } from '@/constants/theme';
 import { nextSelection } from '@/lib/chat-onboarding/workout-days';
 import { Ionicons } from '@expo/vector-icons';

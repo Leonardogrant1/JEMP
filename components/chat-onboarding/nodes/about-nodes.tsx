@@ -3,7 +3,7 @@ import { ConstraintChoiceList } from '@/components/injuries/ConstraintChoiceList
 import { ChoiceCards } from '@/components/chat-onboarding/widgets/choice-cards';
 import { GradientButton } from '@/components/chat-onboarding/widgets/gradient-button';
 import { TextAnswer } from '@/components/chat-onboarding/widgets/text-answer';
-import { ATTRIBUTION_SOURCES } from '@/components/onboarding/steps/attribution-step';
+import { ATTRIBUTION_SOURCES } from '@/constants/attribution-sources';
 import { isValidFirstName } from '@/lib/chat-onboarding/flow-nav';
 import { writeAttribution, writeGender, writeInjuries, writeName } from '@/lib/chat-onboarding/writes';
 import {

@@ -2,7 +2,6 @@ import { JempText } from '@/components/jemp-text';
 import { NoCapture } from '@/components/ui/no-capture';
 import { SelectableChip } from '@/components/ui/selectable-chip';
 import { Colors, GradientMid } from '@/constants/theme';
-import { useChatPlanEnabled } from '@/hooks/use-chat-plan-enabled';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useOpenNewPlan } from '@/hooks/use-open-new-plan';
 import type { ConfirmedChoice, InjuryConstraint } from '@/lib/injury-constraints';
@@ -57,7 +56,6 @@ export default function InjurySettingsScreen() {
     const colorScheme = useColorScheme();
     const theme = Colors[(colorScheme ?? 'dark') as 'light' | 'dark'];
     const router = useRouter();
-    const chatPlanEnabled = useChatPlanEnabled();
     const openNewPlan = useOpenNewPlan();
     const { height: windowHeight } = useWindowDimensions();
     const stripMutation = useStripInjuryViolations();
@@ -133,8 +131,7 @@ export default function InjurySettingsScreen() {
                             text: t('injuries.strip_regenerate_confirm'),
                             onPress: () => closeThen(() => {
                                 router.back();
-                                if (chatPlanEnabled === true) openNewPlan({ hasPlan: true });
-                                else router.push('/new-plan');
+                                openNewPlan({ hasPlan: true });
                             }),
                         },
                     ],
