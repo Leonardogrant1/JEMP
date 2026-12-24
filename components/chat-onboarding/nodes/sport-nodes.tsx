@@ -304,6 +304,10 @@ export function SportDaysAnswer({ ctx }: Props) {
             onChange={setDays}
             marks={marks}
             locked={games}
+            lockedInfo={(day) => ({
+                title: t('chat_onboarding.locked_day_title', { day }),
+                message: t('chat_onboarding.locked_day_sport'),
+            })}
             onConfirm={() => confirm(days.filter((d) => !games.includes(d)))}
             extraOption={{ label: noTrainingLabel(t, ctx.state), onPress: () => confirm([]) }}
         />

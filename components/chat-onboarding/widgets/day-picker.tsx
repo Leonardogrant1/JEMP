@@ -1,10 +1,13 @@
 import { GradientButton } from '@/components/chat-onboarding/widgets/gradient-button';
 import { JempText } from '@/components/jemp-text';
+import { JempDialog } from '@/components/ui/jemp-dialog';
 import { LOAD_COLORS } from '@/components/plan-generation/WeekLoadSummary';
 import { Colors, Electric, Fonts, GRADIENT } from '@/constants/theme';
+import { nextSelection } from '@/lib/chat-onboarding/workout-days';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, TouchableOpacity, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
@@ -46,22 +49,36 @@ type Props = {
     error?: string | null;
     /** Alternative Antwort, z. B. „Keine festen Tage“ */
     extraOption?: { label: string; onPress(): void };
-    /** Nicht wählbare Tage (z. B. Spieltage bei der Trainingsfrage) — Tippen wird ignoriert */
+    /** Nicht wählbare Tage (z. B. Spieltage bei der Trainingsfrage) — mit Schloss, nicht wählbar */
     locked?: number[];
+    /** Erklärt beim Antippen eines gesperrten Tages in einem Dialog, warum er gesperrt ist */
+    lockedInfo?(dayLabel: string): { title: string; message: string };
+    /** Obergrenze: weitere Tage lassen sich nicht antippen, stattdessen onLimit */
+    max?: number;
+    onLimit?(): void;
 };
 
-export function DayPicker({ value, onChange, marks = {}, onConfirm, error, extraOption, locked = [] }: Props) {
+export function DayPicker({ value, onChange, marks = {}, onConfirm, error, extraOption, locked = [], lockedInfo, max, onLimit }: Props) {
     const { t } = useTranslation();
     const selected = new Set(value);
     const count = selected.size;
+    const [lockedDay, setLockedDay] = useState<number | null>(null);
+    const info = lockedDay !== null ? lockedInfo?.(t(DAY_KEYS[lockedDay - 1])) : undefined;
 
     function toggle(day: number) {
-        if (locked.includes(day)) return;
+        if (locked.includes(day)) {
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+            setLockedDay(day);
+            return;
+        }
+        const { next, limitHit } = nextSelection([...selected], day, locked, max);
+        if (limitHit) {
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+            onLimit?.();
+            return;
+        }
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-        const next = new Set(selected);
-        if (next.has(day)) next.delete(day);
-        else next.add(day);
-        onChange([...next].sort((a, b) => a - b));
+        onChange(next);
     }
 
     const counter = count === 0
@@ -84,7 +101,8 @@ export function DayPicker({ value, onChange, marks = {}, onConfirm, error, extra
                         <TouchableOpacity
                             accessibilityRole="checkbox"
                             accessibilityLabel={mark ? `${label}, ${mark.label}` : label}
-                            accessibilityState={{ checked: isOn, disabled: locked.includes(day) }}
+                            // disabled nur ohne Erklärung: RN blockiert sonst das Tippen und der Dialog käme nie
+                            accessibilityState={{ checked: isOn, disabled: locked.includes(day) && !lockedInfo }}
                             activeOpacity={locked.includes(day) ? 1 : 0.7}
                             onPress={() => toggle(day)}
                             style={[
@@ -104,6 +122,11 @@ export function DayPicker({ value, onChange, marks = {}, onConfirm, error, extra
                                 {label.slice(0, 2)}
                             </JempText>
                         </TouchableOpacity>
+                        {locked.includes(day) ? (
+                            <View style={styles.lockBadge} pointerEvents="none">
+                                <Ionicons name="lock-closed" size={12} color={Colors.dark.textMuted} />
+                            </View>
+                        ) : null}
                         {/* Sichtbarer Hinweis unter dem Kreis, was an dem Tag schon ansteht */}
                         <JempText type="caption" color={mark ? ring ?? Colors.dark.textSubtle : 'transparent'} style={styles.markCaption} numberOfLines={1}>
                             {mark ? mark.label : ' '}
@@ -125,6 +148,18 @@ export function DayPicker({ value, onChange, marks = {}, onConfirm, error, extra
             ) : null}
 
             <GradientButton label={t('chat_onboarding.continue')} onPress={onConfirm} disabled={count === 0} />
+
+            {info ? (
+                <JempDialog
+                    visible
+                    title={info.title}
+                    message={info.message}
+                    buttonLabel={t('ui.got_it')}
+                    icon="lock-closed"
+                    iconColor={MARK_COLORS.competition}
+                    onDismiss={() => setLockedDay(null)}
+                />
+            ) : null}
 
             {extraOption ? (
                 <TouchableOpacity
@@ -159,6 +194,15 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
     },
     locked: { opacity: 0.5 },
+    // Außerhalb des Kreises, der seinen Inhalt abschneidet
+    lockBadge: {
+        position: 'absolute',
+        top: -4,
+        right: 0,
+        padding: 2,
+        borderRadius: 8,
+        backgroundColor: Colors.dark.surface,
+    },
     dayCol: { alignItems: 'center', gap: 4, width: CIRCLE + 6 },
     ringDashed: { borderStyle: 'dashed' },
     markCaption: { fontSize: 10, lineHeight: 12 },

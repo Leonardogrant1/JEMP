@@ -6,7 +6,7 @@ import { prepareGenerationV2, shouldUseV2, parseDayDurations } from 'src/plan-ge
 import { prepareGenerationV3 } from 'src/plan-generation/v3/prepare-v3'
 import { activeInjuryConstraints, type InjuryConstraintRow } from 'src/plan-generation/v2/injury-constraints'
 import { freezeLegacyCategories, freezeLegacySportCategories } from 'src/plan-generation/legacy-categories'
-import { intensityToPoints, pointsToLoadProfile } from 'src/plan-generation/helpers'
+import { computeLoadProfile } from 'src/plan-generation/day-plan'
 
 /** Sportgruppe und Sport-ID für v3. Ohne sport_id (Profile ohne Sport) keine
  *  Abfrage — `eq('id', null)` wäre ein uuid-Fehler —, dann beide null und die
@@ -108,8 +108,7 @@ export async function preparePlanGeneration(input: { userId: string }): Promise<
 
   // ── Build plan input ─────────────────────────────────────────────────────
   const weeklySchedule = (userProfile.weekly_schedule as any) ?? { sessions: [], notes: null }
-  const loadScore = weeklySchedule.sessions.reduce((sum: number, s: any) => sum + intensityToPoints(s.intensity), 0)
-  const loadProfile = pointsToLoadProfile(loadScore)
+  const { load_score: loadScore, load_profile: loadProfile } = computeLoadProfile(weeklySchedule.sessions)
   const dayEnvironments = (userProfile.day_environments as Array<{ day_of_week: number; environment_id: string }> | null) ?? []
 
   // Untertoleranz pro Label (min): wie weit der Generator UNTER das Label gehen

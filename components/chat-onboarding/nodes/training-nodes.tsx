@@ -12,7 +12,8 @@ import { ENV_ICONS } from '@/constants/environment-icons';
 import { Colors, Cyan, Fonts } from '@/constants/theme';
 import { getSportKind } from '@/constants/sports';
 import { pillarSummary } from '@/lib/chat-onboarding/answer-labels';
-import { validateWorkoutDays } from '@/lib/chat-onboarding/schedule';
+import { validateWorkoutDays, workoutDayLimits } from '@/lib/chat-onboarding/schedule';
+import { sportWeekNodeId, workoutDaysErrorText, workoutLimitText } from '@/lib/chat-onboarding/workout-days';
 import type { Experience } from '@/lib/chat-onboarding/scores';
 import {
     envEquipmentPrefill, levelAnswersOf, weekPlanDefaults, writeEnvEquipment, writeEnvironments,
@@ -424,12 +425,6 @@ export function EnvEquipmentAnswer({ ctx, slug }: Props & { slug: EquipmentEnvSl
 
 // ── workout_days ─────────────────────────────────────────────────────────
 
-/** Grenzen wie workout-prefs-step (min … Workout-Cap + Session-Allowance). */
-export function workoutDayBounds(s: OnboardingState): { min: number; max: number } {
-    const res = validateWorkoutDays([], s.weekly_schedule, s.pillarLevels, s.sprints_covered_by_club ?? false);
-    return res.ok ? { min: 0, max: 7 } : { min: res.min, max: res.max };
-}
-
 /** Sport-Termine der Woche als farbiger Ring im DayPicker (Training vs. Spiel/Wettkampf). */
 function sportDayMarksOf(s: OnboardingState, t: TFunction): Partial<Record<number, SportDayMark>> {
     const marks: Partial<Record<number, SportDayMark>> = {};
@@ -442,37 +437,32 @@ function sportDayMarksOf(s: OnboardingState, t: TFunction): Partial<Record<numbe
     return marks;
 }
 
-/** Coach-Zeile zu den markierten Tagen: welche Farbe was ist + kurze Einheit an Sport-Tagen. */
-export function sportMarksHint(s: OnboardingState, t: TFunction): string | null {
-    const sessions = s.weekly_schedule?.sessions ?? [];
-    if (sessions.length === 0) return null;
-    const kind = getSportKind(s.sport_slug);
-    const parts: string[] = [];
-    if (sessions.some((x) => x.type === 'team_training')) {
-        parts.push(t(kind === 'match' ? 'chat_onboarding.workout_marks_training' : 'chat_onboarding.workout_marks_training_other'));
-    }
-    if (sessions.some((x) => x.type !== 'team_training')) {
-        // Spieltage gibt es nur bei Saison-Sport (match)
-        parts.push(t('chat_onboarding.workout_marks_competition'));
-    }
-    parts.push(t('chat_onboarding.workout_marks_short'));
-    return parts.join(' ');
-}
-
 export function WorkoutDaysAnswer({ ctx }: Props) {
     const { t } = ctx;
-    const [days, setDays] = useState<number[]>(() => ctx.state.preferred_workout_days ?? []);
+    const s = ctx.state;
+    const { min, max, locked } = workoutDayLimits(s.weekly_schedule, s.pillarLevels, s.sprints_covered_by_club ?? false);
+    // Früher gewählte Tage, die inzwischen Spieltage sind, fallen aus der Vorauswahl
+    const [days, setDays] = useState<number[]>(() => (s.preferred_workout_days ?? []).filter((d) => !locked.includes(d)));
     const [error, setError] = useState<string | null>(null);
 
+    // Jeder Tag hat ein Spiel: nichts wählbar, zurück zur Sport-Woche
+    if (max === 0) {
+        return <GradientButton label={t('chat_onboarding.workout_back_to_week')} onPress={() => ctx.jumpTo(sportWeekNodeId(s))} />;
+    }
+
+    function handleLimit() {
+        const text = workoutLimitText(max, t);
+        if (error === text) return;
+        trackChat(ctx.variant, 'onboarding_workout_days_rejected', workoutDaysRejectedProps(days.length + 1, 'too_many', min, max));
+        setError(text);
+    }
+
     function confirm() {
-        const s = ctx.state;
         const res = validateWorkoutDays(days, s.weekly_schedule, s.pillarLevels, s.sprints_covered_by_club ?? false);
         if (!res.ok) {
             trackChat(ctx.variant, 'onboarding_workout_days_rejected', workoutDaysRejectedProps(days.length, res.reason, res.min, res.max));
             // Coach erklärt statt Dialog
-            setError(res.reason === 'too_few'
-                ? t('chat_onboarding.workout_too_few', { min: res.min })
-                : t('chat_onboarding.workout_too_many', { max: res.max }));
+            setError(workoutDaysErrorText(res, (d) => dayShort(t, d), t));
             return;
         }
         ctx.commit(() => {
@@ -486,7 +476,14 @@ export function WorkoutDaysAnswer({ ctx }: Props) {
         <DayPicker
             value={days}
             onChange={(next) => { setDays(next); setError(null); }}
-            marks={sportDayMarksOf(ctx.state, t)}
+            marks={sportDayMarksOf(s, t)}
+            locked={locked}
+            lockedInfo={(day) => ({
+                title: t('chat_onboarding.locked_day_title', { day }),
+                message: t('chat_onboarding.locked_day_workout'),
+            })}
+            max={max}
+            onLimit={handleLimit}
             onConfirm={confirm}
             error={error}
         />

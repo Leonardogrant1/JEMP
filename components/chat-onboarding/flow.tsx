@@ -10,6 +10,7 @@ import { PlanReadyStep } from '@/components/onboarding/steps/plan-ready-step';
 import { ReferralCodeStep } from '@/components/onboarding/steps/referral-code-step';
 import { TrialOfferStep } from '@/components/onboarding/steps/trial-offer-step';
 import { phaseQuestionFor } from '@/constants/athletic-groups';
+import { workoutDaysCoachLines } from '@/lib/chat-onboarding/workout-days';
 import { asksGameDays, gameDaysOf, isSeasonalSport } from '@/lib/chat-onboarding/writes';
 import type { OnboardingState } from '@/stores/onboarding-store';
 import type { TFunction } from 'i18next';
@@ -29,7 +30,7 @@ import {
 import {
     EnvEquipmentAnswer, EnvironmentAnswer, EQUIPMENT_ENV_ORDER, envIdOf, equipmentQuestionKeys,
     ExperienceAnswer, LEVEL_ORDER, LevelAnswer, PillarsAnswer, PillarsEditAnswer, SprintClubAnswer,
-    SprintDistanceAnswer, sportMarksHint, WeekPlanAnswer, workoutDayBounds, WorkoutDaysAnswer,
+    SprintDistanceAnswer, WeekPlanAnswer, WorkoutDaysAnswer,
     type EquipmentEnvSlug, type LevelSlug,
 } from './nodes/training-nodes';
 
@@ -212,15 +213,7 @@ export const CHAT_FLOW: ChatNode[] = [
     ...EQUIPMENT_ENV_ORDER.map(equipmentNode),
     {
         id: 'workout_days', kind: 'ask', chapter: 2,
-        coach: (s, t) => {
-            const { min, max } = workoutDayBounds(s);
-            const question = min === max
-                ? t('chat_onboarding.workout_question_exact', { n: min })
-                : t('chat_onboarding.workout_question', { min, max });
-            // Hinweis auf die markierten Sport-Tage nur, wenn es welche gibt
-            const hint = sportMarksHint(s, t);
-            return hint ? [question, hint] : [question];
-        },
+        coach: (s, t) => workoutDaysCoachLines(s, t),
         render: (ctx) => <WorkoutDaysAnswer ctx={ctx} />,
     },
     {

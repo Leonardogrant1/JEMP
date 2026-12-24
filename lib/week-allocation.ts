@@ -1,10 +1,15 @@
-// ⚠️ SYNC MIRROR von externals/jemp-temporal-worker/src/plan-generation/week-layout.ts
-// (allocateDays + effectiveSpeedLevel + Caps). Beide Seiten ändern — sonst
-// verspricht der Tage-Step eine Woche, die der Generator nicht baut.
+// App-Hülle um die geteilte Tag-Entscheidung des Generators (day-plan.ts, importfrei):
+// gerechnet wird nur dort, damit der Tage-Step keine Woche verspricht, die niemand baut.
+import {
+    allocateDays, effectiveSpeedLevel, MIN_WORKOUT_DAYS, WORKOUT_DAY_CAP,
+    type LoadProfile, type PillarLevels, type SpeedCarrier,
+} from '@/externals/jemp-temporal-worker/src/plan-generation/day-plan';
+
+export { MIN_WORKOUT_DAYS, WORKOUT_DAY_CAP };
 
 export type AllocationInput = {
     availableDayCount: number;
-    loadProfile: 'low' | 'medium' | 'high';
+    loadProfile: LoadProfile;
     pillarLevels: Partial<Record<string, 1 | 2 | 3>>;
     sprintsCoveredByClub: boolean;
 };
@@ -14,58 +19,32 @@ export type WeekComposition = {
     speedDays: number;
     conditioningDay: boolean;
     mobilityDay: boolean;
-    carrier: 'standalone' | 'integrated' | 'micro' | 'none';
+    carrier: SpeedCarrier;
 };
 
-export const WORKOUT_DAY_CAP = { low: 5, medium: 3, high: 2 } as const;
-export const MIN_WORKOUT_DAYS = 2;
-
-function effectiveSpeedLevel(levels: AllocationInput['pillarLevels'], club: boolean): number {
-    const sprint = Math.min(levels.sprints ?? 0, club ? 1 : 3);
-    return Math.max(sprint, levels.cod ?? 0);
-}
-
 export function computeWeekComposition(input: AllocationInput): WeekComposition {
-    const cap = WORKOUT_DAY_CAP[input.loadProfile];
-    const days = input.availableDayCount;
-    let workouts = Math.min(cap, days);
-    let spare = days - workouts;
-
-    const speedLevel = effectiveSpeedLevel(input.pillarLevels, input.sprintsCoveredByClub);
-    let speedDays = 0;
-    let carrier: WeekComposition['carrier'] = speedLevel === 0 ? 'none' : 'micro';
-
-    if (speedLevel === 3) {
-        if (workouts - 1 >= MIN_WORKOUT_DAYS) {
-            workouts -= 1;
-            spare += 1;
-        }
-        if (spare > 0) { speedDays = 1; spare -= 1; carrier = 'standalone'; }
-        else carrier = 'integrated';
-        if (carrier === 'standalone' && spare > 0) { speedDays += 1; spare -= 1; }
-    } else if (speedLevel === 2) {
-        if (spare > 0) { speedDays = 1; spare -= 1; carrier = 'standalone'; }
-        else carrier = 'integrated';
-    }
-
-    const conditioningLevel = input.pillarLevels.conditioning ?? 0;
-    let conditioningDay = false;
-    if (spare > 0 && (conditioningLevel === 3 || (conditioningLevel === 2 && input.loadProfile === 'low'))) {
-        conditioningDay = true;
-        spare -= 1;
-    }
-
-    const mobilityDay = (input.pillarLevels.mobility ?? 0) >= 2;
-
-    return { workouts, speedDays, conditioningDay, mobilityDay, carrier };
+    const a = allocateDays({
+        available_days: Array.from({ length: input.availableDayCount }, (_, i) => i + 1),
+        weekly_schedule: { sessions: [] },
+        load_profile: input.loadProfile,
+        pillar_levels: input.pillarLevels as PillarLevels,
+        sprints_covered_by_club: input.sprintsCoveredByClub,
+        session_minutes: 60, // ohne Einfluss auf die Zahl der Tage
+    });
+    return {
+        workouts: a.workouts,
+        speedDays: a.speed_days,
+        conditioningDay: a.conditioning_day,
+        mobilityDay: a.mobility_day,
+        carrier: a.carrier,
+    };
 }
 
 /** Hinweis-Bedingung für die Tage-Wahl (QA 18.10.): Sprint-/COD-Fokus
  *  (Level >= 2), aber die gewählte Woche ergibt keine eigene Speed-Session —
- *  der Fokus läuft dann nur als Mikro-Dosis im Warmup. Nutzt die exakte
- *  Mirror-Zuteilung statt einer Näherung. */
+ *  der Fokus läuft dann nur als Mikro-Dosis im Warmup. */
 export function speedFocusWithoutSpeedDay(input: AllocationInput): boolean {
-    if (effectiveSpeedLevel(input.pillarLevels, input.sprintsCoveredByClub) < 2) return false;
+    if (effectiveSpeedLevel(input.pillarLevels as PillarLevels, input.sprintsCoveredByClub) < 2) return false;
     return computeWeekComposition(input).speedDays === 0;
 }
 
@@ -73,10 +52,7 @@ export function speedFocusWithoutSpeedDay(input: AllocationInput): boolean {
  *  User anbieten, damit Speed-/Conditioning-Sessions überhaupt entstehen
  *  können? Macht die Überschuss-Zustände der Zuteilung im UI erreichbar. */
 export function extraSessionAllowance(input: Omit<AllocationInput, 'availableDayCount'>): number {
-    const speedLevel = Math.max(
-        Math.min(input.pillarLevels.sprints ?? 0, input.sprintsCoveredByClub ? 1 : 3),
-        input.pillarLevels.cod ?? 0,
-    );
+    const speedLevel = effectiveSpeedLevel(input.pillarLevels as PillarLevels, input.sprintsCoveredByClub);
     const speedExtra = speedLevel === 3 ? 2 : speedLevel === 2 ? 1 : 0;
     const condLevel = input.pillarLevels.conditioning ?? 0;
     const condExtra = (condLevel === 3 || (condLevel === 2 && input.loadProfile === 'low')) ? 1 : 0;

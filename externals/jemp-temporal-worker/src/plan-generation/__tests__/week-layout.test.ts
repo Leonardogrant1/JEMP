@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { circularDayDistance, effectiveSpeedLevel, allocateDays, placeWeek, planWorkoutBlocks, estimateMinutes, applyScalingLevers, buildWeekLayout } from '../week-layout'
 import { BLOCK_MINUTES, blockMinutes, contentBlockCount, PRIMARY_ROTATION } from '../week-layout-constants'
 import { composeWeek } from '../v2/composition'
+import { planDays, type PillarLevels as DayPillarLevels } from '../day-plan'
 
 describe('contentBlockCount (§1.2 Session-Größe)', () => {
   it('staffelt die Content-Blockzahl nach Dauer', () => {
@@ -355,7 +356,8 @@ describe('review fixes (phase 2a final review)', () => {
     const placed = placeWeek(input, alloc)
     const trainingCount = placed.days.filter((d) => d.session_type === 'training').length
     expect(trainingCount).toBeLessThanOrEqual(alloc.workouts)
-    expect(placed.notes.join(' ')).toMatch(/bleibt frei|Cap/)
+    // Rev. 2 (24.12.): nicht mehr von hinten — Di (MD-1, Nachbar von Mo) entfällt mit Grund
+    expect(placed.notes.join(' ')).toMatch(/Tag 2 .*Belastungs-Limit.*md1/)
   })
 
   it('C2: game days inside available_days are never scheduled', () => {
@@ -830,5 +832,36 @@ describe('Zeit-Kürzen nach Säulen-Level (23.12.)', () => {
     const w = workouts[0]
     expect(w.dropped).toEqual([{ block_type: 'upper_strength', reason: 'time' }])
     expect(notes.some((n) => /gekürzt/.test(n))).toBe(false)
+  })
+})
+
+describe('placeWeek plant genau die Tage aus planDays (Spec 2026-12-24, eine Quelle)', () => {
+  const weeks = {
+    empty: schedule([]),
+    youth: schedule([
+      { day_of_week: 1, type: 'team_training', intensity: 5 }, { day_of_week: 2, type: 'team_training', intensity: 9 },
+      { day_of_week: 3, type: 'team_training', intensity: 7 }, { day_of_week: 5, type: 'team_training', intensity: 9 },
+      { day_of_week: 6, type: 'game', intensity: 6 }, { day_of_week: 7, type: 'game', intensity: 6 },
+    ]),
+    sprint: schedule([
+      { day_of_week: 2, type: 'team_training', intensity: 6 }, { day_of_week: 4, type: 'team_training', intensity: 6 },
+      { day_of_week: 6, type: 'game', intensity: 6 }, { day_of_week: 7, type: 'game', intensity: 6 },
+    ]),
+  }
+  const pillars: DayPillarLevels[] = [{}, { sprints: 2 }, { sprints: 3 }, { conditioning: 3 }, { conditioning: 2, mobility: 2 }]
+  it('über alle 127 Tag-Kombinationen, 3 Wochen, 3 Belastungen, 5 Säulen-Sets', () => {
+    let checked = 0
+    for (const weekly_schedule of Object.values(weeks)) for (const load_profile of ['low', 'medium', 'high'] as const)
+      for (const pillar_levels of pillars) for (let mask = 1; mask < 128; mask++) {
+        const available_days = [1, 2, 3, 4, 5, 6, 7].filter((_, i) => mask & (1 << i))
+        const input = { available_days, weekly_schedule, load_profile, pillar_levels, sprints_covered_by_club: false, session_minutes: 60 }
+        const placed = placeWeek(input, allocateDays(input))
+        const fromWorker = placed.days
+          .filter((d) => d.session_type !== 'mobility')
+          .map((d) => ({ day_of_week: d.day_of_week, kind: d.session_type === 'training' ? 'strength' : d.session_type }))
+        expect(fromWorker).toEqual(planDays(input).used)
+        checked++
+      }
+    expect(checked).toBe(3 * 3 * 5 * 127)
   })
 })

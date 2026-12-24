@@ -1,8 +1,7 @@
 import type { NewSessionType, WorkoutBlockType, PillarSlug } from './week-layout'
 
-/** Mirrors the app's lib/load-profile caps (spec §2.1a). */
-export const WORKOUT_DAY_CAP = { low: 5, medium: 3, high: 2 } as const
-export const MIN_WORKOUT_DAYS = 2
+/** Caps leben in ./day-plan (geteilt mit der App, Spec 2026-12-24). */
+export { WORKOUT_DAY_CAP, MIN_WORKOUT_DAYS } from './day-plan'
 
 // Session-Composition-Rework (Spec 2026-10-09 §1.1/§1.2).
 /** Primary-Rotation über die Trainingstage — sichert die Kraft-Basis, säulenunabhängig. */

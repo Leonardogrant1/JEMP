@@ -1,10 +1,9 @@
 import { computeWeekComposition, WORKOUT_DAY_CAP, MIN_WORKOUT_DAYS, speedFocusWithoutSpeedDay } from '@/lib/week-allocation';
 
-// ⚠️ Diese Vektoren replizieren die Worker-Tests (week-layout.test.ts, allocateDays) wörtlich —
-// App-Spiegel und Engine MÜSSEN dieselben Zahlen liefern.
+// Gleiche Vektoren wie im Worker (week-layout.test.ts); gerechnet wird in der geteilten day-plan.ts.
 const base = { sprintsCoveredByClub: false };
 
-describe('computeWeekComposition (Spiegel von allocateDays)', () => {
+describe('computeWeekComposition (Hülle um allocateDays)', () => {
     it('Level 3 reserviert einen garantierten Speed-Tag', () => {
         expect(computeWeekComposition({ ...base, availableDayCount: 4, loadProfile: 'low', pillarLevels: { sprints: 3 } }))
             .toMatchObject({ workouts: 3, speedDays: 1, carrier: 'standalone' });
@@ -15,9 +14,9 @@ describe('computeWeekComposition (Spiegel von allocateDays)', () => {
         expect(computeWeekComposition({ ...base, availableDayCount: 4, loadProfile: 'high', pillarLevels: { sprints: 2 } }))
             .toMatchObject({ workouts: 2, speedDays: 1 });
     });
-    it('2-Tage-Edge: Level 3 fällt auf integriert zurück (Minimum 2 Workouts gewinnt)', () => {
+    it('2-Tage-Edge: Level 3 ohne eigenen Tag → Mikro-Dosis (Minimum 2 Workouts gewinnt)', () => {
         expect(computeWeekComposition({ ...base, availableDayCount: 2, loadProfile: 'high', pillarLevels: { sprints: 3 } }))
-            .toMatchObject({ workouts: 2, speedDays: 0, carrier: 'integrated' });
+            .toMatchObject({ workouts: 2, speedDays: 0, carrier: 'micro' });
     });
     it('Vereins-Dämpfung bremst Sprints, nie COD', () => {
         const c = computeWeekComposition({ availableDayCount: 4, loadProfile: 'low', pillarLevels: { sprints: 3, cod: 3 }, sprintsCoveredByClub: true });
