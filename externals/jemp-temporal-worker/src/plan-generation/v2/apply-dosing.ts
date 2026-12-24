@@ -45,10 +45,11 @@ export type DosingSnapshot = {
 /** Höchstsätze einer Hauptübung mit Zusatzsätzen (18.12.): schwer 5, sonst 4. */
 const EXTRA_SETS_CAP = { heavy: 5, other: 4 }
 
-/** Sätze nach der Regel plus Zusatzsätze, gedeckelt — nie unter der Regel. */
-export function withExtraSets(sets: number, role: StrengthRole | null, extra: number): number {
+/** Sätze nach der Regel plus Zusatzsätze, gedeckelt — nie unter der Regel.
+ *  maxSets: dosing_override.max_sets der Übung, deckelt auch die Zusatzsätze (19.12.). */
+export function withExtraSets(sets: number, role: StrengthRole | null, extra: number, maxSets?: number | null): number {
   if (extra <= 0) return sets
-  const cap = role === 'heavy' ? EXTRA_SETS_CAP.heavy : EXTRA_SETS_CAP.other
+  const cap = Math.min(role === 'heavy' ? EXTRA_SETS_CAP.heavy : EXTRA_SETS_CAP.other, maxSets ?? Infinity)
   return Math.max(sets, Math.min(sets + extra, cap))
 }
 
@@ -89,8 +90,10 @@ export function applyDosingRules(
   ctx: DosingContext,
   mode: DosingMode,
   /** Generator v3: Deload auf reduced-Basis (Spielwochen-Tag), nur mit mode deload.
-   *  beginner (18.12.): Hauptübungen (heavy/normal) eines Einsteigers → Rolle beginner. */
-  opts: { reducedBase?: boolean; beginner?: boolean } = {},
+   *  beginner (18.12.): Hauptübungen (heavy/normal) eines Einsteigers → Rolle beginner.
+   *  bodyweightSlugs (20.12.): Hauptübungen ohne Zusatzlast am Tag → ebenfalls Rolle
+   *  beginner (3 × 8–10) — ein Split Squat mit Körpergewicht ist keine 3–5-Übung. */
+  opts: { reducedBase?: boolean; beginner?: boolean; bodyweightSlugs?: ReadonlySet<string> } = {},
 ): void {
   const reducedBase = mode === 'deload' && opts.reducedBase === true
   for (const b of blocks) {
@@ -106,7 +109,8 @@ export function applyDosingRules(
       const repeat = !!e.assigned_pattern && patternsServed.has(e.assigned_pattern)
       if (e.assigned_pattern) patternsServed.add(e.assigned_pattern)
       const base = strengthRole(b.block_type, repeat ? null : e.pattern_emphasis)
-      const role = opts.beginner && (base === 'heavy' || base === 'normal') ? 'beginner' : base
+      const asBeginner = opts.beginner || opts.bodyweightSlugs?.has(e.exercise_slug)
+      const role = asBeginner && (base === 'heavy' || base === 'normal') ? 'beginner' : base
       const r = resolveDosing({
         exercise, blockType: b.block_type, goal: ctx.goal, mode, role, rules: ctx.rules,
         completedCount: ctx.completedBySlug[e.exercise_slug] ?? 0, reducedBase,
@@ -223,7 +227,7 @@ export function planSessionDosingUpdates(
     }
     const next = snapshotOf(r, snap.mode, snap.role, snap.reduced_base === true)
     if (snap.extra_sets) {
-      next.sets = withExtraSets(r.sets, snap.role, snap.extra_sets)
+      next.sets = withExtraSets(r.sets, snap.role, snap.extra_sets, row.exercise.dosing_override?.max_sets)
       next.extra_sets = snap.extra_sets
     }
     if (snap.mode === 'deload') next.sets = deloadSets(next.sets)

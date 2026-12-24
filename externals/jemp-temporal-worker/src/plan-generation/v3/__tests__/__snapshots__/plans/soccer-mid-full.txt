@@ -31,7 +31,7 @@ W1 Mi training · 63 min · Schwerpunkt Oberkörper
     banded_kickback 1×8-10 p0
     lateral_shuffle 1×25s p0
   plyo
-    pogos 3×6 p75
+    band_resisted_pogos 3×6 p75
     half_kneeling_rotational_med_ball_slam 3×4 p105
   upper_strength
     decline_weighted_push_up 3×5-8 p90 rpe 7
@@ -59,7 +59,7 @@ W1 Fr training · 21 min · Lockerer Tag
     banded_external_rotation 1×8-10 p0
   upper_strength
     split_stance_landmine_press 2×5-8 p90 rpe 7
-    rotational_cable_row 2×5-8 p90 rpe 7
+    dumbbell_hip_hinge_row 2×5-8 p90 rpe 7
   core
     plank_landmine_steering_wheel 2×8-12 p50 rpe 6
   cooldown
@@ -100,7 +100,7 @@ W2 Mi training · 63 min · Schwerpunkt Oberkörper
     banded_kickback 1×8-10 p0
     lateral_shuffle 1×25s p0
   plyo
-    pogos 3×6 p75
+    band_resisted_pogos 3×6 p75
     half_kneeling_rotational_med_ball_slam 3×4 p105
   upper_strength
     decline_weighted_push_up 3×5-8 p90 rpe 7
@@ -128,7 +128,7 @@ W2 Fr training · 21 min · Lockerer Tag
     banded_external_rotation 1×8-10 p0
   upper_strength
     split_stance_landmine_press 2×5-8 p90 rpe 7
-    rotational_cable_row 2×5-8 p90 rpe 7
+    dumbbell_hip_hinge_row 2×5-8 p90 rpe 7
   core
     plank_landmine_steering_wheel 2×8-12 p50 rpe 6
   cooldown
@@ -136,7 +136,7 @@ W2 Fr training · 21 min · Lockerer Tag
     wall_supported_butterfly_stretch 1×45s p0
     standing_knee_hug 1×45s p0
 
-W3 Mo training · 62 min · Schwerpunkt Beine
+W3 Mo training · 60 min · Schwerpunkt Beine
   warmup
     high_knees 1×75s p0
     leg_swing_side_to_side 1×25s p0
@@ -144,14 +144,14 @@ W3 Mo training · 62 min · Schwerpunkt Beine
     standing_hip_extension 1×8-10 p0
     agility_ladder_ickey_shuffle 1×2 p0
   plyo
-    single_leg_pogo_hop 3×6 p75
+    band_resisted_pogos 3×6 p75
     plate_swing 3×4 p105
   lower_strength
     romanian_deadlift 4×3-5 p180 rpe 7
     dumbbell_lateral_lunge 3×5-8 p120 rpe 7
   upper_strength
     eccentric_landmine_press 3×5-8 p90 rpe 7
-    dumbbell_hip_hinge_row 3×5-8 p90 rpe 7
+    barbell_bent_over_row 3×5-8 p90 rpe 7
   core
     single_leg_kettlebell_lateral_sweep 4×8-12 p50 rpe 6
   accessory
@@ -161,7 +161,7 @@ W3 Mo training · 62 min · Schwerpunkt Beine
     glute_foam_roll 1×45s p0
     thoracic_extension 1×45s p0
 
-W3 Mi training · 63 min · Schwerpunkt Oberkörper
+W3 Mi training · 57 min · Schwerpunkt Oberkörper
   warmup
     jumping_jacks 1×150s p0
     cossack_squat 1×8-10 p0
@@ -169,18 +169,19 @@ W3 Mi training · 63 min · Schwerpunkt Oberkörper
     banded_hip_thrust 1×8-10 p0
     carioca 1×25s p0
   plyo
+    rapid_single_leg_side_plate_taps 3×10s p50
     rotational_med_ball_throw 3×4 p105
   upper_strength
-    bench_press 4×5-8 p90 rpe 7
-    weighted_pull_up 5×3-5 p150 rpe 7
+    bench_press 3×5-8 p90 rpe 7
+    weighted_pull_up 4×3-5 p150 rpe 7
     chin_up 2×8-10 p60
   lower_strength
-    single_leg_rdl_lateral_reach 4×5-8 p120 rpe 7
+    single_leg_rdl_lateral_reach 3×5-8 p120 rpe 7
   core
     turkish_get_up 4×3 p50 rpe 6
   accessory
-    toe_walk 4×20s p30
-    seated_leg_curl 4×8-12 p60 rpe 6
+    toe_walk 3×20s p30
+    seated_leg_curl 3×8-12 p60 rpe 6
   optional
     hammer_curl 2×10-15 p45 rpe 6
   cooldown
@@ -196,7 +197,7 @@ W3 Fr training · 19 min · Lockerer Tag
     scapular_pull_up 1×8-10 p0
   upper_strength
     overhead_press 2×5-8 p90 rpe 7
-    single_arm_dumbbell_row_rotation 2×5-8 p90 rpe 7
+    sled_rope_pull 2×5-8 p90 rpe 7
   core
     standing_cable_rotation 2×8-12 p50 rpe 6
   cooldown
@@ -204,7 +205,7 @@ W3 Fr training · 19 min · Lockerer Tag
     box_breathing 1×45s p0
     dead_hang 1×45s p0
 
-W4 Mo training · 40 min · Schwerpunkt Beine
+W4 Mo training · 39 min · Schwerpunkt Beine
   warmup
     high_knees 1×75s p0
     leg_swing_side_to_side 1×25s p0
@@ -212,14 +213,14 @@ W4 Mo training · 40 min · Schwerpunkt Beine
     standing_hip_extension 1×8-10 p0
     agility_ladder_ickey_shuffle 1×2 p0
   plyo
-    single_leg_pogo_hop 2×6 p75
+    band_resisted_pogos 2×6 p75
     plate_swing 2×4 p105
   lower_strength
     romanian_deadlift 2×3-5 p180 rpe 7
     dumbbell_lateral_lunge 2×5-8 p120 rpe 7
   upper_strength
     eccentric_landmine_press 2×5-8 p90 rpe 7
-    dumbbell_hip_hinge_row 2×5-8 p90 rpe 7
+    barbell_bent_over_row 2×5-8 p90 rpe 7
   core
     single_leg_kettlebell_lateral_sweep 2×8-12 p50 rpe 6
   accessory
@@ -237,10 +238,11 @@ W4 Mi training · 37 min · Schwerpunkt Oberkörper
     banded_hip_thrust 1×8-10 p0
     carioca 1×25s p0
   plyo
+    rapid_single_leg_side_plate_taps 2×10s p50
     rotational_med_ball_throw 2×4 p105
   upper_strength
     bench_press 2×5-8 p90 rpe 7
-    weighted_pull_up 3×3-5 p150 rpe 7
+    weighted_pull_up 2×3-5 p150 rpe 7
     chin_up 1×8-10 p60
   lower_strength
     single_leg_rdl_lateral_reach 2×5-8 p120 rpe 7
@@ -264,7 +266,7 @@ W4 Fr training · 13 min · Lockerer Tag
     scapular_pull_up 1×8-10 p0
   upper_strength
     overhead_press 1×5-8 p90 rpe 7
-    single_arm_dumbbell_row_rotation 1×5-8 p90 rpe 7
+    sled_rope_pull 1×5-8 p90 rpe 7
   core
     standing_cable_rotation 1×8-12 p50 rpe 6
   cooldown

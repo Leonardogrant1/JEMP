@@ -1,5 +1,5 @@
 // Chat-Engine (Spec §5.2): spielt einen übergebenen Ablauf (Onboarding-CHAT_FLOW, Plan-Chat) ab, hält den Verlauf und stellt
-// screen-Knoten denselben OnboardingControlContext bereit wie der klassische Wrapper.
+// screen-Knoten den OnboardingControlContext bereit.
 import { ChapterProgress } from '@/components/chat-onboarding/chapter-progress';
 import { ChatBubble } from '@/components/chat-onboarding/chat-bubble';
 import { TypingDots } from '@/components/chat-onboarding/typing-dots';

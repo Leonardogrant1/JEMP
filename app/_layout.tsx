@@ -179,9 +179,7 @@ function MainStack({ languageReady }: { languageReady: boolean }) {
         <Stack.Screen name="equipment" options={{ animation: 'slide_from_bottom', headerShown: false, gestureEnabled: false }} />
         <Stack.Screen name="goals" options={{ animation: 'slide_from_bottom', headerShown: false, gestureEnabled: false }} />
         <Stack.Screen name="sport" options={{ animation: 'slide_from_bottom', headerShown: false, gestureEnabled: false }} />
-        <Stack.Screen name="generate-plan" options={{ animation: 'slide_from_bottom', headerShown: false, gestureEnabled: false }} />
         <Stack.Screen name="plan-chat" options={{ animation: 'slide_from_bottom', headerShown: false, gestureEnabled: false }} />
-        <Stack.Screen name="new-plan" options={{ presentation: 'transparentModal', animation: 'none', headerShown: false }} />
         <Stack.Screen name="injury-gate" options={{ presentation: 'transparentModal', animation: 'none', headerShown: false }} />
         <Stack.Screen name="injury-settings" options={{ presentation: 'transparentModal', animation: 'none', headerShown: false }} />
         <Stack.Screen name="injury-plan-info" options={{ presentation: 'transparentModal', animation: 'none', headerShown: false }} />
@@ -191,9 +189,6 @@ function MainStack({ languageReady }: { languageReady: boolean }) {
 
       <Stack.Screen name="language" options={{ presentation: 'transparentModal', animation: 'none', headerShown: false }} />
       <Stack.Screen name="units" options={{ presentation: 'transparentModal', animation: 'none', headerShown: false }} />
-      {/* Außerhalb des has_onboarded-Guards — die Sheets werden auch vom Onboarding gepusht (source=onboarding) */}
-      <Stack.Screen name="sport-day-editor" options={{ presentation: 'transparentModal', animation: 'none', headerShown: false }} />
-      <Stack.Screen name="training-day-editor" options={{ presentation: 'transparentModal', animation: 'none', headerShown: false }} />
     </Stack>
   )
 }

@@ -16,7 +16,7 @@ W1 Mo speed · 34 min · Sprint-Einheit
     hamstring_foam_roll 1×45s p0
     hip_90_90_stretch 1×45s p0
 
-W1 Di training · 81 min · Schwerpunkt Ganzkörper
+W1 Di training · 85 min · Schwerpunkt Ganzkörper
   warmup
     butt_kicks 1×75s p0
     cossack_squat 1×8-10 p0
@@ -24,7 +24,7 @@ W1 Di training · 81 min · Schwerpunkt Ganzkörper
     standing_hip_abduction 1×8-10 p0
   plyo
     lateral_skater_hop_to_plate 3×4 p105
-    rapid_single_leg_side_plate_taps 3×10s p50
+    plate_reactive_split_squat_jump 3×6 p75
   lower_strength
     romanian_deadlift 4×3-5 p180 rpe 7
     front_squat 3×5-8 p120 rpe 7
@@ -39,8 +39,8 @@ W1 Di training · 81 min · Schwerpunkt Ganzkörper
     dumbbell_lateral_raise 2×10-15 p45 rpe 6
   conditioning
     bear_crawl 1×30s 5R p30
+    bulgarian_split_double_plate_taps 1×30s 5R p30
     burpee 1×30s 5R p30
-    jumping_jacks 1×30s 5R p30
   cooldown
     kneeling_adductor_stretch 1×45s p0
     wall_supported_butterfly_stretch 1×45s p0
@@ -107,7 +107,7 @@ W2 Mo speed · 34 min · Sprint-Einheit
     hamstring_foam_roll 1×45s p0
     hip_90_90_stretch 1×45s p0
 
-W2 Di training · 81 min · Schwerpunkt Ganzkörper
+W2 Di training · 85 min · Schwerpunkt Ganzkörper
   warmup
     butt_kicks 1×75s p0
     cossack_squat 1×8-10 p0
@@ -115,7 +115,7 @@ W2 Di training · 81 min · Schwerpunkt Ganzkörper
     standing_hip_abduction 1×8-10 p0
   plyo
     lateral_skater_hop_to_plate 3×4 p105
-    rapid_single_leg_side_plate_taps 3×10s p50
+    plate_reactive_split_squat_jump 3×6 p75
   lower_strength
     romanian_deadlift 4×3-5 p180 rpe 7
     front_squat 3×5-8 p120 rpe 7
@@ -130,8 +130,8 @@ W2 Di training · 81 min · Schwerpunkt Ganzkörper
     dumbbell_lateral_raise 2×10-15 p45 rpe 6
   conditioning
     bear_crawl 1×30s 5R p30
+    bulgarian_split_double_plate_taps 1×30s 5R p30
     burpee 1×30s 5R p30
-    jumping_jacks 1×30s 5R p30
   cooldown
     kneeling_adductor_stretch 1×45s p0
     wall_supported_butterfly_stretch 1×45s p0
@@ -220,9 +220,9 @@ W3 Di training · 83 min · Schwerpunkt Ganzkörper
   optional
     alternating_dumbbell_curl_with_supination 2×10-15 p45 rpe 6
   conditioning
+    bulgarian_split_double_plate_taps 1×30s 5R p30
     burpee 1×30s 5R p30
     jumping_jacks 1×30s 5R p30
-    mountain_climber 1×30s 5R p30
   cooldown
     dead_hang 1×45s p0
     doorway_chest_stretch 1×45s p0
@@ -311,9 +311,9 @@ W4 Di training · 50 min · Schwerpunkt Ganzkörper
   optional
     alternating_dumbbell_curl_with_supination 1×10-15 p45 rpe 6
   conditioning
+    bulgarian_split_double_plate_taps 1×30s 3R p30
     burpee 1×30s 3R p30
     jumping_jacks 1×30s 3R p30
-    mountain_climber 1×30s 3R p30
   cooldown
     dead_hang 1×45s p0
     doorway_chest_stretch 1×45s p0

@@ -97,9 +97,22 @@ function chooseCandidates(
   }
 
   options = options.map((o) => ({ ...o, base: o.base.filter((ex) => !sameDayFamilies.has(dayFamily(ex))) }))
+  const freshOf = (base: V3Exercise[]) => base.filter((ex) => !heavySlugs.has(ex.slug) && !usedFamilies.has(exerciseFamily(ex.slug)))
   for (const o of options) {
-    const fresh = o.base.filter((ex) => !heavySlugs.has(ex.slug) && !usedFamilies.has(exerciseFamily(ex.slug)))
+    const fresh = freshOf(o.base)
     if (fresh.length > 0) return { spec: o.spec, base: o.base, cands: fresh, key: o.k, repeated: false }
+  }
+  // Ein- oder beidbeinig ist ein Vorzug, kein Muss (20.12.): ohne frische Übung der
+  // Wunsch-Seite lieber eine frische der anderen als eine Wiederholung — ohne Gewichte
+  // gab es beidbeinig je Muster nur eine Übung (Banded RDL, Spanish Squat 3× die Woche).
+  if (slot.laterality) {
+    for (const o of options) {
+      const spec = { ...o.spec }
+      delete spec.laterality
+      const base = baseCandidates(pool, spec).filter((ex) => !sameDayFamilies.has(dayFamily(ex)))
+      const fresh = freshOf(base)
+      if (fresh.length > 0) return { spec, base, cands: fresh, key: o.k, repeated: false }
+    }
   }
   for (const o of options) {
     // Ergänzungen aus dem Auffüllen nie mit einer Übung, die in der Woche schon steht — dann fällt der Platz weg.
@@ -208,29 +221,34 @@ export function selectPlan(input: SelectInput): { selections: Selection[]; notes
   }
 
   // 2./3. Block A, dann Block B; je Block (Tag, Block-Reihenfolge, Index) = Eingabe-Reihenfolge.
+  // Mini-Plyo (23.12.) erst nach allen übrigen Plätzen beider Blöcke: es kommt nur
+  // dazu und nimmt den Plyo-Blöcken keine Übung, Familie oder A/B-Abwechslung weg.
   const familiesA = new Set<string>()
-  for (const weekBlock of ['A', 'B'] as WeekBlock[]) {
-    const usedFamilies = new Set(heavyFamilies)
+  type BlockState = { usedFamilies: Set<string>; sameDay: Map<number, Set<string>>; sameDayFam: Map<number, Set<string>>; footworkUsed: boolean }
+  const stateBy = new Map<WeekBlock, BlockState>()
+  const phases: Array<[WeekBlock, boolean]> = [['A', false], ['B', false], ['A', true], ['B', true]]
+  for (const [weekBlock, miniPhase] of phases) {
+    const state = stateBy.get(weekBlock) ?? stateBy.set(weekBlock, { usedFamilies: new Set(heavyFamilies), sameDay: new Map(), sameDayFam: new Map(), footworkUsed: false }).get(weekBlock)!
+    const usedFamilies = state.usedFamilies
     // Übungen je Tag (inkl. schwerer), damit eine Lockerung nie am selben Tag wiederholt.
-    const sameDay = new Map<number, Set<string>>()
+    const sameDay = state.sameDay
     const todayOf = (dow: number) => sameDay.get(dow) ?? sameDay.set(dow, new Set()).get(dow)!
     // Familien je Tag (18.12.): höchstens eine Übung je Familie, über alle Blöcke.
-    const sameDayFam = new Map<number, Set<string>>()
+    const sameDayFam = state.sameDayFam
     const familiesOf = (dow: number) => sameDayFam.get(dow) ?? sameDayFam.set(dow, new Set()).get(dow)!
-    for (const sel of bySlotKey.values()) {
+    if (!miniPhase) for (const sel of bySlotKey.values()) {
       if (sel.slot.weekBlock !== weekBlock || !sel.exercise) continue
       todayOf(sel.slot.dayOfWeek).add(sel.exercise.slug)
       familiesOf(sel.slot.dayOfWeek).add(dayFamily(sel.exercise))
     }
     // Fußarbeit ergänzt die reaktiven Hops, ersetzt sie nicht: einmal je Block, und
     // nur wenn mindestens ein weiterer quick_feet-Slot für einen Hop bleibt.
-    let footworkUsed = false
     const quickFeetSlots = slots.filter((s) => s.weekBlock === weekBlock && input.quotaBySlot.get(s.key) === 'quick_feet').length
-    const footworkOk = (slot: Slot) => input.footworkInPlyo === true && slot.role === 'plyo' && !footworkUsed
+    const footworkOk = (slot: Slot) => input.footworkInPlyo === true && slot.role === 'plyo' && !state.footworkUsed
       && input.quotaBySlot.get(slot.key) === 'quick_feet' && quickFeetSlots >= 2
     const ordered = slots
       .map((s, i) => ({ s, i }))
-      .filter(({ s }) => s.weekBlock === weekBlock && s.emphasis !== 'heavy')
+      .filter(({ s }) => s.weekBlock === weekBlock && s.emphasis !== 'heavy' && Boolean(s.mini) === miniPhase)
       .sort((a, b) => a.s.dayOfWeek - b.s.dayOfWeek || a.i - b.i)
       .map(({ s }) => s)
     for (const slot of ordered) {
@@ -277,7 +295,7 @@ export function selectPlan(input: SelectInput): { selections: Selection[]; notes
       usedFamilies.add(exerciseFamily(best.exercise.slug))
       today.add(best.exercise.slug)
       familiesOf(slot.dayOfWeek).add(dayFamily(best.exercise))
-      if (isFootwork(best.exercise)) footworkUsed = true
+      if (isFootwork(best.exercise)) state.footworkUsed = true
       const reason = fellBack ? `${best.reason} · statt ${ownKey}` : best.reason
       bySlotKey.set(slot.key, { slot: withSoft(choice.spec), exercise: best.exercise, reason, candidateCount: choice.cands.length })
     }

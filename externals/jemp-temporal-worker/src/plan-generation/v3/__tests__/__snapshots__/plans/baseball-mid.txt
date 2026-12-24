@@ -1,4 +1,4 @@
-W1 Mo training · 63 min · Schwerpunkt Ganzkörper
+W1 Mo training · 55 min · Schwerpunkt Ganzkörper
   warmup
     stationary_bike_ride 1×150s p0
     lunge_with_twist 1×8-10 p0
@@ -7,23 +7,24 @@ W1 Mo training · 63 min · Schwerpunkt Ganzkörper
     butt_kicks 1×25s p0
   plyo
     skater_jump_to_stick 3×3 p75
-    rapid_single_leg_side_plate_taps 3×10s p50
+    plate_reactive_split_squat_jump 3×6 p75
+    switch_stance_plate_swing 3×4 p105
   lower_strength
-    conventional_deadlift 4×3-5 p180 rpe 7
-    zercher_squat 3×5-8 p120 rpe 7
+    conventional_deadlift 3×3-5 p180 rpe 7
+    zercher_squat 2×5-8 p120 rpe 7
   upper_strength
-    machine_shoulder_press 3×5-8 p90 rpe 7
-    barbell_bent_over_row 4×3-5 p150 rpe 7
+    machine_shoulder_press 2×5-8 p90 rpe 7
+    barbell_bent_over_row 3×3-5 p150 rpe 7
   core
-    seated_straddle_kettlebell_pass 4×8-12 p50 rpe 6
+    seated_straddle_kettlebell_pass 3×8-12 p50 rpe 6
   accessory
-    cable_external_rotation 3×8-12 p60 rpe 6
+    cable_external_rotation 2×8-12 p60 rpe 6
   cooldown
     standing_spinal_rotation 1×8-10 p0
     hip_90_90_stretch 1×45s p0
     kneeling_lat_stretch 1×45s p0
 
-W1 Mi training · 59 min · Schwerpunkt Sprungkraft
+W1 Mi training · 61 min · Schwerpunkt Sprungkraft
   warmup
     rowing_erg 1×150s p0
     standing_spinal_rotation 1×8-10 p0
@@ -56,7 +57,7 @@ W1 Fr training · 18 min · Lockerer Tag
     cable_external_rotation 1×8-10 p0
   upper_strength
     pike_push_up 2×5-8 p90
-    rotational_cable_row 2×5-8 p90 rpe 7
+    dumbbell_hip_hinge_row 2×5-8 p90 rpe 7
   core
     turkish_get_up 2×3 p50 rpe 6
   cooldown
@@ -64,7 +65,7 @@ W1 Fr training · 18 min · Lockerer Tag
     hip_90_90_stretch 1×45s p0
     doorway_chest_stretch 1×45s p0
 
-W2 Mo training · 63 min · Schwerpunkt Ganzkörper
+W2 Mo training · 55 min · Schwerpunkt Ganzkörper
   warmup
     stationary_bike_ride 1×150s p0
     lunge_with_twist 1×8-10 p0
@@ -73,23 +74,24 @@ W2 Mo training · 63 min · Schwerpunkt Ganzkörper
     butt_kicks 1×25s p0
   plyo
     skater_jump_to_stick 3×3 p75
-    rapid_single_leg_side_plate_taps 3×10s p50
+    plate_reactive_split_squat_jump 3×6 p75
+    switch_stance_plate_swing 3×4 p105
   lower_strength
-    conventional_deadlift 4×3-5 p180 rpe 7
-    zercher_squat 3×5-8 p120 rpe 7
+    conventional_deadlift 3×3-5 p180 rpe 7
+    zercher_squat 2×5-8 p120 rpe 7
   upper_strength
-    machine_shoulder_press 3×5-8 p90 rpe 7
-    barbell_bent_over_row 4×3-5 p150 rpe 7
+    machine_shoulder_press 2×5-8 p90 rpe 7
+    barbell_bent_over_row 3×3-5 p150 rpe 7
   core
-    seated_straddle_kettlebell_pass 4×8-12 p50 rpe 6
+    seated_straddle_kettlebell_pass 3×8-12 p50 rpe 6
   accessory
-    cable_external_rotation 3×8-12 p60 rpe 6
+    cable_external_rotation 2×8-12 p60 rpe 6
   cooldown
     standing_spinal_rotation 1×8-10 p0
     hip_90_90_stretch 1×45s p0
     kneeling_lat_stretch 1×45s p0
 
-W2 Mi training · 59 min · Schwerpunkt Sprungkraft
+W2 Mi training · 61 min · Schwerpunkt Sprungkraft
   warmup
     rowing_erg 1×150s p0
     standing_spinal_rotation 1×8-10 p0
@@ -122,7 +124,7 @@ W2 Fr training · 18 min · Lockerer Tag
     cable_external_rotation 1×8-10 p0
   upper_strength
     pike_push_up 2×5-8 p90
-    rotational_cable_row 2×5-8 p90 rpe 7
+    dumbbell_hip_hinge_row 2×5-8 p90 rpe 7
   core
     turkish_get_up 2×3 p50 rpe 6
   cooldown
@@ -139,7 +141,7 @@ W3 Mo training · 54 min · Schwerpunkt Ganzkörper
     high_knees 1×25s p0
   plyo
     kettlebell_split_drop_catches 3×3 p75
-    side_to_side_hops 3×6 p75
+    rapid_single_leg_side_plate_taps 3×10s p50
     single_arm_dumbbell_clean_and_press 3×4 p105 rpe 6
   lower_strength
     conventional_deadlift 3×3-5 p180 rpe 7
@@ -189,7 +191,7 @@ W3 Fr training · 18 min · Lockerer Tag
     scapular_pull_up 1×8-10 p0
   upper_strength
     machine_shoulder_press 2×5-8 p90 rpe 7
-    single_arm_dumbbell_row_rotation 2×5-8 p90 rpe 7
+    pendlay_row 2×5-8 p90 rpe 7
   core
     double_leg_kettlebell_lateral_sweep 2×8-12 p50 rpe 6
   cooldown
@@ -206,7 +208,7 @@ W4 Mo training · 36 min · Schwerpunkt Ganzkörper
     high_knees 1×25s p0
   plyo
     kettlebell_split_drop_catches 2×3 p75
-    side_to_side_hops 2×6 p75
+    rapid_single_leg_side_plate_taps 2×10s p50
     single_arm_dumbbell_clean_and_press 2×4 p105 rpe 6
   lower_strength
     conventional_deadlift 2×3-5 p180 rpe 7
@@ -256,7 +258,7 @@ W4 Fr training · 13 min · Lockerer Tag
     scapular_pull_up 1×8-10 p0
   upper_strength
     machine_shoulder_press 1×5-8 p90 rpe 7
-    single_arm_dumbbell_row_rotation 1×5-8 p90 rpe 7
+    pendlay_row 1×5-8 p90 rpe 7
   core
     double_leg_kettlebell_lateral_sweep 1×8-12 p50 rpe 6
   cooldown

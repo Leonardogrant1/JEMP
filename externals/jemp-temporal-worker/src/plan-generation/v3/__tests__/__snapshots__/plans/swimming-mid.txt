@@ -184,7 +184,7 @@ W2 So mobility · 28 min · Mobility-Einheit
     doorway_chest_stretch 1×60s p0
     cobra_stretch 1×60s p0
 
-W3 Mo training · 62 min · Schwerpunkt Beine
+W3 Mo training · 61 min · Schwerpunkt Beine
   warmup
     star_jump 1×150s p0
     wall_slide 1×8-10 p0
@@ -199,7 +199,7 @@ W3 Mo training · 62 min · Schwerpunkt Beine
     zercher_reverse_lunge_with_rotation 3×5-8 p120 rpe 7
   upper_strength
     elevated_pike_push_up 3×5-8 p90
-    single_arm_dumbbell_row_rotation 3×5-8 p90 rpe 7
+    pendlay_row 3×5-8 p90 rpe 7
     close_grip_lat_pulldown 3×5-8 p90 rpe 7
   core
     farmers_walk 4×20s p50 rpe 6
@@ -236,7 +236,7 @@ W3 Mi training · 54 min · Schwerpunkt Oberkörper
     dead_hang 1×45s p0
     supine_twist 1×45s p0
 
-W3 Fr training · 60 min · Schwerpunkt Beine
+W3 Fr training · 59 min · Schwerpunkt Beine
   warmup
     butt_kicks 1×75s p0
     worlds_greatest_stretch 1×25s p0
@@ -249,7 +249,7 @@ W3 Fr training · 60 min · Schwerpunkt Beine
     dumbbell_single_leg_sit_to_stand 2×8-10 p75 rpe 7
   upper_strength
     dumbbell_shoulder_press 3×5-8 p90 rpe 7
-    half_kneeling_single_arm_cable_row_rotation 3×5-8 p90 rpe 7
+    chest_supported_machine_row 3×5-8 p90 rpe 7
   core
     plank_kettlebell_pull_through 4×8-12 p50 rpe 6
   accessory
@@ -276,7 +276,7 @@ W3 So mobility · 27 min · Mobility-Einheit
     cobra_stretch 1×60s p0
     seated_piriformis_stretch 1×60s p0
 
-W4 Mo training · 40 min · Schwerpunkt Beine
+W4 Mo training · 39 min · Schwerpunkt Beine
   warmup
     star_jump 1×150s p0
     wall_slide 1×8-10 p0
@@ -291,7 +291,7 @@ W4 Mo training · 40 min · Schwerpunkt Beine
     zercher_reverse_lunge_with_rotation 2×5-8 p120 rpe 7
   upper_strength
     elevated_pike_push_up 2×5-8 p90
-    single_arm_dumbbell_row_rotation 2×5-8 p90 rpe 7
+    pendlay_row 2×5-8 p90 rpe 7
     close_grip_lat_pulldown 2×5-8 p90 rpe 7
   core
     farmers_walk 2×20s p50 rpe 6
@@ -341,7 +341,7 @@ W4 Fr training · 37 min · Schwerpunkt Beine
     dumbbell_single_leg_sit_to_stand 1×8-10 p75 rpe 7
   upper_strength
     dumbbell_shoulder_press 2×5-8 p90 rpe 7
-    half_kneeling_single_arm_cable_row_rotation 2×5-8 p90 rpe 7
+    chest_supported_machine_row 2×5-8 p90 rpe 7
   core
     plank_kettlebell_pull_through 2×8-12 p50 rpe 6
   accessory

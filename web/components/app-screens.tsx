@@ -1,10 +1,12 @@
 /* eslint-disable @next/next/no-img-element -- Mockup-Bilder sind klein und skalieren mit dem Rahmen */
 import type { CSSProperties, ReactNode } from "react";
+import { Ion, SvgIcon } from "./ion-icon";
 
 // Nachbau der App-Screens (Dark Mode) für die Website. Maße in App-Punkten eines
 // 390 pt breiten iPhones; u() rechnet sie in cqw um, damit der Screen mit jeder
 // Rahmenbreite skaliert. Quelle: constants/theme.ts + Today/Session-Komponenten der App.
-const u = (pt: number) => `${(pt / 3.9).toFixed(3)}cqw`;
+// --u erlaubt eine andere logische Breite, z. B. iPad 13" (1032 pt) für die Store-Screenshots
+const u = (pt: number) => `calc(${pt} * var(--u, ${(1 / 3.9).toFixed(5)}cqw))`;
 
 const C = {
   bg: "#000000",
@@ -23,77 +25,47 @@ const gradientText: CSSProperties = {
   color: "transparent",
 };
 
-// --- Icons (an Ionicons angelehnt) ---------------------------------------------
+// --- Icons: echte Ionicons der App + Kategorie-SVGs (constants/category-icons.ts) ---
 type IconProps = { size: number; color: string; fill?: boolean };
-const stroke = (color: string) => ({ fill: "none", stroke: color, strokeWidth: 2, strokeLinecap: "round" as const, strokeLinejoin: "round" as const });
+
+const ION: Record<string, string> = {
+  time: "time-outline",
+  barbell: "barbell-outline",
+  calendar: "calendar-outline",
+  clipboard: "clipboard-outline",
+  stats: "stats-chart-outline",
+  person: "person-outline",
+  back: "chevron-back",
+  chevron: "chevron-forward",
+  circle: "ellipse-outline",
+  dots: "ellipsis-vertical",
+  close: "close",
+  list: "list",
+  chevronUp: "chevron-up",
+  info: "information-circle-outline",
+  share: "share-outline",
+  trend: "trending-up",
+  arrowUp: "arrow-up",
+  arrowBack: "arrow-back",
+  check: "checkmark",
+  play: "play",
+  flash: "flash-outline",
+  checkCircle: "checkmark-circle",
+};
+const CATEGORY_SVG: Record<string, string> = {
+  jump: "/images/icons/jump_white.svg",
+  strength: "/images/icons/strength_white.svg",
+  sprint: "/images/icons/lower_plyo_white.svg",
+  mobility: "/images/icons/mobility_white.svg",
+  conditioning: "/images/icons/conditioning_white.svg",
+};
 
 function Icon({ name, size, color, fill }: IconProps & { name: string }) {
-  const s = stroke(color);
-  const paths: Record<string, ReactNode> = {
-    time: (
-      <>
-        <circle cx="12" cy="12" r="9" {...s} />
-        <path d="M12 7v5l3 2" {...s} />
-      </>
-    ),
-    barbell: <path d="M2 12h20M5 8v8M8 6v12M16 6v12M19 8v8" {...s} />,
-    home: fill ? (
-      <path d="M3 11 12 3l9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" fill={color} />
-    ) : (
-      <path d="M3 11 12 3l9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" {...s} />
-    ),
-    calendar: (
-      <>
-        <rect x="3" y="5" width="18" height="16" rx="3" {...s} />
-        <path d="M3 10h18M8 3v4M16 3v4" {...s} />
-      </>
-    ),
-    clipboard: (
-      <>
-        <rect x="5" y="4" width="14" height="18" rx="2.5" {...s} />
-        <path d="M9 3h6v3H9zM9 12h6M9 16h4" {...s} />
-      </>
-    ),
-    stats: <path d="M4 20V12M10 20V6M16 20v-9M22 20H2" {...s} />,
-    person: (
-      <>
-        <circle cx="12" cy="8" r="4" {...s} />
-        <path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7" {...s} />
-      </>
-    ),
-    back: <path d="M15 5l-7 7 7 7" {...s} strokeWidth={2.6} />,
-    chevron: <path d="M9 5l7 7-7 7" {...s} strokeWidth={2.6} />,
-    circle: <circle cx="12" cy="12" r="9" {...s} strokeWidth={1.6} />,
-    dots: (
-      <>
-        <circle cx="12" cy="5" r="1.8" fill={color} />
-        <circle cx="12" cy="12" r="1.8" fill={color} />
-        <circle cx="12" cy="19" r="1.8" fill={color} />
-      </>
-    ),
-    jump: <path d="M12 3v10M8 9l4 4 4-4M5 21h14" {...s} />,
-    strength: <path d="M6 9v6M18 9v6M3 11v2M21 11v2M6 12h12" {...s} strokeWidth={2.4} />,
-    close: <path d="M6 6l12 12M18 6 6 18" {...s} strokeWidth={2.4} />,
-    list: <path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01" {...s} strokeWidth={2.4} />,
-    chevronUp: <path d="M6 15l6-6 6 6" {...s} strokeWidth={2.4} />,
-    info: (
-      <>
-        <circle cx="12" cy="12" r="9" {...s} />
-        <path d="M12 11v5M12 8h.01" {...s} strokeWidth={2.4} />
-      </>
-    ),
-    share: <path d="M12 3v12M8 7l4-4 4 4M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7" {...s} />,
-    trend: <path d="M3 17l6-6 4 4 8-8M15 7h6v6" {...s} />,
-    arrowUp: <path d="M12 19V5M6 11l6-6 6 6" {...s} strokeWidth={2.4} />,
-    arrowBack: <path d="M19 12H5M11 6l-6 6 6 6" {...s} strokeWidth={2.2} />,
-    check: <path d="M5 12.5l4.5 4.5L19 7.5" {...s} strokeWidth={2.6} />,
-    play: <path d="M8 5.5v13l11-6.5z" fill={color} />,
-  };
-  return (
-    <svg width={u(size)} height={u(size)} viewBox="0 0 24 24" aria-hidden="true" style={{ flexShrink: 0 }}>
-      {paths[name]}
-    </svg>
-  );
+  if (CATEGORY_SVG[name]) return <SvgIcon src={CATEGORY_SVG[name]} size={u(size)} color={color} />;
+  if (name === "home") return <Ion name={fill ? "home" : "home-outline"} size={u(size)} color={color} />;
+  const ion = ION[name];
+  if (!ion) throw new Error(`Icon fehlt: ${name}`);
+  return <Ion name={fill ? ion.replace(/-outline$/, "") : ion} size={u(size)} color={color} />;
 }
 
 // --- Bausteine -------------------------------------------------------------
@@ -105,12 +77,12 @@ function StatusBar() {
     >
       <span>9:41</span>
       <span className="flex items-center" style={{ gap: u(6) }}>
-        <svg width={u(18)} height={u(12)} viewBox="0 0 18 12" aria-hidden="true">
+        <svg style={{ width: u(18), height: u(12) }} viewBox="0 0 18 12" aria-hidden="true">
           {[0, 1, 2, 3].map((i) => (
             <rect key={i} x={i * 4.6} y={9 - i * 3} width="3.2" height={3 + i * 3} rx="1" fill="white" />
           ))}
         </svg>
-        <svg width={u(26)} height={u(13)} viewBox="0 0 26 13" aria-hidden="true">
+        <svg style={{ width: u(26), height: u(13) }} viewBox="0 0 26 13" aria-hidden="true">
           <rect x="0.5" y="0.5" width="22" height="12" rx="3.5" fill="none" stroke="white" strokeOpacity="0.4" />
           <rect x="2.5" y="2.5" width="17" height="8" rx="2" fill="white" />
           <rect x="23.5" y="4" width="2" height="5" rx="1" fill="white" fillOpacity="0.4" />
@@ -445,7 +417,7 @@ function smoothPath(values: number[], w: number, h: number, pad = 6) {
 function Sparkline({ values, w, h, id, glow }: { values: number[]; w: number; h: number; id: string; glow?: boolean }) {
   const { line, area } = smoothPath(values, w, h, glow ? 14 : 4);
   return (
-    <svg width={u(w)} height={u(h)} viewBox={`0 0 ${w} ${h}`} aria-hidden="true" style={{ display: "block" }}>
+    <svg viewBox={`0 0 ${w} ${h}`} aria-hidden="true" style={{ display: "block", width: u(w), height: u(h) }}>
       <defs>
         <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stopColor="#3D9ECB" stopOpacity={glow ? 0.35 : 0.3} />
@@ -716,7 +688,7 @@ export function ChatScreen({ locale }: { locale: string }) {
         </div>
       </div>
 
-      <div className="absolute inset-x-0 flex flex-col justify-end" style={{ top: u(120), bottom: u(190), padding: `0 ${u(16)}`, gap: u(8) }}>
+      <div className="absolute inset-x-0 flex flex-col justify-end overflow-hidden" style={{ top: u(120), bottom: u(190), padding: `0 ${u(16)}`, gap: u(8) }}>
         {msgs.map((m, i) =>
           m.from === "coach" ? (
             <div key={i} className="flex items-end" style={{ gap: u(8), paddingRight: u(48) }}>

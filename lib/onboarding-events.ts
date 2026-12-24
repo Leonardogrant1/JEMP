@@ -1,15 +1,14 @@
 import { getSportKind } from '@/constants/sports';
 import { tierForScore } from '@/constants/tiers';
-import { getInjuryConfirmState } from '@/components/onboarding/steps/injuries-confirm-step';
 import { confirmInjuryConstraints, type ConfirmedChoice } from '@/lib/injury-constraints';
 import { trackerManager } from '@/lib/tracking/tracker-manager';
 import { useOnboardingStore } from '@/stores/onboarding-store';
 import { getATTStatus } from '@/utils/get-att-status';
 import * as Notifications from 'expo-notifications';
 
-export type OnboardingVariant = 'chat' | 'classic' | 'plan_chat';
+export type OnboardingVariant = 'chat' | 'plan_chat';
 
-/** Herkunft der Verletzungs-Constraints: Plan-Chat = manuell, beide Onboardings = onboarding. */
+/** Herkunft der Verletzungs-Constraints: Plan-Chat = manuell, Onboarding = onboarding. */
 export function injuryOriginFor(variant: OnboardingVariant): 'onboarding' | 'manual' {
     return variant === 'plan_chat' ? 'manual' : 'onboarding';
 }
@@ -20,7 +19,7 @@ export type InjuryConfirmInput = {
     extractionFailed: boolean;
 };
 
-// Gemeinsame Tracking-Events der beiden Onboardings (classic + chat) —
+// Gemeinsame Tracking-Events von Onboarding und Plan-Chat —
 // Namen und Properties identisch, `onboarding_variant` unterscheidet sie
 export const onboardingEvents = {
     async trackingPermission(variant: OnboardingVariant): Promise<void> {
@@ -108,11 +107,9 @@ export const onboardingEvents = {
         }
     },
 
-    // Classic liest den modulweiten State des InjuriesConfirmStep; der Chat
-    // übergibt seine eigenen Inline-Choices
     async confirmInjuries(
         variant: OnboardingVariant,
-        state: InjuryConfirmInput = getInjuryConfirmState(),
+        state: InjuryConfirmInput,
     ): Promise<void> {
         const { choices, note, extractionFailed } = state;
         // Extraktion fehlgeschlagen → nichts zu bestätigen, markExtractionFailed
@@ -121,7 +118,7 @@ export const onboardingEvents = {
         try {
             await confirmInjuryConstraints(choices, note, injuryOriginFor(variant));
         } catch (error) {
-            console.error('InjuriesConfirmStep preContinue: confirmInjuryConstraints failed', error);
+            console.error('onboardingEvents.confirmInjuries: confirmInjuryConstraints failed', error);
             return;
         }
         trackerManager.track('injury_confirm_completed', {

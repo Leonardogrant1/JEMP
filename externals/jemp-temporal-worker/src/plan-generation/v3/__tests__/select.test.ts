@@ -235,6 +235,21 @@ describe('selectPlan', () => {
     expect(chosen.filter((s) => s === 'dumbbell_rdl' || s === 'banded_romanian_deadlift')).toHaveLength(1)
   })
 
+  it('beidbeiniger Platz (20.12.): ohne frische beidbeinige Übung erst frische einbeinige, dann Wiederholung', () => {
+    const bilateralHinge: SlotSpec = { ...normalHinge, laterality: 'bilateral' }
+    const pool = [
+      kraft('banded_romanian_deadlift', 'hinge', { family: 'deadlift', load_class: 1 }),
+      kraft('single_leg_hip_thrust', 'hinge', { laterality: 'unilateral', load_class: 1 }),
+    ]
+    const slots = [slot('A', 1, 'lower_strength', 0, bilateralHinge), slot('A', 3, 'lower_strength', 0, bilateralHinge)]
+    const { selections, notes } = selectPlan(input({ slots, poolForDay: () => pool }))
+    expect(slugs(selections)).toEqual(['banded_romanian_deadlift', 'single_leg_hip_thrust'])
+    expect(notes.some((n) => n.includes('Pool erschöpft'))).toBe(false)
+    // Nichts Frisches mehr: dann doch die Wiederholung.
+    const three = [...slots, slot('A', 5, 'lower_strength', 0, bilateralHinge)]
+    expect(slugs(selectPlan(input({ slots: three, poolForDay: () => pool })).selections)[2]).toBe('banded_romanian_deadlift')
+  })
+
   it('Familienregel: erst andere Power-Art, sonst Platz bewusst weglassen (Hinweis, kein Verstoß)', () => {
     const plyo = (slug: string, power: 'plyometric' | 'ballistic', family = 'plyo_push_up') =>
       ex({ slug, roles: ['plyo'], category_slug: 'upper_body_plyometrics', plyo_type: 'explosive', plyo_slot: 'explosive', plyo_direction: 'horizontal', power_type: power, family })
@@ -539,5 +554,20 @@ describe('selectPlan — Auffüllen (18.12.)', () => {
     const mini = slot({ mini: 'rotation', plyoVariant: 'upper', extra: true })
     expect(run([mini], [cable, mb])[0].exercise!.slug).toBe('rotational_med_ball_throw')
     expect(run([mini], [cable])[0].exercise!.slug).toBe('explosive_rotational_cable_press')
+  })
+
+  it('Mini-Plyo nimmt dem Plyo-Block keine Übung weg, auch an einem früheren Tag (23.12.)', () => {
+    const mb = ex({ slug: 'rotational_med_ball_throw', roles: ['plyo'], category_slug: 'upper_body_plyometrics', plyo_direction: 'rotational', medicine_ball: true, preferred: true })
+    const other = ex({ slug: 'plyo_push_up', roles: ['plyo'], category_slug: 'upper_body_plyometrics', plyo_direction: 'vertical' })
+    const block = slot({ key: 'A:3:plyo:0', dayOfWeek: 3, plyoVariant: 'upper' })
+    const mini = slot({ key: 'A:1:plyo:0', dayOfWeek: 1, mini: 'rotation', plyoVariant: 'upper', extra: true })
+    const slam = ex({ slug: 'half_kneeling_rotational_med_ball_slam', roles: ['plyo'], category_slug: 'upper_body_plyometrics', plyo_direction: 'rotational', medicine_ball: true })
+    const pool = [mb, other, slam]
+    const alone = run([block], pool)[0].exercise!.slug
+    expect(alone).toBe('rotational_med_ball_throw')
+    const withMini = byKey(run([mini, block], pool))
+    expect(withMini.get('A:3:plyo:0')!.exercise!.slug).toBe(alone)
+    // Mini-Plyo kommt nur dazu: es nimmt, was der Block übrig lässt.
+    expect(withMini.get('A:1:plyo:0')!.exercise!.slug).toBe('half_kneeling_rotational_med_ball_slam')
   })
 })

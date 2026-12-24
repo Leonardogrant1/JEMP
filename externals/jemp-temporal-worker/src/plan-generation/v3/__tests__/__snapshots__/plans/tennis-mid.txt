@@ -16,7 +16,7 @@ W1 Mo speed · 51 min · Sprint-Einheit
     hamstring_foam_roll 1×45s p0
     hip_90_90_stretch 1×45s p0
 
-W1 Mi training · 56 min · Schwerpunkt Oberkörper
+W1 Mi training · 58 min · Schwerpunkt Oberkörper
   warmup
     high_knees 1×75s p0
     thread_the_needle 1×25s p0
@@ -84,7 +84,7 @@ W2 Mo speed · 51 min · Sprint-Einheit
     hamstring_foam_roll 1×45s p0
     hip_90_90_stretch 1×45s p0
 
-W2 Mi training · 56 min · Schwerpunkt Oberkörper
+W2 Mi training · 58 min · Schwerpunkt Oberkörper
   warmup
     high_knees 1×75s p0
     thread_the_needle 1×25s p0
@@ -152,7 +152,7 @@ W3 Mo speed · 51 min · Sprint-Einheit
     hamstring_foam_roll 1×45s p0
     hip_90_90_stretch 1×45s p0
 
-W3 Mi training · 58 min · Schwerpunkt Oberkörper
+W3 Mi training · 56 min · Schwerpunkt Oberkörper
   warmup
     jumping_jacks 1×150s p0
     deep_lunge_rotation 1×8-10 p0
@@ -169,7 +169,7 @@ W3 Mi training · 58 min · Schwerpunkt Oberkörper
   lower_strength
     rotational_single_leg_rdl 3×5-8 p120 rpe 7
   core
-    cable_chop 4×8-12 p50 rpe 6
+    rotational_cable_row 3×8-12 p50 rpe 6
   accessory
     vertical_bar_catch 3×20s p30 rpe 6
   cooldown
@@ -237,7 +237,7 @@ W4 Mi training · 38 min · Schwerpunkt Oberkörper
   lower_strength
     rotational_single_leg_rdl 2×5-8 p120 rpe 7
   core
-    cable_chop 2×8-12 p50 rpe 6
+    rotational_cable_row 2×8-12 p50 rpe 6
   accessory
     vertical_bar_catch 2×20s p30 rpe 6
   cooldown

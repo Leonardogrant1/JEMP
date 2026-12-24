@@ -41,6 +41,8 @@ export type AssembleContext = {
   /** Finisher-Pool je Tag für Finisher, die das Auffüllen ergänzt (sonst finisherPool). */
   finisherPoolForDay?: (dow: number) => string[]
   finisherFormat: 'intensive' | 'rounds'
+  /** Familie je Slug (dayFamily): Finisher-Stationen ohne Familie, die am Tag schon steht (23.12.). */
+  familyBySlug?: Record<string, string>
   planCount: number
   /** Übungen pro Seite (Zeitschätzung: Arbeit × 2). */
   perSideSlugs?: Set<string>
@@ -162,7 +164,7 @@ function sprintRow(sel: Selection, day: PlacedDay): Row {
  *  als neue Übungen. Der Schnappschuss trägt sie als extra_sets, damit die
  *  Neu-Auflösung beim Öffnen sie wieder auflegt (withExtraSets). */
 const SET_BONUS_BLOCKS = new Set(['core', 'accessory'])
-function addExtraSets(blocks: Block[], bonus: number): void {
+function addExtraSets(blocks: Block[], bonus: number, exercises: DosingContext['exercises']): void {
   for (const b of blocks) {
     const strength = STRENGTH_BLOCKS.has(b.block_type)
     if (!strength && !SET_BONUS_BLOCKS.has(b.block_type)) continue
@@ -170,7 +172,7 @@ function addExtraSets(blocks: Block[], bonus: number): void {
       const snap = (e as { resolved_dosing?: DosingSnapshot }).resolved_dosing
       // Kraft: nur Hauptübungen; Einsteiger (Rolle beginner) bleiben bei 3 Sätzen.
       if (!snap || (strength && snap.role !== 'heavy' && snap.role !== 'normal')) continue
-      const sets = withExtraSets(snap.sets, snap.role, bonus)
+      const sets = withExtraSets(snap.sets, snap.role, bonus, exercises[e.exercise_slug]?.dosing_override?.max_sets)
       if (sets === snap.sets) continue
       e.target_sets = sets
       ;(e as { resolved_dosing?: DosingSnapshot }).resolved_dosing = { ...snap, sets, extra_sets: sets - snap.sets }
@@ -180,6 +182,24 @@ function addExtraSets(blocks: Block[], bonus: number): void {
 
 /** Leiter im Warm-up: je Drill 2 Leiterlängen (18.12.). Ohne Schnappschuss — die
  *  Warm-up-Regel (8–10 Wdh.) passt nicht auf Leiterlängen. */
+/** Kraftübungen des Tages ohne Zusatzlast (Lastklasse 1, nach Wdh. gemessen) — sie
+ *  bekommen die Dosierung der Rolle beginner statt 3–5 bzw. 5–8 (20.12.). Ausgenommen:
+ *  heavy_ok (Maximalkraft auch ohne Gewicht, z. B. Nordic) und schwere vertikale
+ *  Muster (Klimmzug, Dips, Pike — Intensität ≥ 5; Chair Dip oder Band-Varianten nicht). */
+const VERTICAL_PATTERNS = new Set(['pull_vertical', 'push_vertical'])
+const HARD_BODYWEIGHT_INTENSITY = 5
+export function bodyweightMainSlugs(sels: Selection[], measurementBySlug: Record<string, string | undefined>): Set<string> {
+  const out = new Set<string>()
+  for (const s of sels) {
+    const e = s.exercise
+    if (!e || !STRENGTH_BLOCKS.has(s.slot.blockType) || e.load_class !== 1 || e.heavy_ok) continue
+    if (VERTICAL_PATTERNS.has(e.strength_pattern ?? '') && (e.intensity_score ?? 0) >= HARD_BODYWEIGHT_INTENSITY) continue
+    const m = measurementBySlug[e.slug]
+    if (m === 'reps' || m === 'reps_or_duration') out.add(e.slug)
+  }
+  return out
+}
+
 function doseWarmupLadder(blocks: Block[], footworkSlugs: Set<string> | undefined): void {
   if (!footworkSlugs) return
   for (const b of blocks) {
@@ -281,6 +301,12 @@ function buildTrainingSession(args: {
       dropped.push({ block_type: bt, reason: 'time' })
       continue
     }
+    // Zusatz-Block aus dem Auffüllen (z. B. Mini-Plyo) ohne Übung: entfällt still (23.12.) —
+    // kein Pflicht-Block des Wochenaufbaus, also kein Lückenbefund.
+    if (sels.length === 0 && !workout.blocks.some((b) => b.block_type === bt)) {
+      notes.push(`Block ${weekBlock} Tag ${dow}: Zusatz-Block ${bt} ohne Übung — entfällt`)
+      continue
+    }
     if (sels.length === 0) {
       dropped.push({ block_type: bt, reason: 'coverage' })
       notes.push(`Block ${weekBlock} Tag ${dow}: Block ${bt} ohne Übung — entfällt (coverage)`)
@@ -297,8 +323,11 @@ function buildTrainingSession(args: {
   // (Spielwoche/Kompakt), bleibt die Stufe gesenkt und nur die Sätze sinken —
   // Wdh., Sekunden und Pausen gleich (Spec 5.5). Der Snapshot trägt das als
   // reduced_base, damit die Dosierungs-Route beim Öffnen dieselbe Stufe nimmt.
-  applyDosingRules(blocks, ctx.dosing, dosingModeForWeek(day, weekIndex), { reducedBase: deload && dosingModeFor(day) === 'reduced', beginner: ctx.beginner })
-  if (fill && fill.setBonus > 0) addExtraSets(blocks, fill.setBonus)
+  applyDosingRules(blocks, ctx.dosing, dosingModeForWeek(day, weekIndex), {
+    reducedBase: deload && dosingModeFor(day) === 'reduced', beginner: ctx.beginner,
+    bodyweightSlugs: bodyweightMainSlugs(daySelections, ctx.measurementBySlug),
+  })
+  if (fill && fill.setBonus > 0) addExtraSets(blocks, fill.setBonus, ctx.dosing.exercises)
   // Deload (18.12.): Sätze von Woche 3 (mit Zusatzsätzen) halbiert, aufgerundet, min. 1.
   if (deload) applyDeloadSets(blocks)
   doseWarmupLadder(blocks, ctx.footworkSlugs)
@@ -334,8 +363,22 @@ function buildTrainingSession(args: {
     const insertAt = cooldownIdx === -1 ? blocks.length : cooldownIdx
     const pool = fillFinisher ? (ctx.finisherPoolForDay?.(dow) ?? ctx.finisherPool) : ctx.finisherPool
     // A und B rotieren verschieden (wie die Mobility-Fenster im Prebuilt).
-    const finisher = buildConditioningFinisherBlock(
-      pool, insertAt, ctx.finisherFormat, ctx.planCount * 2 + (weekBlock === 'B' ? 1 : 0))
+    const offset = ctx.planCount * 2 + (weekBlock === 'B' ? 1 : 0)
+    let finisher = buildConditioningFinisherBlock(pool, insertAt, ctx.finisherFormat, offset)
+    // Höchstens eine Übung je Familie und Tag (23.12., wie die Plan-Prüfung): steht
+    // eine andere Übung derselben Familie schon am Tag, aus dem Rest des Pools neu bauen.
+    const slugsByFam = new Map<string, Set<string>>()
+    for (const b of blocks) for (const e of b.exercises) {
+      const fam = ctx.familyBySlug?.[e.exercise_slug]
+      if (fam) (slugsByFam.get(fam) ?? slugsByFam.set(fam, new Set()).get(fam)!).add(e.exercise_slug)
+    }
+    const clashes = (slug: string) => {
+      const fam = ctx.familyBySlug?.[slug]
+      return fam !== undefined && [...(slugsByFam.get(fam) ?? [])].some((other) => other !== slug)
+    }
+    if (finisher?.exercises.some((e: Row) => clashes(e.exercise_slug))) {
+      finisher = buildConditioningFinisherBlock(pool.filter((slug) => !clashes(slug)), insertAt, ctx.finisherFormat, offset)
+    }
     if (finisher) {
       hasFinisher = true
       const exercises: Row[] = finisher.exercises.map((e: Row, i: number) => ({

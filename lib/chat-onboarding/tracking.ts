@@ -1,7 +1,7 @@
 import { getSportKind } from '@/constants/sports';
 import { computeLoadProfile } from '@/lib/load-profile';
 import type { OnboardingState } from '@/stores/onboarding-store';
-import { SPORT_DAY_INTENSITY } from './schedule';
+import { SPORT_DAY_INTENSITY, type WorkoutDaysRejection } from './schedule';
 import { gameDaysOf, trainingDaysOf, type WeekPlanDay } from './writes';
 
 // Event-Properties für die Chat-Fragen, die das klassische Onboarding nicht
@@ -120,8 +120,8 @@ export function workoutDaysProps(s: OnboardingState): Props {
     };
 }
 
-/** Abgelehnte Auswahl (zu wenig/zu viele Tage) — zeigt, wo der Cap Reibung erzeugt. */
-export function workoutDaysRejectedProps(attempted: number, reason: 'too_few' | 'too_many', min: number, max: number): Props {
+/** Abgelehnte Auswahl (zu wenig/zu viele Tage, Spieltag, ungünstige Lage) — zeigt, wo der Cap Reibung erzeugt. */
+export function workoutDaysRejectedProps(attempted: number, reason: WorkoutDaysRejection['reason'], min: number, max: number): Props {
     return { attempted_count: attempted, reason, min, max };
 }
 

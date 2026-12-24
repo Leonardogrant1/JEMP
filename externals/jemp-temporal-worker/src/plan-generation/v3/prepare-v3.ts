@@ -38,7 +38,7 @@ import { buildPrebuiltForBlock, conditioningWeightsFromPriorities, prebuiltKeysB
 import { assemblePlan, assembleTrainingDay, frameKey, type AssembleContext, type FrameSelections } from './assemble'
 import { blockForRole } from './data-check'
 import { exerciseFamily } from '../v2/week-variation'
-import { dayFamily } from './family'
+import { dayFamily, FAMILY_EXEMPT_SLUGS } from './family'
 import type { AccessoryFocus, ExerciseRole, PowerType, PriorityDimension, PriorityRow, Selection, Slot, V3Exercise, WeekBlock } from './types'
 
 export type PlanGenerationInputV3 = PlanGenerationInputV2 & {
@@ -619,6 +619,7 @@ export async function prepareGenerationV3(
     finisherPool,
     finisherPoolForDay: (dow) => conditioningPoolSlugs(strictPool(envForDay(dow))),
     finisherFormat: pickFinisherFormat(conditioningWeightsFromPriorities(conditioningWeights)),
+    familyBySlug: Object.fromEntries(allV3.filter((e) => !FAMILY_EXEMPT_SLUGS.has(e.slug)).map((e) => [e.slug, dayFamily(e)])),
     planCount,
     perSideSlugs: new Set(allV3.filter((e) => e.laterality === 'unilateral' || e.laterality === 'alternating').map((e) => e.slug)),
     footworkSlugs: new Set(allV3.filter((e) => e.plyo_slot === 'footwork').map((e) => e.slug)),
@@ -652,6 +653,7 @@ export async function prepareGenerationV3(
           pillar: {
             plyo: plyoBlock ? (pillar[plyoBlock.variant === 'upper' ? 'upper_body_plyometrics' : 'lower_body_plyometrics'] ?? 0) : 0,
             strength: pillar.strength ?? 0, mobility: pillar.mobility ?? 0, conditioning: pillar.conditioning ?? 0,
+            miniPlyo: Math.max(pillar.lower_body_plyometrics ?? 0, pillar.upper_body_plyometrics ?? 0),
           },
           carriesFinisher: day.carries_conditioning_finisher,
         },

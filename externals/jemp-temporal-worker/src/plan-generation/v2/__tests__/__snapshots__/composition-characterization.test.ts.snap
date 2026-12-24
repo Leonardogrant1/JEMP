@@ -22,6 +22,7 @@ exports[`composeWeek Characterization (ohne Spieltage) > 1 Tag 1`] = `
             "pattern": "knee_dominant",
           },
         ],
+        "role": "lead",
         "variant": null,
       },
       {
@@ -37,6 +38,7 @@ exports[`composeWeek Characterization (ohne Spieltage) > 1 Tag 1`] = `
             "pattern": "pull_horizontal",
           },
         ],
+        "role": "companion",
         "variant": null,
       },
       {
@@ -87,6 +89,7 @@ exports[`composeWeek Characterization (ohne Spieltage) > 2 Tage kompakt (40min),
             "pattern": "knee_dominant",
           },
         ],
+        "role": "lead",
         "variant": null,
       },
       {
@@ -102,6 +105,7 @@ exports[`composeWeek Characterization (ohne Spieltage) > 2 Tage kompakt (40min),
             "pattern": "pull_horizontal",
           },
         ],
+        "role": "companion",
         "variant": null,
       },
       {
@@ -142,6 +146,7 @@ exports[`composeWeek Characterization (ohne Spieltage) > 2 Tage kompakt (40min),
             "pattern": "pull_vertical",
           },
         ],
+        "role": "lead",
         "variant": null,
       },
       {
@@ -153,6 +158,7 @@ exports[`composeWeek Characterization (ohne Spieltage) > 2 Tage kompakt (40min),
             "pattern": "knee_dominant",
           },
         ],
+        "role": "companion",
         "variant": null,
       },
       {
@@ -198,6 +204,7 @@ exports[`composeWeek Characterization (ohne Spieltage) > 3 Tage, heavy_lower Tag
             "pattern": "pull_horizontal",
           },
         ],
+        "role": "lead",
         "variant": null,
       },
       {
@@ -209,6 +216,7 @@ exports[`composeWeek Characterization (ohne Spieltage) > 3 Tage, heavy_lower Tag
             "pattern": "knee_dominant",
           },
         ],
+        "role": "companion",
         "variant": null,
       },
       {
@@ -254,6 +262,7 @@ exports[`composeWeek Characterization (ohne Spieltage) > 3 Tage, heavy_lower Tag
             "pattern": "knee_dominant",
           },
         ],
+        "role": "lead",
         "variant": null,
       },
       {
@@ -269,6 +278,7 @@ exports[`composeWeek Characterization (ohne Spieltage) > 3 Tage, heavy_lower Tag
             "pattern": "pull_vertical",
           },
         ],
+        "role": "companion",
         "variant": null,
       },
       {
@@ -314,6 +324,7 @@ exports[`composeWeek Characterization (ohne Spieltage) > 3 Tage, heavy_lower Tag
             "pattern": "hinge",
           },
         ],
+        "role": "lead",
         "variant": null,
       },
       {
@@ -329,6 +340,7 @@ exports[`composeWeek Characterization (ohne Spieltage) > 3 Tage, heavy_lower Tag
             "pattern": "pull_horizontal",
           },
         ],
+        "role": "companion",
         "variant": null,
       },
       {
@@ -379,6 +391,7 @@ exports[`composeWeek Characterization (ohne Spieltage) > 3 Tage, kein heavy_lowe
             "pattern": "knee_dominant",
           },
         ],
+        "role": "lead",
         "variant": null,
       },
       {
@@ -394,6 +407,7 @@ exports[`composeWeek Characterization (ohne Spieltage) > 3 Tage, kein heavy_lowe
             "pattern": "pull_horizontal",
           },
         ],
+        "role": "companion",
         "variant": null,
       },
       {
@@ -439,6 +453,7 @@ exports[`composeWeek Characterization (ohne Spieltage) > 3 Tage, kein heavy_lowe
             "pattern": "pull_vertical",
           },
         ],
+        "role": "lead",
         "variant": null,
       },
       {
@@ -450,6 +465,7 @@ exports[`composeWeek Characterization (ohne Spieltage) > 3 Tage, kein heavy_lowe
             "pattern": "knee_dominant",
           },
         ],
+        "role": "companion",
         "variant": null,
       },
       {
@@ -495,6 +511,7 @@ exports[`composeWeek Characterization (ohne Spieltage) > 3 Tage, kein heavy_lowe
             "pattern": "hinge",
           },
         ],
+        "role": "lead",
         "variant": null,
       },
       {
@@ -510,6 +527,7 @@ exports[`composeWeek Characterization (ohne Spieltage) > 3 Tage, kein heavy_lowe
             "pattern": "pull_horizontal",
           },
         ],
+        "role": "companion",
         "variant": null,
       },
       {
@@ -565,6 +583,7 @@ exports[`composeWeek Characterization (ohne Spieltage) > 5 Tage, heavy_lower Tag
             "pattern": "knee_dominant",
           },
         ],
+        "role": "lead",
         "variant": null,
       },
       {
@@ -580,6 +599,7 @@ exports[`composeWeek Characterization (ohne Spieltage) > 5 Tage, heavy_lower Tag
             "pattern": "pull_horizontal",
           },
         ],
+        "role": "companion",
         "variant": null,
       },
       {
@@ -625,6 +645,7 @@ exports[`composeWeek Characterization (ohne Spieltage) > 5 Tage, heavy_lower Tag
             "pattern": "pull_vertical",
           },
         ],
+        "role": "lead",
         "variant": null,
       },
       {
@@ -636,6 +657,7 @@ exports[`composeWeek Characterization (ohne Spieltage) > 5 Tage, heavy_lower Tag
             "pattern": "knee_dominant",
           },
         ],
+        "role": "companion",
         "variant": null,
       },
       {
@@ -681,6 +703,7 @@ exports[`composeWeek Characterization (ohne Spieltage) > 5 Tage, heavy_lower Tag
             "pattern": "hinge",
           },
         ],
+        "role": "lead",
         "variant": null,
       },
       {
@@ -696,6 +719,7 @@ exports[`composeWeek Characterization (ohne Spieltage) > 5 Tage, heavy_lower Tag
             "pattern": "pull_horizontal",
           },
         ],
+        "role": "companion",
         "variant": null,
       },
       {
@@ -736,6 +760,7 @@ exports[`composeWeek Characterization (ohne Spieltage) > 5 Tage, heavy_lower Tag
             "pattern": "pull_vertical",
           },
         ],
+        "role": "lead",
         "variant": null,
       },
       {
@@ -747,6 +772,7 @@ exports[`composeWeek Characterization (ohne Spieltage) > 5 Tage, heavy_lower Tag
             "pattern": "hinge",
           },
         ],
+        "role": "companion",
         "variant": null,
       },
       {
@@ -787,6 +813,7 @@ exports[`composeWeek Characterization (ohne Spieltage) > 5 Tage, heavy_lower Tag
             "pattern": "knee_dominant",
           },
         ],
+        "role": "lead",
         "variant": null,
       },
       {
@@ -802,6 +829,7 @@ exports[`composeWeek Characterization (ohne Spieltage) > 5 Tage, heavy_lower Tag
             "pattern": "pull_horizontal",
           },
         ],
+        "role": "companion",
         "variant": null,
       },
       {
@@ -847,6 +875,7 @@ exports[`composeWeek Characterization (ohne Spieltage) > Do/Sa/So, heavy_lower S
             "pattern": "knee_dominant",
           },
         ],
+        "role": "lead",
         "variant": null,
       },
       {
@@ -862,6 +891,7 @@ exports[`composeWeek Characterization (ohne Spieltage) > Do/Sa/So, heavy_lower S
             "pattern": "pull_horizontal",
           },
         ],
+        "role": "companion",
         "variant": null,
       },
       {
@@ -907,6 +937,7 @@ exports[`composeWeek Characterization (ohne Spieltage) > Do/Sa/So, heavy_lower S
             "pattern": "hinge",
           },
         ],
+        "role": "lead",
         "variant": null,
       },
       {
@@ -922,6 +953,7 @@ exports[`composeWeek Characterization (ohne Spieltage) > Do/Sa/So, heavy_lower S
             "pattern": "pull_vertical",
           },
         ],
+        "role": "companion",
         "variant": null,
       },
       {
@@ -967,6 +999,7 @@ exports[`composeWeek Characterization (ohne Spieltage) > Do/Sa/So, heavy_lower S
             "pattern": "pull_horizontal",
           },
         ],
+        "role": "lead",
         "variant": null,
       },
       {
@@ -978,6 +1011,7 @@ exports[`composeWeek Characterization (ohne Spieltage) > Do/Sa/So, heavy_lower S
             "pattern": "knee_dominant",
           },
         ],
+        "role": "companion",
         "variant": null,
       },
       {
@@ -1028,6 +1062,7 @@ exports[`composeWeek Characterization (ohne Spieltage) > Mo/Di/So — Wochenrand
             "pattern": "knee_dominant",
           },
         ],
+        "role": "lead",
         "variant": null,
       },
       {
@@ -1043,6 +1078,7 @@ exports[`composeWeek Characterization (ohne Spieltage) > Mo/Di/So — Wochenrand
             "pattern": "pull_horizontal",
           },
         ],
+        "role": "companion",
         "variant": null,
       },
       {
@@ -1088,6 +1124,7 @@ exports[`composeWeek Characterization (ohne Spieltage) > Mo/Di/So — Wochenrand
             "pattern": "pull_vertical",
           },
         ],
+        "role": "lead",
         "variant": null,
       },
       {
@@ -1099,6 +1136,7 @@ exports[`composeWeek Characterization (ohne Spieltage) > Mo/Di/So — Wochenrand
             "pattern": "knee_dominant",
           },
         ],
+        "role": "companion",
         "variant": null,
       },
       {
@@ -1144,6 +1182,7 @@ exports[`composeWeek Characterization (ohne Spieltage) > Mo/Di/So — Wochenrand
             "pattern": "pull_horizontal",
           },
         ],
+        "role": "lead",
         "variant": null,
       },
       {
@@ -1155,6 +1194,7 @@ exports[`composeWeek Characterization (ohne Spieltage) > Mo/Di/So — Wochenrand
             "pattern": "hinge",
           },
         ],
+        "role": "companion",
         "variant": null,
       },
       {

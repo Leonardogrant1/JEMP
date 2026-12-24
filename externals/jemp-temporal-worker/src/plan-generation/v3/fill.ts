@@ -69,7 +69,11 @@ export type DayFillContext = {
   /** Reduzierte Tage (Spielwoche/Kompakt): keine Zusatzsätze, kein Auffüllen auf 90 %. */
   reduced: boolean
   /** Säulen-Level 0–3; plyo = die Säule des Plyo-Blocks am Tag (0 ohne Plyo-Block). */
-  pillar: { plyo: number; strength: number; mobility: number; conditioning: number }
+  pillar: {
+    plyo: number; strength: number; mobility: number; conditioning: number
+    /** Plyo-Säule gesamt (max. Unter-/Oberkörper) für Mini-Plyo; ≥ strength → Mini-Plyo vor Zusatzsätzen (23.12.). */
+    miniPlyo?: number
+  }
   carriesFinisher: boolean
 }
 
@@ -177,7 +181,7 @@ const quotaKeyOf = (s: Slot, env: FillEnv) => env.quotaBySlot.get(s.key) ?? s.qu
  * die Zusatz-Plätze aller Tage (für Kontingente und Schlüssel).
  */
 export function applyStep(
-  kind: FillKind | { mini: MiniPlyo },
+  kind: FillKind | { mini: MiniPlyo } | { missingLower: string },
   fill: DayFill,
   at: { weekBlock: WeekBlock; dow: number },
   ctx: DayFillContext,
@@ -216,19 +220,31 @@ export function applyStep(
     Object.fromEntries(keys.map((k) => [k, env.lookup(dimension, k)]))
 
   // Plyo-Richtung wie in quotasForSlots: Rotation überall außer auf Sprung-Plätzen im Unterkörper-Block.
-  const nextDirection = (rotationOk: boolean): string | undefined => {
+  // Mini-Plyo zählt nicht gegen die Richtungen der Plyo-Blöcke (23.12.).
+  const nextDirection = (rotationOk: boolean, withMini = false): string | undefined => {
     const counts: Record<string, number> = {}
     for (const s of weekSlots) {
+      if (s.mini && !withMini) continue
       const d = s.softDimension === 'plyo_direction' ? (env.directionBySlot?.get(s.key) ?? s.softKey) : undefined
       if (d) counts[d] = (counts[d] ?? 0) + 1
     }
     return nextQuotaKey(weightsOf('plyo_direction', DIMENSION_KEYS.plyo_direction), counts, new Set(rotationOk ? [] : ['rotational']))
   }
 
+  // Fehlendes Unterkörper-Muster des Plans (23.12.): leichte Ergänzung im Unterkörper-Block.
+  if (typeof kind === 'object' && 'missingLower' in kind) {
+    if (!blocks.some((x) => x.block_type === 'lower_strength') || md2LowerFull) return null
+    if (daySlots.some((s) => s.blockType === 'lower_strength' && s.emphasis === 'light')) return null
+    if ((fill.failedLight ?? []).includes(`lower_strength:${kind.missingLower}`)) return null
+    const dayMinutes = env.layout.placement.days.find((d) => d.day_of_week === at.dow)?.minutes ?? 0
+    const laterality = dayMinutes < SINGLE_LEG_MINUTES ? 'bilateral' as const : undefined
+    return next({ role: 'kraft', blockType: 'lower_strength', pattern: kind.missingLower, emphasis: 'light', ...(laterality ? { laterality } : {}) })
+  }
+
   if (typeof kind === 'object') {
     const variant = kind.mini === 'quick_feet_low' ? 'lower' as const : 'upper' as const
     if (daySlots.filter((s) => s.mini).length >= MINI_PLYO_MAX) return null
-    const softKey = kind.mini === 'rotation' ? 'rotational' : nextDirection(variant === 'upper')
+    const softKey = kind.mini === 'rotation' ? 'rotational' : nextDirection(variant === 'upper', true)
     return next({ role: 'plyo', blockType: 'plyo', plyoVariant: variant, mini: kind.mini, softDimension: 'plyo_direction', ...(softKey ? { softKey } : {}) }, { block_type: 'plyo', variant: 'upper' })
   }
 
@@ -390,7 +406,7 @@ export function fillDay(args: {
   let fill = emptyDayFill()
   let { minutes, exercises } = estimate(fill)
 
-  const tryStep = (kind: FillKind | { mini: MiniPlyo }): boolean => {
+  const tryStep = (kind: FillKind | { mini: MiniPlyo } | { missingLower: string }): boolean => {
     const candidate = applyStep(kind, fill, at, ctx, env, args.otherExtras)
     if (candidate === null) return false
     const { minutes: m, exercises: n } = estimate(candidate)
@@ -413,7 +429,7 @@ export function fillDay(args: {
     fill = candidate
     minutes = m
     exercises = n
-    steps.push(typeof kind === 'object' ? `mini:${kind.mini}` : kind)
+    steps.push(typeof kind === 'object' ? ('mini' in kind ? `mini:${kind.mini}` : `muster:${kind.missingLower}`) : kind)
     return true
   }
 
@@ -434,8 +450,32 @@ export function fillDay(args: {
 
   // Reduzierte Tage: keine 90-%-Untergrenze, keine Zusatzsätze (18.12.).
   const timeFill = !reducedDay(ctx)
+  // Mini-Plyo nur am Oberkörper-Tag, nie an reduzierten Tagen (MD-1/MD-2), nie für Einsteiger.
+  const miniAllowed = timeFill && !ctx.beginner && isUpperDay(blocksForWeekBlock(env.layout, at.dow, at.weekBlock))
+  // Plyo-Säule ≥ Kraft-Säule (23.12., wie das Zeit-Kürzen): Mini-Plyo vor Zusatzsätzen.
+  const miniLevel = ctx.pillar.miniPlyo ?? 0
+  let miniFirst = miniAllowed && miniLevel >= 1 && miniLevel >= ctx.pillar.strength
+  // Fehlt dem ganzen Plan (A + B) ein Unterkörper-Muster — etwa bei nur einem
+  // Unterkörper-Tag mit festem schweren Slot —, kommt es in Woche B als erster
+  // Auffüllschritt dazu (23.12.): leicht, vor Plyo und Zubehör, nur mit Zeit.
+  if (timeFill && at.weekBlock === 'B') {
+    const planSlots = [...env.baseSlots, ...args.otherExtras]
+    const lower = planSlots.filter((s) => s.role === 'kraft' && s.blockType === 'lower_strength')
+    for (const p of ['knee_dominant', 'hinge']) {
+      if (lower.length > 0 && !lower.some((s) => s.pattern === p)) tryStep({ missingLower: p })
+    }
+  }
   while (timeFill && minutes < min) {
     if (range && !setsDone && exercises >= range.min) {
+      if (miniFirst) {
+        miniFirst = false
+        let added = false
+        for (const mini of args.miniPlyo.slice(0, MINI_PLYO_MAX)) {
+          if (minutes >= target) break
+          if (tryStep({ mini })) added = true
+        }
+        if (added) continue
+      }
       if (trySets()) continue
       setsDone = true
     }
@@ -467,7 +507,7 @@ export function fillDay(args: {
   }
 
   // Mini-Plyo am Oberkörper-Tag: nur mit Restzeit, nie an reduzierten Tagen, nie für Einsteiger.
-  if (timeFill && !ctx.beginner && isUpperDay(blocksForWeekBlock(env.layout, at.dow, at.weekBlock))) {
+  if (miniAllowed) {
     for (const mini of args.miniPlyo.slice(0, MINI_PLYO_MAX)) {
       if (minutes >= target) break
       tryStep({ mini })

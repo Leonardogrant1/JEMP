@@ -6,7 +6,7 @@ import { DayPicker, type SportDayMark } from '@/components/chat-onboarding/widge
 import { GradientButton } from '@/components/chat-onboarding/widgets/gradient-button';
 import { TextAnswer } from '@/components/chat-onboarding/widgets/text-answer';
 import { JempText } from '@/components/jemp-text';
-import { intensityColor } from '@/components/plan-generation/WeekLoadSummary';
+import { intensityColor } from '@/constants/load-colors';
 import { SegmentScale } from '@/components/ui/segment-scale';
 import {
     ATHLETIC_GROUPS, fallbackSportSlug, phaseQuestionFor, type AthleticGroup,
@@ -304,6 +304,10 @@ export function SportDaysAnswer({ ctx }: Props) {
             onChange={setDays}
             marks={marks}
             locked={games}
+            lockedInfo={(day) => ({
+                title: t('chat_onboarding.locked_day_title', { day }),
+                message: t('chat_onboarding.locked_day_sport'),
+            })}
             onConfirm={() => confirm(days.filter((d) => !games.includes(d)))}
             extraOption={{ label: noTrainingLabel(t, ctx.state), onPress: () => confirm([]) }}
         />

@@ -121,6 +121,17 @@ describe('applyStep', () => {
     const two = applyStep('plyo', one, at, ctx(), capped, [])!
     expect(two.extraSlots[1].quotaKey).not.toBe('swing')
   })
+  it('Mini-Plyo zählt nicht gegen die Plyo-Richtungen des Blocks (23.12.)', () => {
+    const e = env(4)
+    const at = { weekBlock: 'A' as const, dow: 1 }
+    const alone = applyStep('plyo', emptyDayFill(), at, ctx(), e, [])!.extraSlots[0]
+    expect(alone.softKey).toBeDefined()
+    // Mini-Plyo am Oberkörper-Tag mit derselben Richtung, mehrfach: der Block-Platz bleibt gleich.
+    const mini = (i: number) => ({ role: 'plyo' as const, blockType: 'plyo', key: `A:3:plyo:${i}`, weekBlock: 'A' as const, dayOfWeek: 3, index: i,
+      plyoVariant: 'lower' as const, mini: 'quick_feet_low' as const, softDimension: 'plyo_direction' as const, softKey: alone.softKey, extra: true })
+    const withMini = applyStep('plyo', emptyDayFill(), at, ctx(), e, [mini(0), mini(1), mini(2)])!.extraSlots[0]
+    expect(withMini.softKey).toBe(alone.softKey)
+  })
   it('Kraft: erst +1 Satz, dann leichte Ergänzung; reduziert/Einsteiger ohne Sätze', () => {
     const at = { weekBlock: 'A' as const, dow: 1 }
     const set = applyStep('kraft', emptyDayFill(), at, ctx(), env(), [])!
@@ -326,5 +337,73 @@ describe('fillDay', () => {
       ctx: ctx({ beginner: true }), estimate: (f) => 55 + f.extraSlots.filter((s) => s.mini).length * 3,
     })
     expect(beginner.steps.some((s) => s.startsWith('mini'))).toBe(false)
+  })
+})
+
+describe('Mini-Plyo vor Zusatzsätzen, wenn Plyo ≥ Kraft (23.12.)', () => {
+  // Oberkörper-Tag (dow 3), Mindestzahl an Übungen erreicht → ohne Regel kämen zuerst Sätze.
+  const run = (pillar: DayFillContext['pillar'], over: Partial<DayFillContext> = {}) => fillDay({
+    at: { weekBlock: 'A', dow: 3 }, target: 60, env: env(), otherExtras: [], miniPlyo: ['rotation', 'quick_feet_low'],
+    exerciseRange: { min: 8, max: 10 }, ctx: ctx({ pillar, ...over }),
+    estimate: (f) => ({
+      minutes: 50 + f.extraSlots.filter((s) => !s.mini).length * 5 + f.extraSlots.filter((s) => s.mini).length * 3 + f.setBonus * 7,
+      exercises: 8 + f.extraSlots.length,
+    }),
+  })
+
+  it('Fußball: Plyo 2 / Kraft 2 → Mini-Plyo vor Sätzen', () => {
+    const r = run({ plyo: 0, miniPlyo: 2, strength: 2, mobility: 1, conditioning: 1 })
+    expect(r.steps.slice(0, 2)).toEqual(['mini:rotation', 'mini:quick_feet_low'])
+    expect(r.steps.indexOf('saetze') === -1 || r.steps.indexOf('saetze') > 1).toBe(true)
+  })
+
+  it('Plyo 3 / Kraft 2 → Mini-Plyo vor Sätzen', () => {
+    const r = run({ plyo: 0, miniPlyo: 3, strength: 2, mobility: 1, conditioning: 1 })
+    expect(r.steps[0]).toBe('mini:rotation')
+  })
+
+  it('Kraft 3 / Plyo 2 → unverändert Sätze zuerst', () => {
+    const r = run({ plyo: 0, miniPlyo: 2, strength: 3, mobility: 1, conditioning: 1 })
+    expect(r.steps[0]).toBe('saetze')
+  })
+
+  it('MD-1 (Tag vor dem Spiel) → kein Mini-Plyo', () => {
+    const r = run({ plyo: 0, miniPlyo: 3, strength: 2, mobility: 1, conditioning: 1 }, { dayBeforeGame: true })
+    expect(r.steps.some((s) => s.startsWith('mini:'))).toBe(false)
+  })
+
+  it('reduzierter Tag (MD-2/Spielwoche) → kein Mini-Plyo', () => {
+    const r = run({ plyo: 0, miniPlyo: 3, strength: 2, mobility: 1, conditioning: 1 }, { reduced: true })
+    expect(r.steps.some((s) => s.startsWith('mini:'))).toBe(false)
+  })
+})
+
+describe('Fehlendes Unterkörper-Muster des Plans in Woche B (23.12.)', () => {
+  // Layout: einziger Unterkörper-Block (Mo) nur mit knee_dominant → hinge fehlt dem Plan.
+  const run = (over: { weekBlock?: 'A' | 'B'; base?: number; otherExtras?: DayFill['extraSlots']; reduced?: boolean } = {}) => fillDay({
+    at: { weekBlock: over.weekBlock ?? 'B', dow: 1 }, target: 60, env: env(4), otherExtras: over.otherExtras ?? [], miniPlyo: [],
+    ctx: ctx({ reduced: over.reduced ?? false }), estimate: estimateOf(over.base ?? 40),
+  })
+
+  it('Woche B: leichte Ergänzung des fehlenden Musters als erster Schritt, vor Plyo', () => {
+    const r = run()
+    expect(r.steps[0]).toBe('muster:hinge')
+    expect(r.fill.extraSlots[0]).toMatchObject({ role: 'kraft', blockType: 'lower_strength', pattern: 'hinge', emphasis: 'light' })
+    expect(r.steps).toContain('plyo')
+  })
+
+  it('Woche A: kein Muster-Schritt (A/B-Abwechslung nur im Begleitbereich)', () => {
+    expect(run({ weekBlock: 'A' }).steps).not.toContain('muster:hinge')
+  })
+
+  it('Muster schon im Plan (leichte Ergänzung in Woche A) → kein Muster-Schritt', () => {
+    const aLight = { key: 'A:1:lower_strength:1', weekBlock: 'A', dayOfWeek: 1, index: 1, extra: true,
+      role: 'kraft', blockType: 'lower_strength', pattern: 'hinge', emphasis: 'light' } as DayFill['extraSlots'][number]
+    expect(run({ otherExtras: [aLight] }).steps.some((s) => s.startsWith('muster:'))).toBe(false)
+  })
+
+  it('reduzierter Tag oder keine Zeit (über 105 %) → kein Muster-Schritt', () => {
+    expect(run({ reduced: true }).steps.some((s) => s.startsWith('muster:'))).toBe(false)
+    expect(run({ base: 60 }).steps.some((s) => s.startsWith('muster:'))).toBe(false)
   })
 })

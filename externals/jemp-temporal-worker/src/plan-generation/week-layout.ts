@@ -1,33 +1,24 @@
 // Deterministic week-layout engine (spec §2.1, §2.9). Pure: no IO, no Date.
 // Wired into the pipeline in Phase 2b behind the set_by_wizard gate.
-// ⚠️ SYNC MIRROR: lib/week-allocation.ts (App) spiegelt allocateDays/
-// effectiveSpeedLevel/Caps für die Tage-Step-Zusammensetzung — beide ändern!
+// Tag-Entscheidung (welche Tage, als was, was entfällt) liegt in ./day-plan —
+// geteilt mit der App (Picker/Coach), Spec 2026-12-24-spieltag-sperre.
 
-/** Forward distance in days from `from` to `to` on the circular week (1=Mon..7=Sun). */
-export function circularDayDistance(from: number, to: number): number {
-  return ((to - from) % 7 + 7) % 7
-}
+import {
+  allocateDays, assignDays, circularDayDistance, effectiveSpeedLevel,
+  type DayAllocation, type DayPlanInput, type PillarLevels, type PillarSlug, type SpeedCarrier,
+} from './day-plan'
+export { allocateDays, circularDayDistance, effectiveSpeedLevel }
+export type { DayAllocation, PillarLevels, PillarSlug, SpeedCarrier }
 
 import type { WeeklySchedule } from './types'
-import { WORKOUT_DAY_CAP, MIN_WORKOUT_DAYS, WORKOUT_BLOCK_SEQUENCE, BLOCK_MINUTES, blockMinutes, MAINTENANCE_DOSE_FACTOR, COMPACT_SESSION_THRESHOLD_MINUTES, INTEGRATED_SPRINT_BLOCK_MINUTES, CONDITIONING_FINISHER_MINUTES, DROP_PRIORITY, BLOCK_TO_PILLAR, estimateMinutes } from './week-layout-constants'
+import { WORKOUT_BLOCK_SEQUENCE, BLOCK_MINUTES, blockMinutes, MAINTENANCE_DOSE_FACTOR, COMPACT_SESSION_THRESHOLD_MINUTES, INTEGRATED_SPRINT_BLOCK_MINUTES, CONDITIONING_FINISHER_MINUTES, DROP_PRIORITY, BLOCK_TO_PILLAR, estimateMinutes } from './week-layout-constants'
 import { composeWeek, gameProtectionFor } from './v2/composition'
 import type { PullRatio } from './v2/strength-balance'
 
 export type NewSessionType = 'training' | 'speed' | 'mobility' | 'conditioning'
-export type PillarSlug =
-  | 'strength' | 'lower_body_plyometrics' | 'upper_body_plyometrics'
-  | 'sprints' | 'cod' | 'conditioning' | 'mobility'
-export type PillarLevels = Partial<Record<PillarSlug, 1 | 2 | 3>>
 
-export type WeekLayoutInput = {
-  available_days: number[]
+export type WeekLayoutInput = DayPlanInput & {
   weekly_schedule: WeeklySchedule
-  load_profile: 'low' | 'medium' | 'high'
-  pillar_levels: PillarLevels
-  sprints_covered_by_club: boolean
-  /** Global preferred session duration (minutes); per-day overrides win. */
-  session_minutes: number
-  day_minutes?: Array<{ day_of_week: number; minutes: number }>
   /** Sportgruppe (z. B. 'team_sports', 'combat_sports') für den Spielfenster-
    *  Schutz der Lead-Zuweisung (composeWeek); fehlt = Default (Lower, 3 Tage). */
   sport_group_name?: string | null
@@ -38,64 +29,6 @@ export type WeekLayoutInput = {
   /** Tage, deren Umgebung echte Sprints erlaubt (Outdoor oder keine Tages-
    *  Umgebung gesetzt). Fehlt das Feld, gelten alle Tage als sprinttauglich.
    *  Weiche Präferenz: 72h-Regel und Legalität gewinnen immer. */
-}
-
-export type SpeedCarrier = 'standalone' | 'integrated' | 'micro' | 'none'
-export type DayAllocation = {
-  workouts: number
-  speed_days: number
-  conditioning_day: boolean
-  mobility_day: boolean
-  carrier: SpeedCarrier
-}
-
-/** max(sprint level, cod level); club sprint training damps sprints to 1, never cod (spec §2.1a). */
-export function effectiveSpeedLevel(pillars: PillarLevels, sprintsCoveredByClub: boolean): 0 | 1 | 2 | 3 {
-  const sprint = Math.min(pillars.sprints ?? 0, sprintsCoveredByClub ? 1 : 3)
-  return Math.max(sprint, pillars.cod ?? 0) as 0 | 1 | 2 | 3
-}
-
-export function allocateDays(input: WeekLayoutInput): DayAllocation {
-  const cap = WORKOUT_DAY_CAP[input.load_profile]
-  const days = input.available_days.length
-  let workouts = Math.min(cap, days)
-  let spare = days - workouts
-
-  const speedLevel = effectiveSpeedLevel(input.pillar_levels, input.sprints_covered_by_club)
-  let speedDays = 0
-  let carrier: SpeedCarrier = speedLevel === 0 ? 'none' : 'micro'
-
-  // Sprints immer standalone (QA 09.10.): ist kein eigener Tag frei, bleibt es
-  // bei der CNS-Mikro-Dosis im Warmup — nie ein integrierter Sprint-Block in
-  // einer Workout-Session.
-  if (speedLevel === 3) {
-    if (workouts - 1 >= MIN_WORKOUT_DAYS) {
-      workouts -= 1
-      spare += 1
-    }
-    if (spare > 0) { speedDays = 1; spare -= 1; carrier = 'standalone' }
-    else carrier = 'micro' // 2-day edge case: keine Standalone möglich → Mikro-Dosis
-    if (carrier === 'standalone' && spare > 0) { speedDays += 1; spare -= 1 } // second day: surplus only
-  } else if (speedLevel === 2) {
-    if (spare > 0) { speedDays = 1; spare -= 1; carrier = 'standalone' }
-    else carrier = 'micro'
-  }
-
-  // Conditioning own day (damping §2.2): level 2 only at low weekly load;
-  // level 3 is a deliberate signal (e.g. combat-sport preset) and PIERCES the
-  // damping at any load. Speed drew its surplus days first — speed wins the
-  // shared spare day, conditioning falls back to the finisher.
-  const conditioningLevel = input.pillar_levels.conditioning ?? 0
-  let conditioningDay = false
-  if (spare > 0 && (conditioningLevel === 3 || (conditioningLevel === 2 && input.load_profile === 'low'))) {
-    conditioningDay = true
-    spare -= 1
-  }
-
-  // Mobility floats on rest days — no cost against available_days (fatigue 0).
-  const mobilityDay = (input.pillar_levels.mobility ?? 0) >= 2
-
-  return { workouts, speed_days: speedDays, conditioning_day: conditioningDay, mobility_day: mobilityDay, carrier }
 }
 
 export type PlacedDay = {
@@ -149,54 +82,14 @@ export function placeWeek(input: WeekLayoutInput, allocation: DayAllocation): We
   // window, it is used with a note (72h protection outranks post-game comfort).
   const speedLegal = (day: number) => gameFwd(day) >= 3 && !gameDays.includes(day)
 
-  let carrier = allocation.carrier
-  let speedDayCount = allocation.speed_days
-  // Sanitize: game/tournament days are never schedulable, even if the user
-  // left them toggled "available" (review C2 — heavy squats on match day).
-  const pool = [...input.available_days].filter((d) => !gameDays.includes(d)).sort((a, b) => a - b)
-  for (const d of input.available_days) if (gameDays.includes(d)) {
-    notes.push(`Tag ${d} ist Spiel-/Turniertag — aus den Trainingstagen entfernt`)
-  }
-
-  // 1. Speed days: legal days; avoid post-game days, then shortest minutes
-  // first. (Sprint-Env-Fix 09.10.: die Session ist immer outdoor — eine
-  // "sprinttaugliche" Tages-Umgebung gibt es nicht mehr als Kriterium.)
-  const speedDays: number[] = []
-  if (speedDayCount > 0) {
-    const legal = pool.filter(speedLegal).sort((a, b) =>
-      (dayAfterGame(a) ? 1 : 0) - (dayAfterGame(b) ? 1 : 0) ||
-      minutesFor(input, a) - minutesFor(input, b) || a - b)
-    while (speedDayCount > 0 && legal.length > 0) {
-      const d = legal.shift()!
-      speedDays.push(d)
-      if (dayAfterGame(d)) notes.push(`Speed: Tag ${d} liegt direkt nach einem Spiel — einziges legales Fenster`)
-      pool.splice(pool.indexOf(d), 1)
-      speedDayCount -= 1
-    }
-    if (speedDays.length === 0) {
-      // Sprints bleiben standalone — kein legales Fenster → nur Mikro-Dosis (QA 09.10.)
-      carrier = 'micro'
-      notes.push('Speed: kein legales Fenster (72h-Regel) — Standalone zu micro degradiert')
-    } else if (speedDayCount > 0) {
-      notes.push(`Speed: ${speedDayCount} reservierte(r) Speed-Tag(e) ohne legales Fenster — Tag bleibt frei`)
-    }
-  }
-
-  // 2. Conditioning day: never the day before a game; prefer a short day.
-  let conditioningDay: number | null = null
-  if (allocation.conditioning_day) {
-    const legal = pool.filter((d) => gameDays.every((g) => circularDayDistance(d, g) !== 1))
-      .sort((a, b) => minutesFor(input, a) - minutesFor(input, b) || a - b)
-    if (legal.length > 0) { conditioningDay = legal[0]; pool.splice(pool.indexOf(legal[0]), 1) }
-    else notes.push('Conditioning: kein legaler Tag (Spieltag-Nähe) — entfällt diese Woche')
-  }
-
-  // Workout-cap guard (review C1): leftover reserved days — unplaceable speed
-  // days, stripped game days etc. — must become REST, never extra workouts.
-  while (pool.length > allocation.workouts) {
-    const freed = pool.pop()!
-    notes.push(`Tag ${freed} bleibt frei — Workout-Cap (${allocation.workouts}) erreicht`)
-  }
+  // 1./2. Sprint-, Konditions- und Kraft-Tage aus der geteilten Tag-Vorschau
+  //       (Spieltage raus, Umwandlung, Streichen nach Lage — kein pool.pop()).
+  const assignment = assignDays(input, allocation)
+  const carrier = assignment.carrier
+  const speedDays = assignment.speedDays
+  const conditioningDay = assignment.conditioningDay
+  const pool = assignment.trainingDays
+  notes.push(...assignment.notes)
 
   // 3. Remaining pool = training days. Heavy lower: ≥72h before the game
   //    (hard, falls back if impossible), far from the speed day (48h,
@@ -312,6 +205,8 @@ export type PlannedWorkoutBlock = {
   patterns?: BlockPattern[]
   /** Plyo: diese Power-Arten nicht (MD-2 ohne Max-Sprünge, v2/match-day.ts). */
   exclude_power_kinds?: string[]
+  /** Kraftblock: Haupt- (lead) oder Begleitblock (companion) der Session — gesetzt in composeWeek. */
+  role?: 'lead' | 'companion'
 }
 
 export function planWorkoutBlocks(placement: WeekPlacement): Map<number, PlannedWorkoutBlock[]> {
@@ -351,11 +246,23 @@ export type FinalWorkout = {
 // braucht es für die Slack-bewusste Fokus-Platzierung; Re-Export für Bestand).
 export { estimateMinutes } from './week-layout-constants'
 
-// Composition-Rework (§3.2): applyScalingLevers ist auf einen Minuten-Sanity-
-// Clamp reduziert — composeWeek liefert bereits schlanke Sessions, hier wird nur
-// gedroppt, falls die Blöcke das Zeitbudget doch sprengen. Geschützt: warmup,
-// cooldown und der Primary (emphasis 'heavy'). Drop-Reihenfolge: verzichtbarste
-// zuerst (conditioning → optional → accessory → core → plyo → Komplement-Kraft).
+// Composition-Rework (§3.2): applyScalingLevers ist ein Minuten-Sanity-Clamp —
+// composeWeek liefert bereits schlanke Sessions, hier wird nur gekürzt, falls die
+// Blöcke das Zeitbudget doch sprengen.
+// Zeit-Kürzen nach Säulen-Level (23.12., Spec docs/superpowers/specs/
+// 2026-12-23-time-drop-priority-design.md): die Säule mit dem höheren Level fällt
+// zuletzt. Je Iteration genau eine Aktion, sonst Abbruch:
+//   X = verzichtbarster Nicht-Kraftblock (Säulen-Level, dann SANITY_DROP_ORDER),
+//   Ls = Kraft-Level (fehlend = 0).
+//   1. Level(X) = 0 oder Level(X) < Ls          → X fällt.
+//   2. sonst schrumpfbarer Kraftblock vorhanden → auf 1 Muster kürzen (Note,
+//      kein dropped-Eintrag). upper_strength behält das Pull-Muster, sonst das erste.
+//   3. Level(X) > Ls und Kraftblock streichbar  → Kraftblock fällt (companion vor lead).
+//   4. sonst (Gleichstand / nichts mehr an Kraft frei) → X fällt.
+//   Ohne Nicht-Kraftblock: streichbarer Kraftblock fällt wie bisher, OHNE Schrumpfen
+//   (Anti-Ziel: Kraft > Rest ändert sich nicht).
+// Immer geschützt (weder gekürzt noch gestrichen): warmup, cooldown, emphasis
+// 'heavy', der letzte Kraftblock. Ohne role gilt heavy = lead, sonst companion.
 const SANITY_DROP_ORDER: WorkoutBlockType[] =
   ['conditioning', 'optional', 'accessory', 'core', 'plyo', 'upper_strength', 'lower_strength', 'pull', 'push', 'lower_body']
 
@@ -364,8 +271,7 @@ export function applyScalingLevers(
   pillarLevels: PillarLevels = {},
 ): { workouts: FinalWorkout[]; notes: string[] } {
   // Fokus-Schutz (QA 18.10.): Säulen-Level graduell in die Drop-Reihenfolge —
-  // Blöcke niedriger Säulen fallen zuerst (Core/Accessory/Optional = 0),
-  // Kraft bleibt hinter allem (User-Invariante: Kraft ist das Fundament).
+  // Blöcke niedriger Säulen fallen zuerst (Core/Accessory/Optional = 0).
   const pillarLevelFor = (b: PlannedWorkoutBlock): number => {
     if (b.block_type === 'plyo') {
       if (b.variant === 'upper') return pillarLevels.upper_body_plyometrics ?? 0
@@ -375,6 +281,20 @@ export function applyScalingLevers(
     if (b.block_type === 'conditioning') return pillarLevels.conditioning ?? 0
     return 0
   }
+  const strengthLevel = pillarLevels.strength ?? 0
+  const STRENGTH_TYPES = new Set<WorkoutBlockType>(['lower_strength', 'upper_strength', 'push', 'pull', 'lower_body'])
+  const sanityIdx = (b: PlannedWorkoutBlock) =>
+    SANITY_DROP_ORDER.indexOf(b.block_type) === -1 ? 99 : SANITY_DROP_ORDER.indexOf(b.block_type)
+  // Ohne role (Altdaten/Tests): heavy = lead, sonst companion.
+  const roleRank = (b: PlannedWorkoutBlock) => ((b.role ?? (b.emphasis === 'heavy' ? 'lead' : 'companion')) === 'lead' ? 1 : 0)
+  const strengthOrder = (a: PlannedWorkoutBlock, b: PlannedWorkoutBlock) =>
+    (roleRank(a) - roleRank(b)) || (sanityIdx(a) - sanityIdx(b))
+  const shrunkPatterns = (b: PlannedWorkoutBlock): BlockPattern[] => {
+    const ps = b.patterns ?? []
+    const keep = (b.block_type === 'upper_strength' ? ps.find((p) => p.pattern.startsWith('pull')) : undefined) ?? ps[0]
+    return [keep]
+  }
+
   const notes: string[] = []
   const workouts: FinalWorkout[] = []
   for (const day of placement.days.filter((d) => d.session_type === 'training')) {
@@ -385,24 +305,45 @@ export function applyScalingLevers(
     // Kraft-Floor (Spec 2026-10-10 §3.2, Review-Fix): am Säulen-Lead-Tag ist der
     // Kraft-Lead bewusst 'normal' — der letzte Kraftblock der Session darf dem
     // Minuten-Clamp trotzdem nie zum Opfer fallen.
-    const STRENGTH_TYPES = new Set<WorkoutBlockType>(['lower_strength', 'upper_strength', 'push', 'pull', 'lower_body'])
     const isLastStrength = (b: PlannedWorkoutBlock) =>
       STRENGTH_TYPES.has(b.block_type) && blocks.filter((x) => STRENGTH_TYPES.has(x.block_type)).length === 1
+    const strengthCandidates = () => blocks.filter((b) =>
+      STRENGTH_TYPES.has(b.block_type) && !isProtected(b) && !isLastStrength(b))
+    // Schrumpfbar: ≥ 2 Muster und das Kürzen spart tatsächlich Minuten
+    // (blockMinutes skaliert nur lower_/upper_strength nach Musterzahl).
+    const shrinkable = () => strengthCandidates()
+      .filter((b) => (b.patterns?.length ?? 0) >= 2 && blockMinutes({ ...b, patterns: shrunkPatterns(b) }) < blockMinutes(b))
+      .sort(strengthOrder)
+    const drop = (victim: PlannedWorkoutBlock) => {
+      blocks.splice(blocks.indexOf(victim), 1)
+      dropped.push({ block_type: victim.block_type, reason: 'time' })
+    }
 
     const compact = day.minutes <= COMPACT_SESSION_THRESHOLD_MINUTES
     const over = () => estimateMinutes(blocks, day.dose, day.carries_sprint_block, day.carries_conditioning_finisher, compact) > day.minutes
     while (over()) {
-      const droppable = blocks.filter((b) => !isProtected(b) && !isLastStrength(b))
-      if (droppable.length === 0) break
-      const sanityIdx = (b: PlannedWorkoutBlock) =>
-        SANITY_DROP_ORDER.indexOf(b.block_type) === -1 ? 99 : SANITY_DROP_ORDER.indexOf(b.block_type)
-      droppable.sort((a, b) =>
-        ((STRENGTH_TYPES.has(a.block_type) ? 1 : 0) - (STRENGTH_TYPES.has(b.block_type) ? 1 : 0)) ||
-        (pillarLevelFor(a) - pillarLevelFor(b)) ||
-        (sanityIdx(a) - sanityIdx(b)))
-      const victim = droppable[0]
-      blocks.splice(blocks.indexOf(victim), 1)
-      dropped.push({ block_type: victim.block_type, reason: 'time' })
+      const nonStrength = blocks
+        .filter((b) => !isProtected(b) && !STRENGTH_TYPES.has(b.block_type))
+        .sort((a, b) => (pillarLevelFor(a) - pillarLevelFor(b)) || (sanityIdx(a) - sanityIdx(b)))
+      const x = nonStrength[0]
+      if (x) {
+        const lx = pillarLevelFor(x)
+        if (lx === 0 || lx < strengthLevel) { drop(x); continue }
+        const toShrink = shrinkable()[0]
+        if (toShrink) {
+          blocks[blocks.indexOf(toShrink)] = { ...toShrink, patterns: shrunkPatterns(toShrink) }
+          notes.push(`Tag ${day.day_of_week}: ${toShrink.block_type} auf 1 Muster gekürzt (Zeit)`)
+          continue
+        }
+        const strengthVictim = lx > strengthLevel ? strengthCandidates().sort(strengthOrder)[0] : undefined
+        drop(strengthVictim ?? x)
+        continue
+      }
+      // Kein Nicht-Kraftblock mehr: exakt wie bisher (nur SANITY_DROP_ORDER),
+      // ohne Schrumpfen und ohne companion-Vorrang.
+      const strengthVictim = strengthCandidates().sort((a, b) => sanityIdx(a) - sanityIdx(b))[0]
+      if (!strengthVictim) break
+      drop(strengthVictim)
     }
 
     const estimated = estimateMinutes(blocks, day.dose, day.carries_sprint_block, day.carries_conditioning_finisher, compact)

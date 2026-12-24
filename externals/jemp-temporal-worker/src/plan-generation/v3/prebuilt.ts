@@ -201,6 +201,7 @@ export function buildPrebuiltForBlock(input: PrebuiltBlockInput): { sessions: Pl
         format: input.formatByDay.get(dow), planCount: seed.planCount,
         sportGroup: input.sportGroup, runAnchor: input.runAnchorForDay(dow),
         order: orderFor(dow, 'conditioning'),
+        familyOf: dayFamily,
       })
       if (r) {
         sessions.push(input.fill ? fillConditioningSession(r.session, day.minutes, input.fill.meta) : r.session)

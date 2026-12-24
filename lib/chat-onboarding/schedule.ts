@@ -1,6 +1,9 @@
-import { computeLoadProfile, maxWorkoutDays, MIN_WORKOUT_DAYS } from '@/lib/load-profile';
+import {
+    gameDaysOf, maxUsableDays, minWorkoutDays, planDays,
+    type DayPlanInput, type DropPosition, type PillarLevels,
+} from '@/externals/jemp-temporal-worker/src/plan-generation/day-plan';
+import { computeLoadProfile } from '@/lib/load-profile';
 import type { PillarLevel } from '@/lib/pillar-budget';
-import { extraSessionAllowance } from '@/lib/week-allocation';
 import type { WeeklySchedule, WeeklyScheduleSession } from '@/types/user-data';
 
 /** Default-Intensität eines neuen Sport-Tags, wie im sport-day-editor (jeder Typ). */
@@ -35,22 +38,55 @@ export function buildWeeklySchedule(
     return { sessions, notes: null };
 }
 
-/** Gleiche Grenzen wie workout-prefs-step: MIN_WORKOUT_DAYS … Workout-Cap + Session-Allowance. */
+type DayPlanBase = Omit<DayPlanInput, 'available_days'>;
+
+function dayPlanBase(weekly: WeeklySchedule, pillarLevels: PillarLevel[], sprintsCovered: boolean): DayPlanBase {
+    return {
+        weekly_schedule: { sessions: weekly.sessions },
+        load_profile: computeLoadProfile(weekly.sessions).load_profile,
+        pillar_levels: Object.fromEntries(pillarLevels.map((l) => [l.slug, l.level])) as PillarLevels,
+        sprints_covered_by_club: sprintsCovered,
+        // Dauern ändern nie, ob ein Tag gestrichen wird (Test: chat-onboarding-logic)
+        session_minutes: 60,
+    };
+}
+
+export type WorkoutDayLimits = { min: number; max: number; locked: number[] };
+
+function limitsOf(base: DayPlanBase): WorkoutDayLimits {
+    const max = maxUsableDays(base);
+    return { min: Math.min(minWorkoutDays(base.load_profile), max), max, locked: gameDaysOf(base.weekly_schedule) };
+}
+
+/** Grenzen der Tage-Wahl aus der Generator-Vorschau; locked = Spiel- und Turniertage. */
+export function workoutDayLimits(weekly: WeeklySchedule, pillarLevels: PillarLevel[], sprintsCovered: boolean): WorkoutDayLimits {
+    return limitsOf(dayPlanBase(weekly, pillarLevels, sprintsCovered));
+}
+
+export type WorkoutDaysRejection = { ok: false; min: number; max: number } & (
+    | { reason: 'no_free_day' | 'too_few' | 'too_many' }
+    | { reason: 'locked_day'; day: number }
+    | { reason: 'dropped'; day: number; position: DropPosition }
+);
+
+/** ok = der Generator plant genau diese Tage und streicht keinen. */
 export function validateWorkoutDays(
     days: number[],
     weekly: WeeklySchedule,
     pillarLevels: PillarLevel[],
     sprintsCovered: boolean,
-): { ok: true } | { ok: false; reason: 'too_few' | 'too_many'; min: number; max: number } {
-    const loadProfile = computeLoadProfile(weekly.sessions).load_profile;
-    const pillarLevelMap: Record<string, 1 | 2 | 3> = {};
-    pillarLevels.forEach((l) => { pillarLevelMap[l.slug] = l.level; });
-    const allowance = extraSessionAllowance({ loadProfile, pillarLevels: pillarLevelMap, sprintsCoveredByClub: sprintsCovered });
-    const max = maxWorkoutDays(loadProfile) + allowance;
-    const min = MIN_WORKOUT_DAYS;
-    const count = new Set(days).size;
-    if (count < min) return { ok: false, reason: 'too_few', min, max };
-    if (count > max) return { ok: false, reason: 'too_many', min, max };
+): { ok: true } | WorkoutDaysRejection {
+    const base = dayPlanBase(weekly, pillarLevels, sprintsCovered);
+    const { min, max, locked } = limitsOf(base);
+    const selected = [...new Set(days)].sort((a, b) => a - b);
+    if (max === 0) return { ok: false, reason: 'no_free_day', min, max };
+    const lockedDay = selected.find((d) => locked.includes(d));
+    if (lockedDay !== undefined) return { ok: false, reason: 'locked_day', day: lockedDay, min, max };
+    if (selected.length < min) return { ok: false, reason: 'too_few', min, max };
+    if (selected.length > max) return { ok: false, reason: 'too_many', min, max };
+    for (const d of planDays({ ...base, available_days: selected }).dropped) {
+        if (d.reason === 'load_limit') return { ok: false, reason: 'dropped', day: d.day_of_week, position: d.position, min, max };
+    }
     return { ok: true };
 }
 

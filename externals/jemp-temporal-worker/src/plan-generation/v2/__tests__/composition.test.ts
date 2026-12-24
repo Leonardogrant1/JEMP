@@ -391,3 +391,24 @@ describe('Führender Unterkörper-Block: zweites Muster als normal (03.12.)', ()
     expect(lead([0, 3])).toHaveLength(0)
   })
 })
+
+describe('composeWeek role-Markierung (Zeit-Kürzen nach Prio, Task 2)', () => {
+  it('composeWeek markiert Kraftblöcke als lead/companion', () => {
+    const cases = [
+      composeWeek({ trainingDays: [trainingDay(3, 30)], pillarLevels: { strength: 2, lower_body_plyometrics: 3 }, hasSpeedSession: false }),
+      // 2 Tage à 60 Min: Tag 1 Lower-Lead, Tag 2 Upper-Lead
+      composeWeek({ trainingDays: [trainingDay(2, 60), trainingDay(4, 60)], pillarLevels: {}, hasSpeedSession: false }),
+    ]
+    let sawUpperLead = false
+    for (const week of cases) {
+      for (const blocks of week.values()) {
+        const strength = contentOf(blocks).filter(isStrength)
+        const leads = strength.filter((b) => b.role === 'lead')
+        expect(leads).toHaveLength(1)
+        for (const b of strength.filter((s) => s !== leads[0])) expect(b.role).toBe('companion')
+        if (leads[0].block_type === 'upper_strength') sawUpperLead = true
+      }
+    }
+    expect(sawUpperLead).toBe(true)
+  })
+})

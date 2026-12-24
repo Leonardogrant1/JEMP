@@ -18,7 +18,7 @@ export function topicOf(nodeId: string): PlanTopic | null {
     return PLAN_TOPICS.find((t) => TOPIC_NODES[t].includes(nodeId)) ?? null;
 }
 
-/** Trainingstage passen nicht mehr zur (neuen) Sportwoche — gleiche Grenzen wie im Chat-Onboarding. */
+/** Trainingstage passen nicht mehr zur (neuen) Sportwoche (Spieltag, Limit, Lage) — gleiche Prüfung wie im Chat-Onboarding. */
 export function scheduleInvalid(s: OnboardingState): boolean {
     return !validateWorkoutDays(
         s.preferred_workout_days ?? [],

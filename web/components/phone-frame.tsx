@@ -40,8 +40,13 @@ export function PhoneFrame({
   priority = false,
   sizes = "320px",
   children,
+  style,
+  android = false,
 }: {
   screen: string;
+  style?: React.CSSProperties;
+  /** Kamera-Loch statt Dynamic Island (Play-Store-Screenshots) */
+  android?: boolean;
   alt: string;
   className?: string;
   priority?: boolean;
@@ -53,6 +58,7 @@ export function PhoneFrame({
   return (
     <div
       className={`relative aspect-[1206/2622] rounded-[14%/6.5%] bg-[#1c1f26] p-[3.2%] shadow-[0_40px_80px_-20px_rgba(0,0,0,0.8),0_0_0_1px_rgba(255,255,255,0.12),inset_0_0_0_1px_rgba(255,255,255,0.06)] ${className}`}
+      style={style}
     >
       <div className="relative h-full w-full overflow-hidden rounded-[11.5%/5.3%] bg-black">
         {src ? (
@@ -60,8 +66,13 @@ export function PhoneFrame({
         ) : (
           (children ?? <Placeholder label={alt} />)
         )}
-        {/* Dynamic Island */}
-        <div className="absolute left-1/2 top-[1.6%] h-[3.4%] w-[30%] -translate-x-1/2 rounded-full bg-black" />
+        {android ? (
+          /* Kamera-Loch */
+          <div style={{ position: "absolute", left: "50%", top: "1.9%", width: "3.6%", aspectRatio: "1", transform: "translateX(-50%)", borderRadius: "50%", background: "#000", boxShadow: "0 0 0 2px #111" }} />
+        ) : (
+          /* Dynamic Island */
+          <div className="absolute left-1/2 top-[1.6%] h-[3.4%] w-[30%] -translate-x-1/2 rounded-full bg-black" />
+        )}
       </div>
     </div>
   );

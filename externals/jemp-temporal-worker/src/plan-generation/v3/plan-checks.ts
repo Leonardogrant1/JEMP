@@ -25,6 +25,9 @@ export type PlanChecksContext = {
    *  dieselbe Übung an einem weiteren Tag der Wochenvorlage. Zweimal am selben
    *  Tag bleibt immer ein Verstoß. */
   allowedRepeats?: Array<{ slug: string; dayOfWeek: number }>
+  /** Slug → Kraftmuster der Übung (exercises.strength_pattern). Für leichte
+   *  Ergänzungen, die ohne assigned_pattern gespeichert werden (23.12.). */
+  strengthPatternBySlug?: Record<string, string | null>
   /** Slug → Familie (dayFamily). Fehlt die Map, entfällt der Familien-Check. */
   familyBySlug?: Record<string, string>
 }
@@ -185,10 +188,11 @@ export function checkPlanProperties(sessions: CheckedSession[], ctx: PlanChecksC
   }
 
   // 4b. Unterkörper-Kraft hat Hinge UND Knie im Plan (Task 28). Ein Muster ohne
-  //     Kandidaten (gestrichener Slot) ist entschuldigt.
+  //     Kandidaten (gestrichener Slot) ist entschuldigt. Leichte Ergänzungen
+  //     (ohne assigned_pattern) zählen mit dem Muster der Übung (23.12.).
   const lowerPatterns = new Set(training.flatMap((s) => s.blocks
     .filter((b) => b.block_type === 'lower_strength')
-    .flatMap((b) => b.exercises.map((e) => extras(e).assigned_pattern))))
+    .flatMap((b) => b.exercises.map((e) => extras(e).assigned_pattern ?? ctx.strengthPatternBySlug?.[e.exercise_slug] ?? null))))
   const lowerStricken = (ctx.strickenSlotKeys ?? []).some((k) => k.includes(':lower_strength:'))
   if (lowerPatterns.size > 0 && !lowerStricken) {
     for (const p of ['hinge', 'knee_dominant']) {

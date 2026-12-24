@@ -7,14 +7,10 @@ const en = {
     'block_type.cooldown': 'Cool-Down',
 
     // ── Categories (slugs from categories table) ─────────────────────────
-    'pillars.title': 'Your priorities',
-    'pillars.subtitle': 'Every pillar stays in your training — put your focus points on what matters most to you.',
     'pillars.budget': '{{spent}} of {{budget}} focus points spent',
     'pillars.level_1': 'Maintain',
     'pillars.level_2': 'Focus',
     'pillars.level_3': 'Priority',
-    'pillars.load_error': 'Could not load your pillars.',
-    'pillars.load_retry': 'Tap to retry',
     'pillars.budget_full': 'All focus points spent — take one from another pillar first.',
     'pillars.hint_sprint_level3': 'One of your training days becomes a sprint session.',
     'pillars.hint_sprint_level2': 'If your week has room, a sprint session is added.',
@@ -31,14 +27,6 @@ const en = {
     'sprint_context.distance_20_40m_example': 'Counter-attacks down the wing, tracking back',
     'sprint_context.distance_over_40m': 'Over 40 m',
     'sprint_context.distance_over_40m_example': 'Track & field, long balls, deep routes',
-    'week_composition.workouts': '{{count}} workouts',
-    'week_composition.speed_days': '{{count}} sprint session',
-    'week_composition.speed_days_plural': '{{count}} sprint sessions',
-    'week_composition.conditioning_day': '1 conditioning session',
-    'week_composition.mobility': 'Mobility on a rest day',
-    'week_composition.sprint_integrated': 'Sprints integrated into workouts',
-    'day_duration.title': 'Duration on this day',
-    'day_duration.standard': 'Standard ({{minutes}} min)',
     'category.strength': 'Strength',
     'category.jumps': 'Jumps',
     'category.lower_body_plyometrics': 'Lower Body Power',
@@ -164,7 +152,6 @@ const en = {
     'block_type.rotation': 'Rotation',
     'block_type.core': 'Core',
     'day_duration.short_hint': 'Short sessions may skip supplementary work. Strength and your focus areas take priority.',
-    'plan.speed_micro_hint': "Your sprint/COD focus won't get its own speed session this week — it runs as a short technique dose in the warm-up. Add another training day to fit a real speed session.",
     'block_type.plyo': 'Power',
     'block_type.plyo_upper': 'Upper-Body Power',
     'block_type.sprint': 'Sprints',
@@ -261,22 +248,8 @@ const en = {
     'ui.plan_completed_assessment_nudge': 'Redo your assessments to see your level progress',
     'ui.plan_completed_home_body': 'Your current plan is complete. Check your results and start your next one.',
     'ui.plan_completed_home_cta': 'Go to plan',
-    'ui.plan_generate_confirm_title': 'Create a new plan',
-    'ui.plan_generate_confirm_body': 'Your next plan will be created based on your current performance data.',
-    'ui.new_plan_keep_settings': 'Use current settings',
-    'ui.new_plan_keep_settings_desc': 'Training days, goals and equipment stay as they are.',
-    'ui.new_plan_edit_settings': 'Adjust settings',
-    'ui.new_plan_edit_settings_desc': 'Review training days, goals and more before generating.',
     'ui.plan_generate_start_error': 'Couldn\'t start plan generation. Please try again.',
     'ui.today': 'TODAY',
-    'ui.done': 'Done',
-    'plan.sport_day_clear': 'Clear day',
-    'plan.week_load_label': 'Weekly load',
-    'plan.week_load_low': 'Low',
-    'plan.week_load_medium': 'Medium',
-    'plan.week_load_high': 'High',
-    'plan.week_load_disclaimer': 'High sport load — your JEMP sessions will be scaled down accordingly.',
-    'plan.week_load_info_body': 'Each sport session counts 1–5 points depending on its intensity. The total is your weekly load: low (up to 4), medium (up to 10), high (11+). With a high load, JEMP automatically scales down your sessions to keep recovery and progress in balance.',
     'ui.got_it': 'Got it',
     'ui.show_more': 'Show more',
     'ui.duration': 'Duration',
@@ -583,7 +556,6 @@ const en = {
     'ui.settings': 'Settings',
     'ui.sport': 'Sport',
     'ui.sport_subtitle': 'Your main sport',
-    'ui.new_plan': 'Create new plan',
     'ui.new_plan_subtitle': 'Generate a personalized training plan',
     'ui.available_equipment': 'Environment & equipment',
     'ui.available_equipment_subtitle': 'Tell us what you have access to',
@@ -740,36 +712,15 @@ const en = {
     // ── Onboarding ───────────────────────────────────────────────────────
     // welcome-step
     'onboarding.welcome_eyebrow': 'WELCOME TO JEMP',
-    'onboarding.welcome_title': "Your personal athletic coach.",
-    'onboarding.welcome_subtitle': 'Get a personalized training plan with expert guidance—built around your sport, level and goals.',
-    'onboarding.welcome_cta': "Let's go",
 
     // tracking-step
-    'onboarding.tracking_title': 'Your data belongs to you.',
-    'onboarding.tracking_subtitle': 'Before we start — here is how we handle your data.',
-    'onboarding.tracking_row_0': 'Your data is never sold or shared with third parties.',
-    'onboarding.tracking_row_1': 'Only you have access to your training and progress.',
-    'onboarding.tracking_row_2': 'We only use your data to improve your plan.',
 
     // rating-step
-    'onboarding.rating_title': 'Give us a rating',
-    'onboarding.rating_badge': 'App Store reviews',
     'onboarding.rating_social': 'JEMP was built for athletes like you.',
-    'onboarding.rating_review_0': '"Really well-built app with high-quality training content. The workouts are effective, easy to follow, and fun."',
-    'onboarding.rating_review_1': '"App is insane 🔥 Setting up training and profile was super easy, the plan looks great too, with videos and exact instructions."',
-    'onboarding.rating_review_2': '"Only been using the app for a short while but I can already say it\'s top!"',
 
     // name-step
-    'onboarding.name_title': "What's your name?",
-    'onboarding.name_subtitle': 'This is how we will address you',
-    'onboarding.name_first_placeholder': 'First name',
-    'onboarding.name_last_placeholder': 'Last name',
-    'onboarding.name_greeting_title': 'Nice to meet you, {{name}}!',
-    'onboarding.name_greeting_subtitle': 'Your name was automatically provided.',
 
     // birthday-step
-    'onboarding.birthday_title': "When were you\nborn?",
-    'onboarding.birthday_subtitle': 'You must be at least 13 years old.',
     'onboarding.birthday_label_day': 'Day',
     'onboarding.birthday_label_month': 'Month',
     'onboarding.birthday_label_year': 'Year',
@@ -784,16 +735,10 @@ const en = {
     'onboarding.gender_female': 'Female',
 
     // body-step
-    'onboarding.body_title': 'Body measurements',
-    'onboarding.body_subtitle': 'Helps us fine-tune your plan to fit you better.',
 
     // sport-step
-    'onboarding.sport_title': 'Your sport',
-    'onboarding.sport_subtitle': 'Select your main sport.',
 
     // category-level-step
-    'onboarding.category_level_title': 'Your level',
-    'onboarding.category_level_subtitle': 'Rate yourself honestly — this determines your starting point.',
     'tiers.apex': 'Apex',
     'tiers.elite': 'Elite',
     'tiers.advanced': 'Advanced',
@@ -811,26 +756,14 @@ const en = {
     'onboarding.category_priority_subtitle': 'Drag the areas into the right order.',
 
     // environment-step
-    'onboarding.environment_title': 'Where do you train?',
-    'onboarding.environment_subtitle': 'You can select multiple environments.',
 
     // equipment-step
-    'onboarding.equipment_title': 'Your equipment',
-    'onboarding.equipment_subtitle': 'The basics are pre-selected — deselect what you don’t have and check the extra equipment below.',
 
     // equipment-environment-step
-    'onboarding.equipment_location_title': 'Assign your equipment',
-    'onboarding.equipment_location_subtitle': 'Some gear is not available everywhere — tell JEMP where you can use it.',
 
     // workout-prefs-step
-    'onboarding.workout_prefs_title': 'Plan your training',
-    'onboarding.workout_prefs_subtitle': 'When and how long do you want to train?',
     'onboarding.workout_prefs_days_label': 'Training days',
     'onboarding.workout_prefs_days_counter': 'A training session will be created for each of these days.',
-    'onboarding.workout_prefs_min_days_hint_one': 'Pick at least one more training day.',
-    'onboarding.workout_prefs_min_days_hint': 'Pick at least {{count}} more training days.',
-    'onboarding.workout_prefs_max_days_hint': 'With your weekly load, up to {{count}} sessions make sense.',
-    'onboarding.workout_prefs_max_days_over': 'Deselect some days — with your weekly load, up to {{count}} sessions make sense.',
     'onboarding.workout_prefs_duration_label': 'Session duration',
     'onboarding.workout_prefs_notes_label': 'Injuries & limitations',
     'onboarding.workout_prefs_notes_hint': 'E.g. "Minor knee injury — no deep squats." or "Shoulder is a bit tight right now."',
@@ -846,23 +779,15 @@ const en = {
     'onboarding.workout_prefs_day_sun': 'Sun',
 
     // weekly-schedule-step
-    'onboarding.weekly_schedule_title': 'Sport schedule',
-    'onboarding.weekly_schedule_subtitle': 'When do you have team training or games? Only add what\'s relevant.',
     'onboarding.weekly_schedule_days_label': 'Sport days',
     'onboarding.weekly_schedule_type_training': 'Training',
     'onboarding.weekly_schedule_type_game': 'Game',
     'onboarding.weekly_schedule_type_fight': 'Fight',
     'onboarding.weekly_schedule_type_tournament': 'Tournament',
     'onboarding.weekly_schedule_type_competition': 'Competition',
-    'onboarding.weekly_schedule_intensity_label': 'Intensity',
     'onboarding.weekly_schedule_intensity_light': 'Light',
     'onboarding.weekly_schedule_intensity_medium': 'Medium',
     'onboarding.weekly_schedule_intensity_hard': 'Intense',
-    'onboarding.weekly_schedule_hint_intensity_7': 'On {{days}} your training load will be slightly adjusted.',
-    'onboarding.weekly_schedule_hint_intensity_8plus_same': 'On {{sameDays}} your JEMP workout will focus on recovery.',
-    'onboarding.weekly_schedule_hint_intensity_8plus_adjacent': 'On {{adjacentDays}} your training load will be reduced.',
-    'onboarding.weekly_schedule_hint_intensity_8plus_both': 'On {{sameDays}} your JEMP workout will focus on recovery, on {{adjacentDays}} your training load will be reduced.',
-    'onboarding.weekly_schedule_hint_game': 'On {{days}} your training will be adjusted — lighter before, recovery after.',
 
     // complete-step
     'onboarding.complete_badge': 'All done!',
@@ -874,8 +799,6 @@ const en = {
     'onboarding.complete_feature_3': 'Sessions directly in your calendar',
 
     // notification-setup-step
-    'onboarding.notification_title': 'We keep you accountable.',
-    'onboarding.notification_subtitle': 'We remind you of your sessions and make sure you stay consistent.',
     'onboarding.notification_row_0': 'Session reminders so you never miss a workout.',
     'onboarding.notification_row_1': 'Weekly progress updates to keep you motivated.',
     'onboarding.notification_row_2': 'Milestone alerts when you hit new personal bests.',
@@ -956,13 +879,8 @@ const en = {
     'onboarding.plan_ready_sport_label': 'Sport',
     'onboarding.plan_ready_level_label': 'Starting level',
     'onboarding.plan_ready_cta': "Let's get started!",
-    'onboarding.notification_dialog_body': '"JEMP" Would Like to Send You Notifications',
-    'onboarding.notification_dont_allow': "Don't Allow",
-    'onboarding.notification_allow': 'Allow',
     'onboarding.body_unit_imperial': 'Imperial',
     'onboarding.body_unit_metric': 'Metric',
-    'onboarding.attribution_title': 'Where did you hear about us?',
-    'onboarding.attribution_subtitle': 'This tells us where we reach athletes like you.',
     'onboarding.attribution_friends': 'Friends & family',
     'tutorial.mock_session_title': 'Strength & Power',
     'tutorial.cta_continue': 'Continue',
@@ -980,28 +898,10 @@ const en = {
     'plan.environment_subtitle': 'JEMP builds your sessions around the equipment available there — select all that apply.',
     'plan.equipment_title': 'Pick your equipment',
     'plan.equipment_subtitle': 'JEMP only programs exercises with gear you actually have.',
-    'plan.body_title': 'Body data',
-    'plan.body_subtitle': 'Quick check — still accurate? These values feed directly into your training recommendations.',
-    'plan.schedule_title': 'Pick your training days',
-    'plan.schedule_subtitle': 'JEMP schedules your sessions on these days — pick at least two.',
-    'plan.schedule_min_days_hint_one': 'Pick at least one more training day.',
-    'plan.schedule_min_days_hint': 'Pick at least {{count}} more training days.',
-    'plan.schedule_max_days_hint': 'With your weekly load, up to {{count}} sessions make sense.',
-    'plan.schedule_cap_title': 'Weekly limit reached',
-    'plan.schedule_cap_body_load': 'Your club and team schedule counts toward your weekly load. More than {{count}} sessions of your own would eat into recovery — progress comes from adaptation, not volume.',
-    'plan.schedule_cap_body_free': 'More than {{count}} sessions per week don\'t give your body enough time to adapt — recovery is part of training.',
-    'plan.schedule_max_days_over': 'Deselect some days — with your weekly load, up to {{count}} sessions make sense.',
     'plan.schedule_duration_label': 'Session duration',
-    'plan.schedule_notes_label': 'Injuries & physical limitations',
-    'plan.schedule_notes_subtitle': 'Optional — JEMP reviews this and lets you confirm which movements to avoid.',
-    'plan.schedule_notes_examples_label': 'Examples',
-    'plan.schedule_notes_example_1': 'Minor knee injury — no deep squats.',
-    'plan.schedule_notes_example_2': 'Shoulder is a bit tight right now.',
     'plan.schedule_notes_placeholder': 'E.g. "Knee injury, no deep squats" or "shoulder is tight right now"...',
 
     // ── Injury constraints (confirm step + rest gate) ───────────────────────
-    'injuries.confirm_title': 'Let\'s confirm that',
-    'injuries.confirm_subtitle': 'JEMP read your notes and picked out what to watch for. Confirm or adjust each one.',
     'injuries.constraint_understood': 'Understood: {{reason}}.',
     'injuries.choice_block': 'Avoid',
     'injuries.choice_light': 'Light only',
@@ -1042,6 +942,7 @@ const en = {
     'injuries.tag_grip_pulling_loaded': 'Loaded grip & pulling',
     'injuries.tag_knee_extension_loaded': 'Loaded knee extension',
     'injuries.tag_spinal_extension_loaded': 'Loaded spinal extension',
+    'injuries.tag_kneeling_knee_pressure': 'Kneeling on the knee',
 
     // ── Injury constraints (profile section + strip-on-change, Task 6) ─────
     'injuries.profile_row_label': 'Injuries & limitations',
@@ -1064,7 +965,6 @@ const en = {
     'injuries.conflict_generic': 'Your {{pillar}} priority currently conflicts with your injury constraints — the selection is limited for now.',
     'injuries.conflict_adjust_button': 'Adjust priorities',
 
-    'plan.create': 'Create',
     'plan.error_generate': 'Plan could not be created.',
     'plan.error_title': 'Error creating plan',
     'plan.generating_title': 'Creating your plan',
@@ -1471,8 +1371,19 @@ const en = {
     'chat_onboarding.workout_too_many': 'With your sport week, {{max}} days is the max. More would eat into your recovery and you\'d go into your sport tired.',
     'chat_onboarding.workout_marks_training': 'Below each day you can see when you already have club practice.',
     'chat_onboarding.workout_marks_training_other': 'Below each day you can see when you already have practice.',
-    'chat_onboarding.workout_marks_competition': 'Game days have an orange ring.',
-    'chat_onboarding.workout_marks_short': 'If you add athletic training on those days, I’ll plan a short session.',
+    'chat_onboarding.workout_games_locked': 'We don’t train on game days. The game is your load for the day, so those days are locked.',
+    'chat_onboarding.workout_load_limit': 'On top of your sport week, {{max}} athletic days is the most you can fit. More would eat into your recovery.',
+    'chat_onboarding.workout_load_limit_one': 'On top of your sport week, one athletic day is the most you can fit. More would eat into your recovery.',
+    'chat_onboarding.workout_limit_reached': 'With your sport week, more than {{max}} days won’t work. Take one out first.',
+    'chat_onboarding.workout_limit_reached_one': 'With your sport week, more than one day won’t work. Take the other day out first.',
+    'chat_onboarding.locked_day_title': '{{day}} is a game day',
+    'chat_onboarding.locked_day_workout': 'We don’t plan athletic training on game days. The game is already your load for the day, and you should go into it fresh. Pick another day. If you don’t actually play that day, change your game days in your sport week.',
+    'chat_onboarding.locked_day_sport': 'You already marked this day as a game day, so you don’t need to pick it again here. If you don’t actually play that day, go back and change your game days.',
+    'chat_onboarding.workout_locked_day': '{{day}} is a game day. We don’t train on game days.',
+    'chat_onboarding.workout_dropped_near_game': '{{day}} is right before your game, and with your load there’s no room for it. Take it out or swap it for another day.',
+    'chat_onboarding.workout_dropped_load': '{{day}} doesn’t fit with your load anymore. Take it out or swap it.',
+    'chat_onboarding.workout_no_free_day': 'There’s no day without a game left in your sport week. Please check your sport week again, then I’ll plan your athletic training around it.',
+    'chat_onboarding.workout_back_to_week': 'Change sport week',
     'chat_onboarding.week_plan_question': 'Your weekly plan: how long do you want to train each day?',
     'chat_onboarding.week_plan_question_env': 'Your weekly plan: how long and where do you train each day? The location is optional; if you skip it, I’ll pick one of your locations.',
     'chat_onboarding.week_plan_club_training': 'Club practice',

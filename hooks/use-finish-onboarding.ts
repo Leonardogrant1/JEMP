@@ -10,9 +10,9 @@ import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Alert } from 'react-native';
 
-// Profil speichern → Paywall → /tutorial. Geteilt zwischen classic- und chat-Onboarding.
+// Profil speichern → Paywall → /tutorial.
 // `isFinishingRef` ist die synchrone Variante von `isFinishing` für Re-Entry-Guards.
-export function useFinishOnboarding(variant: 'classic' | 'chat') {
+export function useFinishOnboarding(variant: 'chat') {
     const { t } = useTranslation();
     const [isFinishing, setIsFinishing] = useState(false);
     const inFlightRef = useRef(false);

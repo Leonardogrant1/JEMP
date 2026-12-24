@@ -7,7 +7,7 @@ W1 Mo training · 54 min · Schwerpunkt Oberkörper
     carioca 1×25s p0
   plyo
     skater_jump_to_stick 3×3 p75
-    single_leg_pogo_hop 3×6 p75
+    plate_reactive_split_squat_jump 3×6 p75
     rapid_single_leg_side_plate_taps 3×10s p50
   upper_strength
     machine_shoulder_press 3×5-8 p90 rpe 7
@@ -23,7 +23,7 @@ W1 Mo training · 54 min · Schwerpunkt Oberkörper
     wall_supported_butterfly_stretch 1×45s p0
     kneeling_adductor_stretch 1×45s p0
 
-W1 Mi training · 59 min · Schwerpunkt Beine
+W1 Mi training · 60 min · Schwerpunkt Beine
   warmup
     stationary_bike_ride 1×150s p0
     dowel_overhead_squat 1×8-10 p0
@@ -31,8 +31,8 @@ W1 Mi training · 59 min · Schwerpunkt Beine
     glute_bridge 1×8-10 p0
     lateral_shuffle 1×25s p0
   plyo
+    burpee_broad_jump 3×4 p105
     dumbbell_split_drop_catches 3×3 p75
-    pogos 3×6 p75
   lower_strength
     conventional_deadlift 4×3-5 p180 rpe 7
     dumbbell_lateral_lunge 3×5-8 p120 rpe 7
@@ -57,12 +57,12 @@ W1 Fr training · 36 min · Schwerpunkt Oberkörper
     wall_drill_march 1×8-10 p0
   upper_strength
     overhead_press 2×3-5 p150 rpe 7
-    half_kneeling_single_arm_cable_row_rotation 2×5-8 p90 rpe 7
+    dumbbell_hip_hinge_row 2×5-8 p90 rpe 7
     pull_up 2×8-10 p60
   lower_strength
     dumbbell_single_leg_hip_thrust 2×5-8 p120 rpe 7
   core
-    half_kneeling_kb_chops 2×8-12 p50 rpe 6
+    rotational_cable_row 2×8-12 p50 rpe 6
   accessory
     barbell_standing_calf_raise 2×8-12 p60 rpe 6
     vertical_bar_catch 2×20s p30 rpe 6
@@ -82,7 +82,7 @@ W2 Mo training · 54 min · Schwerpunkt Oberkörper
     carioca 1×25s p0
   plyo
     skater_jump_to_stick 3×3 p75
-    single_leg_pogo_hop 3×6 p75
+    plate_reactive_split_squat_jump 3×6 p75
     rapid_single_leg_side_plate_taps 3×10s p50
   upper_strength
     machine_shoulder_press 3×5-8 p90 rpe 7
@@ -98,7 +98,7 @@ W2 Mo training · 54 min · Schwerpunkt Oberkörper
     wall_supported_butterfly_stretch 1×45s p0
     kneeling_adductor_stretch 1×45s p0
 
-W2 Mi training · 59 min · Schwerpunkt Beine
+W2 Mi training · 60 min · Schwerpunkt Beine
   warmup
     stationary_bike_ride 1×150s p0
     dowel_overhead_squat 1×8-10 p0
@@ -106,8 +106,8 @@ W2 Mi training · 59 min · Schwerpunkt Beine
     glute_bridge 1×8-10 p0
     lateral_shuffle 1×25s p0
   plyo
+    burpee_broad_jump 3×4 p105
     dumbbell_split_drop_catches 3×3 p75
-    pogos 3×6 p75
   lower_strength
     conventional_deadlift 4×3-5 p180 rpe 7
     dumbbell_lateral_lunge 3×5-8 p120 rpe 7
@@ -132,12 +132,12 @@ W2 Fr training · 36 min · Schwerpunkt Oberkörper
     wall_drill_march 1×8-10 p0
   upper_strength
     overhead_press 2×3-5 p150 rpe 7
-    half_kneeling_single_arm_cable_row_rotation 2×5-8 p90 rpe 7
+    dumbbell_hip_hinge_row 2×5-8 p90 rpe 7
     pull_up 2×8-10 p60
   lower_strength
     dumbbell_single_leg_hip_thrust 2×5-8 p120 rpe 7
   core
-    half_kneeling_kb_chops 2×8-12 p50 rpe 6
+    rotational_cable_row 2×8-12 p50 rpe 6
   accessory
     barbell_standing_calf_raise 2×8-12 p60 rpe 6
     vertical_bar_catch 2×20s p30 rpe 6
@@ -148,7 +148,7 @@ W2 Fr training · 36 min · Schwerpunkt Oberkörper
     kneeling_adductor_stretch 1×45s p0
     wall_supported_butterfly_stretch 1×45s p0
 
-W3 Mo training · 54 min · Schwerpunkt Oberkörper
+W3 Mo training · 55 min · Schwerpunkt Oberkörper
   warmup
     butt_kicks 1×75s p0
     atg_split_squat 1×8-10 p0
@@ -157,8 +157,8 @@ W3 Mo training · 54 min · Schwerpunkt Oberkörper
     lateral_shuffle 1×25s p0
   plyo
     lateral_bounds 3×4 p105
+    plate_reactive_split_squat_jump 3×6 p75
     side_to_side_hops 3×6 p75
-    rapid_single_leg_side_plate_taps 3×10s p50
   upper_strength
     elevated_pike_push_up 3×5-8 p90
     pendlay_row 4×3-5 p150 rpe 7
@@ -198,7 +198,7 @@ W3 Mi training · 58 min · Schwerpunkt Beine
     seated_forward_fold 1×45s p0
     diaphragmatic_breathing 1×45s p0
 
-W3 Fr training · 39 min · Schwerpunkt Oberkörper
+W3 Fr training · 38 min · Schwerpunkt Oberkörper
   warmup
     high_knees 1×75s p0
     shoulder_pass_through 1×8-10 p0
@@ -207,12 +207,12 @@ W3 Fr training · 39 min · Schwerpunkt Oberkörper
     pogos 1×8-10 p0
   upper_strength
     overhead_press 2×3-5 p150 rpe 7
-    single_arm_dumbbell_row_rotation 2×5-8 p90 rpe 7
+    barbell_bent_over_row 2×5-8 p90 rpe 7
     lat_pulldown 2×8-10 p60 rpe 7
   lower_strength
     single_leg_rdl_lateral_reach 2×5-8 p120 rpe 7
   core
-    plank_kettlebell_pull_through 2×8-12 p50 rpe 6
+    single_arm_dumbbell_row_rotation 2×8-12 p50 rpe 6
   accessory
     kettlebell_tibialis_raise 2×8-12 p60 rpe 6
     vertical_bar_catch 2×20s p30 rpe 6
@@ -223,7 +223,7 @@ W3 Fr training · 39 min · Schwerpunkt Oberkörper
     standing_calf_stretch 1×45s p0
     kneeling_lat_stretch 1×45s p0
 
-W4 Mo training · 35 min · Schwerpunkt Oberkörper
+W4 Mo training · 36 min · Schwerpunkt Oberkörper
   warmup
     butt_kicks 1×75s p0
     atg_split_squat 1×8-10 p0
@@ -232,8 +232,8 @@ W4 Mo training · 35 min · Schwerpunkt Oberkörper
     lateral_shuffle 1×25s p0
   plyo
     lateral_bounds 2×4 p105
+    plate_reactive_split_squat_jump 2×6 p75
     side_to_side_hops 2×6 p75
-    rapid_single_leg_side_plate_taps 2×10s p50
   upper_strength
     elevated_pike_push_up 2×5-8 p90
     pendlay_row 2×3-5 p150 rpe 7
@@ -273,7 +273,7 @@ W4 Mi training · 37 min · Schwerpunkt Beine
     seated_forward_fold 1×45s p0
     diaphragmatic_breathing 1×45s p0
 
-W4 Fr training · 23 min · Schwerpunkt Oberkörper
+W4 Fr training · 22 min · Schwerpunkt Oberkörper
   warmup
     high_knees 1×75s p0
     shoulder_pass_through 1×8-10 p0
@@ -282,12 +282,12 @@ W4 Fr training · 23 min · Schwerpunkt Oberkörper
     pogos 1×8-10 p0
   upper_strength
     overhead_press 1×3-5 p150 rpe 7
-    single_arm_dumbbell_row_rotation 1×5-8 p90 rpe 7
+    barbell_bent_over_row 1×5-8 p90 rpe 7
     lat_pulldown 1×8-10 p60 rpe 7
   lower_strength
     single_leg_rdl_lateral_reach 1×5-8 p120 rpe 7
   core
-    plank_kettlebell_pull_through 1×8-12 p50 rpe 6
+    single_arm_dumbbell_row_rotation 1×8-12 p50 rpe 6
   accessory
     kettlebell_tibialis_raise 1×8-12 p60 rpe 6
     vertical_bar_catch 1×20s p30 rpe 6
