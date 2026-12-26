@@ -6,7 +6,7 @@
 // DEPLOY-KOPPLUNG: bundelt Worker-Logik (v2/dosing, v2/apply-dosing, v2/load) —
 // Änderungen dort erfordern auch einen jemp-api-Deploy.
 import type { Request, Response } from 'express'
-import { createClient } from '@supabase/supabase-js'
+import { serviceClient } from '../service-client'
 import {
   planSessionDosingUpdates, RULE_DOSED_BLOCK_TYPES, type SessionDosingRow,
 } from '../../../jemp-temporal-worker/src/plan-generation/v2/apply-dosing'
@@ -23,7 +23,7 @@ function must<T>(r: { data: T | null; error: { message: string } | null }, what:
 export async function resolveSessionDosingHandler(req: Request, res: Response): Promise<void> {
   const token = req.headers.authorization?.replace('Bearer ', '')
   if (!token) { res.status(401).json({ error: 'Unauthorized' }); return }
-  const supabase = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!)
+  const supabase = serviceClient()
   const { data: { user }, error: authError } = await supabase.auth.getUser(token)
   if (authError || !user) { res.status(401).json({ error: 'Unauthorized' }); return }
 

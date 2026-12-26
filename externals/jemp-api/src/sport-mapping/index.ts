@@ -3,7 +3,7 @@
 // Muster von injury-extraction/index.ts: Auth + Live-Fetch der Sportarten
 // (fail-closed via must()) + Delegation an extract.ts.
 import type { Request, Response } from 'express'
-import { createClient } from '@supabase/supabase-js'
+import { serviceClient } from '../service-client'
 import OpenAI from 'openai'
 import { mapSport, type SportRow } from './extract'
 
@@ -20,7 +20,7 @@ export async function sportMappingHandler(req: Request, res: Response): Promise<
   const token = req.headers.authorization?.replace('Bearer ', '')
   if (!token) { res.status(401).json({ error: 'Unauthorized' }); return }
 
-  const supabase = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!)
+  const supabase = serviceClient()
   const { data: { user }, error: authError } = await supabase.auth.getUser(token)
   if (authError || !user) { res.status(401).json({ error: 'Unauthorized' }); return }
 

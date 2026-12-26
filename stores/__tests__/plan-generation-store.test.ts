@@ -202,3 +202,32 @@ describe('isJobOfCurrentStart', () => {
         expect(isJobOfCurrentStart({ id: 'x', created_at: null }, T0, null)).toBe(true);
     });
 });
+
+describe('hängende Jobs', () => {
+    const MIN = 60_000;
+
+    it('zeigt beim App-Start keinen Job, der seit 10 Minuten stillsteht', async () => {
+        jobs = [job('alt', 'pending', T0 - 10 * MIN)];
+        await usePlanGenerationStore.getState().subscribe('u1');
+        const s = usePlanGenerationStore.getState();
+        expect(s.isGenerating).toBe(false);
+        expect(s.isError).toBe(false);
+    });
+
+    it('zeigt einen langen Job weiter, solange er Fortschritt meldet', async () => {
+        jobs = [job('lang', 'generating_session', T0 - 30 * MIN, T0 - 1 * MIN)];
+        await usePlanGenerationStore.getState().subscribe('u1');
+        expect(usePlanGenerationStore.getState().isGenerating).toBe(true);
+    });
+
+    it('wird bei offener App nach 10 Minuten zum Fehler und erholt sich, wenn der Plan doch kommt', async () => {
+        jobs = [job('neu', 'pending', T0)];
+        await usePlanGenerationStore.getState().subscribe('u1');
+        jest.advanceTimersByTime(10 * MIN - 1);
+        expect(usePlanGenerationStore.getState().isGenerating).toBe(true);
+        jest.advanceTimersByTime(1);
+        expect(usePlanGenerationStore.getState()).toMatchObject({ isGenerating: false, isError: true });
+        realtime!({ new: job('neu', 'completed', T0, T0 + 11 * MIN) });
+        expect(usePlanGenerationStore.getState().isError).toBe(false);
+    });
+});

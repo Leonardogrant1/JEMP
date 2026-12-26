@@ -4,7 +4,7 @@
 import { sportAvoidedConstraints, type SportAvoidedTagRow } from '../../../jemp-temporal-worker/src/plan-generation/v2/sport-avoided-tags'
 import { equipmentGroupsByExercise } from '../../../jemp-temporal-worker/src/plan-generation/equipment-groups'
 import type { Request, Response } from 'express'
-import { createClient } from '@supabase/supabase-js'
+import { serviceClient } from '../service-client'
 import { buildSwapPool } from './swap-pool'
 import { derivePrescription, type CurrentPrescription } from './prescription'
 import { inSportGroups, makeSportGate, usableEquipmentIds, warnMissingEnvironments, type ExerciseFilterMaps } from '../../../jemp-temporal-worker/src/plan-generation/v2/exercise-filter'
@@ -35,7 +35,7 @@ function must<T>(r: { data: T | null; error: { message: string } | null }, what:
 export async function swapAlternativesHandler(req: Request, res: Response): Promise<void> {
   const token = req.headers.authorization?.replace('Bearer ', '')
   if (!token) { res.status(401).json({ error: 'Unauthorized' }); return }
-  const supabase = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!)
+  const supabase = serviceClient()
   const { data: { user }, error: authError } = await supabase.auth.getUser(token)
   if (authError || !user) {
     // 401-Diagnose nur lokal: unterscheidet Signatur-Mismatch (Token von

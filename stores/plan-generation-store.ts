@@ -66,6 +66,17 @@ export function isJobOfCurrentStart(
 }
 
 
+// Ein Job ohne Fortschritt seit 10 Minuten gilt als gescheitert. Sonst zeigt die
+// App ihn bei jedem Start als laufend und sperrt Plan und Neustart (24.12.2026).
+const STALE_JOB_MS = 10 * 60_000;
+
+/** Millisekunden, bis der Job als hängend gilt; null = fertig, gescheitert oder ohne Zeitstempel */
+function msUntilStale(job: Pick<PlanGenerationJob, 'status' | 'created_at' | 'updated_at'>, now: number): number | null {
+    if (job.status === 'completed' || job.status === 'error') return null;
+    const last = Date.parse(job.updated_at ?? job.created_at ?? '');
+    return Number.isNaN(last) ? null : Math.max(0, last + STALE_JOB_MS - now);
+}
+
 export const usePlanGenerationStore = create<PlanGenerationState>((set, get) => {
     let channel: ReturnType<typeof supabase.channel> | null = null;
     let currentUserId: string | null = null;
@@ -73,10 +84,13 @@ export const usePlanGenerationStore = create<PlanGenerationState>((set, get) => 
     let holdTimer: ReturnType<typeof setTimeout> | null = null;
     // Job-ID aus der Start-Antwort; null = noch unbekannt (oder alte API)
     let expectedJobId: string | null = null;
+    let staleTimer: ReturnType<typeof setTimeout> | null = null;
 
     function clearHoldTimer() {
         if (holdTimer) clearTimeout(holdTimer);
         holdTimer = null;
+        if (staleTimer) clearTimeout(staleTimer);
+        staleTimer = null;
     }
 
     // Job-Stand übernehmen. completed hält die Ansicht (isGenerating) bis zur
@@ -90,9 +104,16 @@ export const usePlanGenerationStore = create<PlanGenerationState>((set, get) => 
         // Verspätete Antwort mit älterem Stand desselben Jobs (Fetch vs. Realtime)
         if (current?.id === job.id && isOlderUpdate(job.updated_at, current.updated_at)) return;
         clearHoldTimer();
-        const isError = job.status === 'error';
+        const untilStale = msUntilStale(job, Date.now());
+        const isError = job.status === 'error' || untilStale === 0;
         const { finished } = generationViewState({ status: job.status, startedAt, now: Date.now() });
         set({ job, isGenerating: !finished && !isError, isError });
+        if (untilStale) {
+            staleTimer = setTimeout(() => {
+                staleTimer = null;
+                if (get().job?.id === job.id) set({ isGenerating: false, isError: true });
+            }, untilStale);
+        }
         if (job.status === 'completed' && !finished) {
             holdTimer = setTimeout(() => {
                 holdTimer = null;
@@ -185,7 +206,8 @@ export const usePlanGenerationStore = create<PlanGenerationState>((set, get) => 
                 .limit(1)
                 .maybeSingle();
 
-            if (data) applyJob(data);
+            // Hängende Jobs aus früheren Sitzungen gar nicht erst anzeigen
+            if (data && msUntilStale(data, Date.now()) !== 0) applyJob(data);
 
             startChannel(userId);
 

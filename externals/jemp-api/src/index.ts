@@ -1,5 +1,5 @@
 import { Connection, Client } from '@temporalio/client';
-import { createClient } from '@supabase/supabase-js';
+import { serviceClient } from './service-client';
 import * as dotenv from 'dotenv';
 import express from 'express';
 import helmet from 'helmet';
@@ -29,8 +29,6 @@ if (process.env.NODE_ENV !== 'production') {
 const PORT = process.env.PORT || 3001;
 const TEMPORAL_ADDRESS = process.env.TEMPORAL_ADDRESS ?? 'localhost:7233';
 const TEMPORAL_NAMESPACE = process.env.TEMPORAL_NAMESPACE ?? 'default';
-const SUPABASE_URL = process.env.SUPABASE_URL!;
-const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY!;
 
 // Health check
 app.get('/health', (_req, res) => {
@@ -52,7 +50,7 @@ app.post('/api/plan-generation/start', async (req, res) => {
         return;
     }
 
-    const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
+    const supabase = serviceClient();
     const { data: { user }, error: authError } = await supabase.auth.getUser(token);
     if (authError || !user) {
         res.status(401).json({ error: 'Unauthorized' });
@@ -95,11 +93,12 @@ app.post('/api/plan-generation/start', async (req, res) => {
         connection = await Connection.connect({ address: TEMPORAL_ADDRESS });
         const client = new Client({ connection, namespace: TEMPORAL_NAMESPACE });
 
-        await client.workflow.start('generatePlanWorkflow', {
+        // Ohne Frist hing der Aufruf bei gestörtem Netz und der Job blieb auf pending
+        await connection.withDeadline(Date.now() + 10_000, () => client.workflow.start('generatePlanWorkflow', {
             taskQueue: 'jemp-queue',
             workflowId: `generate-plan-${job.id}`,
             args: [{ userId: user.id, jobId: job.id }],
-        });
+        }));
     } catch (err: unknown) {
         const message = err instanceof Error ? err.message : String(err);
         console.error('plan-generation/start: workflow.start failed', message);
